@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC voice and personas",
+  "type": "object",
+  "required": [
+    "personas",
+    "voice",
+    "claims",
+    "approval"
+  ],
+  "properties": {
+    "personas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "who"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "who": {
+            "type": "string"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "words_they_use": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "where_they_are": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "voice": {
+      "type": "object",
+      "required": [
+        "is",
+        "is_not"
+      ],
+      "properties": {
+        "is": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "is_not": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "never_say": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "claim",
+          "support"
+        ],
+        "properties": {
+          "claim": {
+            "type": "string",
+            "minLength": 1
+          },
+          "support": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "approved_by",
+        "approved_on"
+      ],
+      "properties": {
+        "approved_by": {
+          "type": "string"
+        },
+        "approved_on": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

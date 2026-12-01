@@ -1,0 +1,355 @@
+"""The direction layer: from the year to the day.
+
+Run: python3 -m unittest discover kit/tests
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_bdlc import Base, CAT, OWNER, SEAT, SECOND  # noqa: E402
+
+
+class Direction(Base):
+    def plan(self, **over):
+        p = {"period": "2027-Q1", "research_floor": 0.1, "drift_margin": 0.15,
+             "portfolios": {"run": 0.5, "grow": 0.25, "research": 0.2, "reserve": 0.05},
+             "goals": [
+                 {"id": "y-retainers", "horizon": "year", "period": "2027", "parent": "bet:0", "title": "Half of revenue on retainer",
+                  "portfolio": "grow", "owner": OWNER, "intended_share": 0.6, "measure": {"name": "retainer share", "target": 0.5, "actual": 0.2}},
+                 {"id": "q-ten", "horizon": "quarter", "period": "2027-Q1", "parent": "y-retainers", "title": "Ten retainer clients",
+                  "portfolio": "grow", "owner": OWNER, "intended_share": 0.6, "measure": {"name": "retainer clients", "target": 10, "actual": 4}},
+                 {"id": "w-offers", "horizon": "week", "period": "2027-W02", "parent": "q-ten", "title": "Send five retainer offers",
+                  "portfolio": "grow", "owner": SECOND, "measure": {"name": "offers sent", "target": 5}},
+                 {"id": "y-lab", "horizon": "year", "period": "2027", "parent": "bet:0", "title": "One new offer tested",
+                  "portfolio": "research", "owner": OWNER, "intended_share": 0.4, "measure": {"name": "offers tested", "target": 1}},
+             ],
+             "approval": {"approved_by": "", "approved_on": ""}}
+        p.update(over)
+        return p
+
+    def setup_business(self, **over):
+        self.init()
+        self.edit("COMPASS.json", lambda c: c["where_we_are_heading"]["bets"].append(
+            {"bet": "Retainers over projects", "kill_criterion": "Fewer than five by June"}))
+        self.edit("PRIORITIES.json", lambda p: p.update(mode="calculated", items=[
+            {"id": "offers", "title": "Draft five retainer offers", "lane": "grow-the-business", "serves": "w-offers",
+             "compass_fit": 1, "contribution": 9000, "capacity": 1},
+            {"id": "prototype", "title": "Prototype the review pack", "lane": "grow-the-business", "serves": "y-lab",
+             "compass_fit": 0.75, "contribution": 20000, "capacity": 1},
+            {"id": "books", "title": "Close the month", "lane": "keep-the-lights-on", "serves": "lights-on",
+             "compass_fit": 1, "contribution": 2000, "capacity": 1}]))
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(self.plan(**over)), ok=0)
+
+    def test_every_goal_answers_upward_and_every_item_serves_a_goal(self):
+        self.setup_business()
+        self.run_tool("validate", self.d, ok=0)
+        bad = self.plan()
+        bad["goals"][1]["parent"] = "nowhere"
+        bad["goals"][0]["parent"] = None
+        bad["goals"][2]["owner"] = "Nobody Listed"
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(bad), ok=0)
+        out = self.run_tool("validate", self.d, ok=1).stdout
+        for want in ("must name a Compass bet", "names a parent that does not exist", "not a listed person"):
+            self.assertIn(want, out)
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(self.plan()), ok=0)
+        self.edit("PRIORITIES.json", lambda p: p["items"].append({"id": "stray", "title": "Something", "lane": "grow-the-business"}))
+        self.assertIn("must say which goal it serves", self.run_tool("validate", self.d, ok=1).stdout)
+
+    def test_a_business_with_no_plan_is_not_held_to_one(self):
+        self.init()
+        self.edit("PRIORITIES.json", lambda p: p.update(items=[{"id": "a", "title": "A", "lane": "grow-the-business", "tier": 2}]))
+        self.run_tool("validate", self.d, ok=0)
+
+    def test_research_keeps_its_floor_unless_an_emergency_is_declared(self):
+        self.setup_business()
+        low = self.plan(portfolios={"run": 0.7, "grow": 0.25, "research": 0.0, "reserve": 0.05})
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(low), ok=0)
+        self.assertIn("research is below its floor", self.run_tool("validate", self.d, ok=1).stdout)
+        low["emergency"] = {"declared_by": OWNER, "until": "2027-03-01T00:00:00", "reason": "two late payers"}
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(low), ok=0)
+        self.run_tool("validate", self.d, ok=0)
+        bad = self.plan(portfolios={"run": 0.9, "grow": 0.3, "research": 0.2, "reserve": 0.05})
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(bad), ok=0)
+        self.assertIn("must add up to 1", self.run_tool("validate", self.d, ok=1).stdout)
+
+    def test_the_score_weighs_customer_voice_entropy_and_calibration(self):
+        self.setup_business()
+        base = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)
+        before = {i["id"]: i["priority"] for i in base["ranked"]}
+        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(customer_voice=1.5, entropy_tax=0.2, calibration=0.8))
+        after = {i["id"]: i["priority"] for i in json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)["ranked"]}
+        self.assertEqual(after["offers"], round(before["offers"] * 1.5 * 0.8 * 0.8, 2))
+        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(customer_voice=3))
+        self.assertIn("above maximum", self.run_tool("validate", self.d, ok=1).stdout)
+
+    def test_the_list_follows_the_portfolios_and_a_dropped_goal_parks_its_work(self):
+        self.setup_business()
+        r = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)
+        self.assertEqual([(i["id"], i["portfolio"]) for i in r["ranked"]],
+                         [("books", "run"), ("offers", "grow"), ("prototype", "research")])
+        self.assertNotEqual(self.run_tool("checkpoint", self.d, "--goal", "y-lab", "--decision", "stop", "--by", SEAT, "--reason", "x").returncode, 0)
+        self.run_tool("checkpoint", self.d, "--goal", "y-lab", "--decision", "stop", "--by", OWNER, "--reason", "No capacity this year", ok=0)
+        r = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)
+        self.assertEqual([i["id"] for i in r["parked"]], ["prototype"])
+        self.assertIn("dropped or moved", r["parked"][0]["why"])
+
+    def test_effort_is_counted_against_intent_and_drift_needs_a_decision(self):
+        self.setup_business()
+        self.log("effort", "--item", "offers", "--hours", "2")
+        self.tick()
+        self.log("effort", "--item", "prototype", "--hours", "14")
+        self.tick()
+        self.log("effort", "--item", "books", "--hours", "4")
+        rows = {r["goal"]: r for r in json.loads(self.run_tool("plan", self.d, "--json", ok=0).stdout)["drift"]}
+        self.assertEqual(rows["y-retainers"]["actual"], 0.1)   # two of twenty hours, against sixty percent intended
+        self.assertEqual(rows["y-lab"]["actual"], 0.7)
+        self.assertTrue(rows["y-retainers"]["flag"] and rows["y-lab"]["flag"])
+        self.assertTrue(rows["(unaligned)"]["flag"])           # a fifth of effort went on work that serves no goal
+        watch = self.run_tool("watch", self.d, ok=0).stdout
+        self.assertIn("DRIFT y-retainers", watch)
+        self.assertIn("y-retainers", self.run_tool("plan", self.d, ok=0).stdout)
+        self.assertNotEqual(self.run_tool("checkpoint", self.d, "--goal", "y-retainers", "--decision", "continue", "--by", OWNER).returncode, 0)
+        self.run_tool("checkpoint", self.d, "--goal", "y-retainers", "--decision", "continue", "--by", OWNER,
+                      "--reason", "Offers go out next week", ok=0)
+        self.assertNotIn("DRIFT y-retainers", self.run_tool("watch", self.d, ok=0).stdout)
+
+    def test_new_money_or_compute_is_proposed_by_share_and_decided_by_a_person(self):
+        self.setup_business()
+        self.edit("roles/role-map.json", lambda r: [x.update(portfolio="grow") for x in r["roles"] if x["id"] in ("sales", "marketing")])
+        p = json.loads(self.run_tool("allocate", self.d, "--amount", "100000", "--event", "investment", ok=0).stdout)
+        self.assertEqual(p["proposal"]["by_portfolio"], {"run": 50000.0, "grow": 25000.0, "research": 20000.0, "reserve": 5000.0})
+        self.assertNotEqual(self.run_tool("allocate", self.d, "--amount", "1000000", "--currency", "tokens", "--decide", "--by", SEAT, "--reason", "x").returncode, 0)
+        self.assertNotEqual(self.run_tool("allocate", self.d, "--amount", "1", "--share", "research=0", "--share", "run=0.7", "--decide",
+                                          "--by", OWNER, "--reason", "x").returncode, 0)
+        self.run_tool("allocate", self.d, "--amount", "1000000", "--currency", "tokens", "--decide", "--by", OWNER,
+                      "--reason", "Seed round closed", "--event", "investment", ok=0)
+        with open(os.path.join(self.d, "seats", "sales-seat.json")) as f:
+            self.assertEqual(json.load(f)["limits"]["tokens_per_week"], 125000)   # grow gets a quarter, shared by two seats
+        self.run_tool("verify", self.d, ok=0)
+
+    def test_vital_signs_have_bands_and_silence_is_noticed(self):
+        self.setup_business()
+        doc = {"signals": [
+            {"id": "complaints", "kind": "complaints", "source": "support inbox", "band": {"high": 3}, "stale_after_days": 7},
+            {"id": "brand-temp", "kind": "brand", "source": "monthly client pulse", "persona": "owner-operator", "band": {"low": 0.6}}]}
+        self.run_tool("put", self.d, "signals", "--by", OWNER, stdin=json.dumps(doc), ok=0)
+        self.assertIn("no reading yet", self.run_tool("watch", self.d, ok=0).stdout)
+        self.assertNotEqual(self.run_tool("signal", self.d, "read", "--id", "complaints", "--value", "5", "--by", SEAT).returncode, 0)
+        self.assertIn("outside its band", self.run_tool("signal", self.d, "read", "--id", "complaints", "--value", "5", "--by", OWNER, ok=0).stdout)
+        self.run_tool("signal", self.d, "read", "--id", "complaints", "--value", "1", "--by", OWNER, ok=0)
+        self.tick(days=9)
+        self.assertIn("silent for 9 days", self.run_tool("watch", self.d, ok=0).stdout)
+
+    def test_an_experiment_has_a_measure_a_budget_a_stop_rule_and_a_decision(self):
+        self.setup_business()
+        thin = {"experiments": [{"id": "subject-lines", "kind": "split-test", "hypothesis": "A plain subject line gets more replies",
+                                 "variants": ["plain", "clever"], "owner": OWNER}]}
+        self.assertIn("missing", self.run_tool("put", self.d, "experiments", "--by", OWNER, stdin=json.dumps(thin)).stderr)
+        full = {"experiments": [dict(thin["experiments"][0], measure="reply rate", counter_measure="unsubscribes",
+                                     budget={"money": 200, "tokens": 50000}, stop_rule="stop if unsubscribes double",
+                                     ends="2027-01-20T00:00:00", status="running", goal="q-ten", persona="owner-operator")]}
+        self.run_tool("put", self.d, "experiments", "--by", OWNER, stdin=json.dumps(full), ok=0)
+        self.run_tool("experiment", self.d, "result", "--id", "subject-lines", "--variant", "plain", "--value", "0.12",
+                      "--counter", "0.01", "--by", OWNER, ok=0)
+        self.tick(days=20)
+        self.assertIn("past its end date", self.run_tool("watch", self.d, ok=0).stdout)
+        self.run_tool("experiment", self.d, "decide", "--id", "subject-lines", "--decision", "keep", "--by", OWNER,
+                      "--reason", "Plain subject lines doubled replies", ok=0)
+        self.assertNotIn("past its end date", self.run_tool("watch", self.d, ok=0).stdout)
+        self.assertIn("Plain subject lines doubled replies", self.run_tool("lessons", self.d, "list", ok=0).stdout)
+
+    def test_three_inputs_are_computed_from_the_record_unless_a_person_states_them(self):
+        self.setup_business()
+        self.run_tool("put", self.d, "signals", "--by", OWNER, stdin=json.dumps({"signals": [
+            {"id": "retainer-requests", "kind": "voice", "source": "sales calls", "band": {"high": 2}}]}), ok=0)
+        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(responds_to="retainer-requests", owner=OWNER, proposed_by=SECOND))
+
+        def offers():
+            r = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)
+            return next(i for i in r["ranked"] if i["id"] == "offers")
+        base = offers()
+        self.assertEqual(base["priority"], 9000.0)
+        # Customers start asking: the signal leaves its band, and the item that responds to it rises.
+        self.run_tool("signal", self.d, "read", "--id", "retainer-requests", "--value", "6", "--by", OWNER, ok=0)
+        self.assertEqual(offers()["priority"], 13500.0)
+        self.assertIn("outside its band", offers()["inputs"]["customer_voice"]["from"])
+        # The proposer's forecasts have been running at half of what was promised: the score is discounted.
+        for n in range(3):
+            self.tick()
+            self.run_tool("close-forecast", self.d, "--item", f"past-{n}", "--forecast", "1000", "--realized", "500",
+                          "--proposed-by", SECOND, "--by", OWNER, ok=0)
+        self.assertEqual(offers()["inputs"]["calibration"]["value"], 0.7)
+        self.assertEqual(offers()["priority"], round(13500.0 * 0.7, 2))
+        # A person may still state an input, and that is recorded as stated.
+        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(calibration=1.0))
+        self.assertEqual(offers()["inputs"]["calibration"]["from"], "stated")
+
+    def test_work_aimed_at_an_overloaded_person_carries_a_tax(self):
+        self.to_junior()
+        self.edit("COMPASS.json", lambda c: c["where_we_are_heading"]["bets"].append({"bet": "b", "kill_criterion": "k"}))
+        self.edit("PRIORITIES.json", lambda p: p.update(mode="calculated", items=[
+            {"id": "x", "title": "X", "lane": "grow-the-business", "compass_fit": 1, "contribution": 1000, "capacity": 1, "owner": OWNER}]))
+        self.edit("roles/role-map.json", lambda r: r["people"][0].update(approval_cap=10))
+        for n in range(4):
+            self.tick()
+            self.gate(reach="internal", stakes=2, summary=f"item {n}")
+        r = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)["ranked"][0]
+        self.assertEqual(r["inputs"]["entropy_tax"]["value"], 0.2)   # four of ten decisions waiting, halved
+        self.assertEqual(r["priority"], 800.0)
+
+    def position(self, **econ):
+        e = {"revenue_run_rate": 600000, "cost_to_run": 520000, "cash": 90000, "runway_floor_months": 3, "average_sale": 12000, "hour_cost": 80}
+        e.update(econ)
+        return {"market": {"serviceable": 40000000, "share_target": 0.03, "source": "provincial registry count"},
+                "economics": e,
+                "value_proposition": {"for": "owner-run trades firms", "we": "close the month in five days", "unlike": "a yearly accountant",
+                                      "because": "we hold their books every week"},
+                "advantages": [{"id": "case-library", "kind": "structural", "what": "Ten years of marked client cases",
+                                "evidence": "No local competitor has them"}],
+                "chain": [{"stage": "attention", "lever": "marketing", "unit": "enquiries", "capacity_per_month": 60, "converts": 0.25},
+                          {"stage": "proposals", "lever": "sales", "unit": "proposals", "capacity_per_month": 12, "converts": 0.5},
+                          {"stage": "delivery", "lever": "delivery", "unit": "engagements", "capacity_per_month": 10, "converts": 1.0}],
+                "approval": {"approved_by": "", "approved_on": ""}}
+
+    def pos(self):
+        return json.loads(self.run_tool("position", self.d, "--json", ok=0).stdout)
+
+    def test_the_target_reverses_into_what_each_month_and_week_must_produce(self):
+        self.setup_business()
+        self.run_tool("put", self.d, "position", "--by", OWNER, stdin=json.dumps(self.position()), ok=0)
+        self.run_tool("sign", self.d, "position", "--by", OWNER, ok=0)
+        p = self.pos()
+        # Sustaining needs 520,000. Three percent of a 40,000,000 market is 1,200,000, which is the larger, so it is the target.
+        self.assertEqual((p["mode"], p["target"], p["gap"], p["share_now"]), ("grow", 1200000.0, 600000.0, 0.015))
+        # 1,200,000 a year at 12,000 a sale is 8.3 engagements a month, 16.7 proposals, 66.7 enquiries.
+        self.assertEqual([(r["stage"], r["needed_per_month"]) for r in p["chain"]], [("attention", 66.7), ("proposals", 16.7), ("delivery", 8.3)])
+        self.assertEqual(p["chain"][1]["needed_per_week"], 3.8)
+        # Proposals are at 139 percent of capacity: sales is the constraint, and marketing sits upstream of it.
+        self.assertEqual((p["constraint"]["lever"], p["constraint"]["load"], p["constraint"]["upstream"]), ("sales", 1.39, ["marketing"]))
+
+    def test_a_business_sustains_itself_before_it_grows(self):
+        self.setup_business()
+        self.run_tool("put", self.d, "position", "--by", OWNER, stdin=json.dumps(self.position(revenue_run_rate=400000, cash=20000)), ok=0)
+        self.run_tool("sign", self.d, "position", "--by", OWNER, ok=0)
+        p = self.pos()
+        self.assertEqual((p["mode"], p["runway_months"]), ("survive", 2.0))     # losing 10,000 a month with 20,000 in the bank
+        self.assertIn("SUSTAIN: runway is 2.0 months", self.run_tool("watch", self.d, ok=0).stdout)
+        plan = self.plan(emergency={"declared_by": OWNER, "until": "2099-01-01T00:00:00", "reason": "runway"})
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(plan), ok=0)
+        self.assertNotIn("SUSTAIN", self.run_tool("watch", self.d, ok=0).stdout)
+        self.run_tool("put", self.d, "position", "--by", OWNER, stdin=json.dumps(self.position(revenue_run_rate=500000)), ok=0)
+        self.run_tool("sign", self.d, "position", "--by", OWNER, ok=0)
+        self.assertEqual(self.pos()["mode"], "sustain")
+
+    def test_effort_goes_to_the_constraint_and_to_what_builds_advantage(self):
+        self.setup_business()
+
+        def scores():
+            r = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)
+            return {i["id"]: i for i in r["ranked"]}
+        self.edit("PRIORITIES.json", lambda p: [p["items"][0].update(lever="sales"), p["items"][1].update(lever="marketing")])
+        before = scores()
+        plan = self.plan()
+        plan["goals"][3]["builds"] = "case-library"
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(plan), ok=0)
+        self.run_tool("put", self.d, "position", "--by", OWNER, stdin=json.dumps(self.position()), ok=0)
+        self.run_tool("sign", self.d, "position", "--by", OWNER, ok=0)
+        self.run_tool("validate", self.d, ok=0)
+        after = scores()
+        self.edit("POSITION.json", lambda p: p["approval"].update(approved_by=""))
+        self.assertEqual(scores()["offers"]["priority"], before["offers"]["priority"])   # an unapproved position weighs nothing
+        self.run_tool("sign", self.d, "position", "--by", OWNER, ok=0)
+        self.assertEqual(after["offers"]["priority"], round(before["offers"]["priority"] * 1.5, 2))            # at the constraint
+        self.assertEqual(after["prototype"]["priority"], round(before["prototype"]["priority"] * 0.75 * 1.3, 2))  # upstream of it, but builds a structural advantage
+        self.assertIn("works on the constraint", after["offers"]["inputs"]["focus"]["from"])
+        plan["goals"][3]["builds"] = "nothing-listed"
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(plan), ok=0)
+        self.assertIn("which the position does not list", self.run_tool("validate", self.d, ok=1).stdout)
+
+    def test_market_signals_move_the_list_and_each_lever_shows_its_return(self):
+        self.setup_business()
+        self.run_tool("put", self.d, "position", "--by", OWNER, stdin=json.dumps(self.position()), ok=0)
+        self.run_tool("sign", self.d, "position", "--by", OWNER, ok=0)
+        self.run_tool("put", self.d, "signals", "--by", OWNER, stdin=json.dumps({"signals": [
+            {"id": "rival-price", "kind": "competition", "source": "monthly price check", "moves": "environment", "factor": 1.4, "band": {"low": 0.9}}]}), ok=0)
+        self.edit("PRIORITIES.json", lambda p: [p["items"][0].update(responds_to=["rival-price"], lever="sales"), p["items"][1].update(lever="marketing")])
+        r = lambda: next(i for i in json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)["ranked"] if i["id"] == "offers")
+        base = r()["priority"]
+        self.run_tool("signal", self.d, "read", "--id", "rival-price", "--value", "0.8", "--by", OWNER, ok=0)
+        self.assertEqual(r()["priority"], round(base * 1.4, 2))
+        self.log("effort", "--item", "offers", "--hours", "10")
+        self.log("outcome", "--item", "offers", "--contribution", "2400")
+        self.log("effort", "--item", "prototype", "--hours", "5")
+        lv = self.pos()["levers"]
+        self.assertEqual((lv["sales"]["cost"], lv["sales"]["return"]), (800.0, 3.0))
+        self.assertIn("LEVER marketing: cost 400.00 and brought back 0.00", self.run_tool("watch", self.d, ok=0).stdout)
+
+    def test_each_dimension_moves_with_its_own_source_and_no_other(self):
+        self.setup_business()
+        plan = self.plan()
+        plan["goals"][0]["builds"] = "case-library"
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(plan), ok=0)
+        self.run_tool("put", self.d, "position", "--by", OWNER, stdin=json.dumps(self.position()), ok=0)
+        self.run_tool("sign", self.d, "position", "--by", OWNER, ok=0)
+        self.run_tool("put", self.d, "signals", "--by", OWNER, stdin=json.dumps({"signals": [
+            {"id": "asks", "kind": "voice", "source": "calls", "moves": "customer_voice", "band": {"high": 2}},
+            {"id": "rival", "kind": "competition", "source": "price check", "moves": "environment", "band": {"low": 0.9}}]}), ok=0)
+        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(responds_to=["asks", "rival"], lever="sales", owner=OWNER, proposed_by=SECOND))
+
+        def inputs():
+            r = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)
+            return {k: v["value"] for k, v in next(i for i in r["ranked"] if i["id"] == "offers")["inputs"].items()}
+        base = inputs()
+        self.assertEqual(base, {"customer_voice": 1.0, "market_force": 1.0, "advantage": 1.3, "focus": 1.5, "entropy_tax": 0.0, "calibration": 1.0})
+
+        def only(changed, now):
+            self.assertEqual({k for k in base if now[k] != base[k]}, {changed})
+        self.run_tool("signal", self.d, "read", "--id", "asks", "--value", "5", "--by", OWNER, ok=0)
+        only("customer_voice", inputs())
+        self.run_tool("signal", self.d, "read", "--id", "asks", "--value", "1", "--by", OWNER, ok=0)
+        self.run_tool("signal", self.d, "read", "--id", "rival", "--value", "0.5", "--by", OWNER, ok=0)
+        only("market_force", inputs())
+        self.run_tool("signal", self.d, "read", "--id", "rival", "--value", "1", "--by", OWNER, ok=0)
+        for n in range(3):
+            self.tick()
+            self.run_tool("close-forecast", self.d, "--item", f"old-{n}", "--forecast", "100", "--realized", "50", "--proposed-by", SECOND, "--by", OWNER, ok=0)
+        only("calibration", inputs())
+        # An item that already divides its value by the constraint is not credited for the constraint a second time.
+        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(constraint_units=2))
+        self.assertEqual(inputs()["focus"], 1.0)
+
+    def test_a_pivot_is_drift_chosen_on_purpose(self):
+        self.setup_business()
+        self.log("effort", "--item", "prototype", "--hours", "18")
+        self.tick()
+        self.log("effort", "--item", "offers", "--hours", "2")
+        self.assertIn("DRIFT y-lab", self.run_tool("watch", self.d, ok=0).stdout)
+        self.assertNotEqual(self.run_tool("checkpoint", self.d, "--goal", "y-retainers", "--decision", "pivot", "--by", OWNER, "--reason", "x").returncode, 0)
+        out = self.run_tool("checkpoint", self.d, "--goal", "y-retainers", "--decision", "pivot", "--to", "y-lab", "--by", OWNER,
+                            "--reason", "Review packs sell to a market we can reach; retainers do not", ok=0).stdout
+        self.assertIn("pivot from y-retainers to y-lab", out)
+        watch = self.run_tool("watch", self.d, ok=0).stdout
+        self.assertNotIn("DRIFT y-lab", watch)
+        self.assertNotIn("DRIFT y-retainers", watch)
+        r = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)
+        self.assertEqual([i["id"] for i in r["parked"]], ["offers"])                    # work for the goal that was left
+        self.assertIn("Pivot from", self.run_tool("lessons", self.d, "list", ok=0).stdout)
+        with open(os.path.join(self.d, "PLAN.json")) as f:
+            plan = json.load(f)
+        self.assertEqual((plan["goals"][3]["intended_share"], plan["approval"]["approved_by"]), (1.0, ""))
+
+    def test_voice_and_personas_are_a_governed_document(self):
+        self.setup_business()
+        voice = {"personas": [{"id": "owner-operator", "who": "Runs a trades firm of 3 to 20 people", "needs": ["books done monthly"]}],
+                 "voice": {"is": ["plain", "exact"], "is_not": ["salesy"], "never_say": ["guaranteed savings"]},
+                 "claims": [{"claim": "Month end closed in five working days", "support": "Our last twelve closes"}],
+                 "approval": {"approved_by": "x", "approved_on": "x"}}
+        bare = dict(voice, claims=[{"claim": "Best in the province", "support": ""}])
+        self.assertNotEqual(self.run_tool("put", self.d, "voice", "--by", OWNER, stdin=json.dumps(bare)).returncode, 0)   # a claim names its support
+        self.assertNotEqual(self.run_tool("put", self.d, "voice", "--by", SEAT, stdin=json.dumps(voice)).returncode, 0)
+        self.run_tool("put", self.d, "voice", "--by", OWNER, stdin=json.dumps(voice), ok=0)
+        with open(os.path.join(self.d, "VOICE.json")) as f:
+            self.assertEqual(json.load(f)["approval"]["approved_by"], "")   # a change clears the approval
+        self.run_tool("sign", self.d, "voice", "--by", OWNER, ok=0)
+        self.run_tool("validate", self.d, ok=0)

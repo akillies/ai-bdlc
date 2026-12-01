@@ -1,0 +1,267 @@
+{
+  "pack": "product",
+  "layer": "line",
+  "title": "Physical products and retail",
+  "note": "A line pack for a business that makes, stocks or sells physical goods. Load it alone or beside other line packs.",
+  "industry": {
+    "naics": [
+      "31-33",
+      "42",
+      "44-45"
+    ],
+    "isic": [
+      "C",
+      "G"
+    ]
+  },
+  "standards": {
+    "naics": "2022",
+    "isic": "Rev. 4",
+    "onet_soc": "left empty where no code fits; check against the current O*NET release",
+    "apqc_pcf": "cross-industry framework, top-level category numbers only"
+  },
+  "line": {
+    "constraint": "inventory and working capital",
+    "money_measure": "Cash conversion cycle and contribution margin",
+    "trust_measure": "Returns and defects"
+  },
+  "roles": [
+    {
+      "id": "operations",
+      "function": "Operations and supply",
+      "onet": "13-1081.00",
+      "pcf": "4.0",
+      "purpose": "Keep stock, suppliers and capacity matched to demand.",
+      "owns": [
+        "Stock",
+        "Suppliers",
+        "Capacity"
+      ],
+      "measure": "Orders shipped on time and in full",
+      "counter_measure": "Rework, expedite cost and stock written off",
+      "routines": [
+        {
+          "id": "stock-check",
+          "cadence": "daily",
+          "category": "stock-monitoring",
+          "token_budget": 8000
+        },
+        {
+          "id": "reorder",
+          "cadence": "weekly",
+          "day": "Wednesday",
+          "category": "reorder-recommendations",
+          "token_budget": 20000
+        },
+        {
+          "id": "demand-forecast",
+          "cadence": "monthly",
+          "day": "first week",
+          "category": "demand-forecast",
+          "token_budget": 25000
+        },
+        {
+          "id": "goods-inwards-check",
+          "cadence": "event",
+          "event": "delivery received",
+          "category": "inbound-quality",
+          "token_budget": 8000
+        },
+        {
+          "id": "returns",
+          "cadence": "weekly",
+          "day": "Monday",
+          "category": "returns-handling",
+          "token_budget": 10000
+        }
+      ],
+      "passes": [
+        {
+          "to": "finance",
+          "fields": [
+            "orders_placed",
+            "supplier_terms",
+            "stock_value",
+            "goods_received"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "product",
+      "function": "Product management",
+      "onet": "",
+      "pcf": "2.0",
+      "purpose": "Decide what is made or stocked, and why.",
+      "owns": [
+        "The range",
+        "Requirements"
+      ],
+      "measure": "Margin by product",
+      "counter_measure": "Returns and defects",
+      "routines": [
+        {
+          "id": "demand-signals",
+          "cadence": "weekly",
+          "day": "Tuesday",
+          "category": "demand-signal-digest",
+          "token_budget": 20000
+        }
+      ],
+      "receives": [
+        {
+          "from": "support",
+          "fields": [
+            "request_in_client_words",
+            "how_often",
+            "cost_to_handle"
+          ]
+        }
+      ]
+    }
+  ],
+  "extends": [],
+  "categories": {
+    "stock-monitoring": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Stock-outs not flagged",
+      "fixed_rule_checks": [
+        "Counts match the stock system"
+      ],
+      "must_never_fail": [
+        "A stock-out reported as in stock"
+      ]
+    },
+    "reorder-recommendations": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 98,
+      "counter_measure": "Rework, expedite cost and stock written off",
+      "fixed_rule_checks": [
+        "Within budget and capacity limits",
+        "Supplier minimums respected"
+      ],
+      "must_never_fail": [
+        "An order above the spending limit"
+      ]
+    },
+    "demand-signal-digest": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Signals later found to be duplicated or invented",
+      "fixed_rule_checks": [
+        "Every signal cites its source"
+      ],
+      "must_never_fail": [
+        "A signal with no source"
+      ]
+    },
+    "demand-forecast": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 98,
+      "counter_measure": "Forecast error against realized demand",
+      "fixed_rule_checks": [
+        "Every line cites sales history or a named signal",
+        "Lead times and supplier minimums taken from the supplier record"
+      ],
+      "must_never_fail": [
+        "A forecast scored against a person's guess when realized demand is known"
+      ]
+    },
+    "inbound-quality": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Defects found after goods were accepted",
+      "fixed_rule_checks": [
+        "Quantity and item match the purchase order"
+      ],
+      "must_never_fail": [
+        "Goods accepted without the check the product requires"
+      ]
+    },
+    "returns-handling": {
+      "external": true,
+      "money": true,
+      "outcome_period_days": 30,
+      "counter_measure": "Repeat returns and refund disputes",
+      "fixed_rule_checks": [
+        "Return is inside the published policy",
+        "Refund amount matches the order"
+      ],
+      "must_never_fail": [
+        "A refund above the order value"
+      ]
+    }
+  },
+  "kinds": [
+    {
+      "kind": "Product",
+      "relates": {
+        "supplied_by": "Supplier"
+      },
+      "match": {
+        "close": [
+          "schema:Product"
+        ]
+      }
+    },
+    {
+      "kind": "Supplier",
+      "relates": {},
+      "match": {
+        "close": [
+          "schema:Organization"
+        ]
+      }
+    },
+    {
+      "kind": "StockLevel",
+      "relates": {
+        "of": "Product"
+      },
+      "match": {
+        "close": [
+          "schema:QuantitativeValue"
+        ]
+      }
+    },
+    {
+      "kind": "PurchaseOrder",
+      "relates": {
+        "to": "Supplier"
+      },
+      "match": {
+        "close": [
+          "schema:Order"
+        ]
+      }
+    },
+    {
+      "kind": "BillOfMaterials",
+      "match": {
+        "related": [
+          "schema:ItemList"
+        ]
+      },
+      "relates": {
+        "of_product": "Product"
+      }
+    },
+    {
+      "kind": "Return",
+      "match": {
+        "related": [
+          "schema:ReturnAction"
+        ]
+      },
+      "relates": {
+        "of_order": "Order"
+      }
+    }
+  ]
+}

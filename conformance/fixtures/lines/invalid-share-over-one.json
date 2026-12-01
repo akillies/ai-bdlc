@@ -1,0 +1,17 @@
+{
+  "lines": [
+    {
+      "id": "professional-services",
+      "pack": "professional-services",
+      "title": "Professional and client services",
+      "industry": {
+        "naics": "5416",
+        "isic": "M"
+      },
+      "constraint": "billable hours",
+      "money_measure": "Engagement margin",
+      "trust_measure": "Client complaints and corrections",
+      "capacity_share": 1.5
+    }
+  ]
+}

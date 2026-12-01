@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC actions",
+  "type": "object",
+  "required": [
+    "actions"
+  ],
+  "properties": {
+    "note": {
+      "type": "string"
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "category",
+          "reach",
+          "stakes"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reach": {
+            "enum": [
+              "internal",
+              "one_client",
+              "many_clients",
+              "public"
+            ]
+          },
+          "reversible": {
+            "type": "boolean"
+          },
+          "correctable": {
+            "type": "boolean"
+          },
+          "in_coverage": {
+            "type": "boolean"
+          },
+          "data_beyond_need": {
+            "type": "boolean"
+          },
+          "stakes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "tokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

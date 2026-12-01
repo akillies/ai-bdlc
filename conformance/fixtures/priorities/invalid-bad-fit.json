@@ -1,0 +1,20 @@
+{
+  "mode": "tiered",
+  "week_of": "2027-01-04",
+  "reviewed_by": "",
+  "reviewed_on": "",
+  "runway_band": "steady",
+  "scoreboard": {
+    "money": null,
+    "trust": null,
+    "hours": null
+  },
+  "items": [
+    {
+      "id": "a",
+      "title": "A",
+      "lane": "grow-the-business",
+      "compass_fit": 0.6
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC boundaries",
+  "type": "object",
+  "required": [
+    "closed",
+    "approved_record",
+    "workspaces",
+    "other_parties",
+    "enforced_outside_agent",
+    "approval"
+  ],
+  "properties": {
+    "closed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "approved_record": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "workspaces": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "other_parties": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "enforced_outside_agent": {
+      "type": "object",
+      "required": [
+        "enforced",
+        "mechanism"
+      ],
+      "properties": {
+        "enforced": {
+          "type": "boolean"
+        },
+        "mechanism": {
+          "type": "string"
+        },
+        "attested_by": {
+          "type": "string"
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "approved_by",
+        "approved_on"
+      ],
+      "properties": {
+        "approved_by": {
+          "type": "string"
+        },
+        "approved_on": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

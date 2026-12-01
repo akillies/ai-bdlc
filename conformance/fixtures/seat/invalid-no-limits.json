@@ -1,0 +1,128 @@
+{
+  "id": "finance-seat",
+  "role": "finance",
+  "accountable_person": "Ada Rowe",
+  "purpose": "Do the routine share of the finance role and draft the rest.",
+  "stopped": false,
+  "model": {
+    "provider": "",
+    "name": "",
+    "version": "",
+    "tier": "mid"
+  },
+  "may_read": [],
+  "may_never": [
+    "commitment",
+    "compass",
+    "contract",
+    "discount",
+    "dismiss",
+    "hire",
+    "payment",
+    "price"
+  ],
+  "categories": {
+    "reconciliation": {
+      "level": 0,
+      "since": "2027-01-04T09:00:00",
+      "count_from": "2027-01-04T09:00:00",
+      "evaluation_set": "reconciliation",
+      "external": false,
+      "money": true,
+      "outcome_period_days": 0,
+      "cooldown_until": null,
+      "demoted_at_set_version": null,
+      "counter_measure": {
+        "name": "Corrections at month end",
+        "baseline": null,
+        "margin": 0,
+        "lower_is_better": true
+      }
+    },
+    "invoice-drafts": {
+      "level": 0,
+      "since": "2027-01-04T09:00:00",
+      "count_from": "2027-01-04T09:00:00",
+      "evaluation_set": "invoice-drafts",
+      "external": false,
+      "money": true,
+      "outcome_period_days": 45,
+      "cooldown_until": null,
+      "demoted_at_set_version": null,
+      "counter_measure": {
+        "name": "Invoices disputed or reissued",
+        "baseline": null,
+        "margin": 0,
+        "lower_is_better": true
+      }
+    },
+    "invoice-reminders": {
+      "level": 0,
+      "since": "2027-01-04T09:00:00",
+      "count_from": "2027-01-04T09:00:00",
+      "evaluation_set": "invoice-reminders",
+      "external": true,
+      "money": true,
+      "outcome_period_days": 30,
+      "cooldown_until": null,
+      "demoted_at_set_version": null,
+      "counter_measure": {
+        "name": "Clients lost after collection contact",
+        "baseline": null,
+        "margin": 0,
+        "lower_is_better": true
+      }
+    },
+    "payables-prep": {
+      "level": 0,
+      "since": "2027-01-04T09:00:00",
+      "count_from": "2027-01-04T09:00:00",
+      "evaluation_set": "payables-prep",
+      "external": false,
+      "money": true,
+      "outcome_period_days": 30,
+      "cooldown_until": null,
+      "demoted_at_set_version": null,
+      "counter_measure": {
+        "name": "Late payment fees and supplier complaints",
+        "baseline": null,
+        "margin": 0,
+        "lower_is_better": true
+      }
+    },
+    "cash-forecast": {
+      "level": 0,
+      "since": "2027-01-04T09:00:00",
+      "count_from": "2027-01-04T09:00:00",
+      "evaluation_set": "cash-forecast",
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "cooldown_until": null,
+      "demoted_at_set_version": null,
+      "counter_measure": {
+        "name": "Forecast error against actuals",
+        "baseline": null,
+        "margin": 0,
+        "lower_is_better": true
+      }
+    },
+    "month-end-close": {
+      "level": 0,
+      "since": "2027-01-04T09:00:00",
+      "count_from": "2027-01-04T09:00:00",
+      "evaluation_set": "month-end-close",
+      "external": false,
+      "money": true,
+      "outcome_period_days": 35,
+      "cooldown_until": null,
+      "demoted_at_set_version": null,
+      "counter_measure": {
+        "name": "Adjustments made after the close",
+        "baseline": null,
+        "margin": 0,
+        "lower_is_better": true
+      }
+    }
+  }
+}

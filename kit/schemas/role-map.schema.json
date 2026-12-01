@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC role-map",
+  "type": "object",
+  "required": [
+    "people",
+    "roles",
+    "decider"
+  ],
+  "properties": {
+    "decider": {
+      "type": "string"
+    },
+    "outside_person": {
+      "type": "string"
+    },
+    "people": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approval_cap": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "ask_cap": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "held_by",
+          "reports_to"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "held_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reports_to": {
+            "type": "string"
+          },
+          "function": {
+            "type": "string"
+          },
+          "portfolio": {
+            "enum": [
+              "run",
+              "grow",
+              "research",
+              "reserve"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

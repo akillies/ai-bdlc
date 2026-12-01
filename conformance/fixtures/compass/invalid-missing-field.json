@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "why_we_exist": {
+    "class": "core",
+    "text": "Keep owner-run firms' books true."
+  },
+  "who_we_serve_best": {
+    "class": "core",
+    "traits": [],
+    "needs": []
+  },
+  "what_we_offer": {
+    "class": "evolving",
+    "offers": []
+  },
+  "where_we_are_heading": {
+    "class": "evolving",
+    "bets": []
+  },
+  "how_we_know": {
+    "class": "evolving",
+    "money_measure": "",
+    "trust_measure": ""
+  },
+  "approval": {
+    "approved_by": "",
+    "approved_on": ""
+  }
+}

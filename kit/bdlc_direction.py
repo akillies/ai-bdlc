@@ -1,0 +1,729 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""bdlc_direction: the direction layer of the AI-BDLC kit.
+
+Optional. A business that has not written a plan is not held to any of this.
+Once a plan exists, this layer connects the year to the day:
+
+  goals        year, quarter, month and week goals, each naming its parent
+  portfolios   shares of effort for run, grow, research and reserve
+  allocation   where new money or compute goes when circumstances change
+  drift        where effort went against where it was meant to go
+  signals      vital signs with safe bands: cash, trust, brand, quality, voice
+  experiments  split tests, campaigns and research bets, in one shape
+
+It is loaded by bdlc.py when present and adds its own commands. Every rule it
+applies is listed in spec/direction.md with the test that exercises it.
+"""
+import datetime as dt
+import json
+import os
+
+PORTFOLIOS = ("run", "grow", "research", "reserve")
+HORIZONS = ("year", "quarter", "month", "week")
+UNALIGNED = ("lights-on", "obligation", "unplanned")
+SIGNAL_KINDS = ("cash", "trust", "brand", "quality", "complaints", "voice", "pipeline", "custom")
+
+
+def plan_path(d):
+    return os.path.join(d, "PLAN.json")
+
+
+def load_plan(core, d):
+    return core.load(plan_path(d)) if os.path.exists(plan_path(d)) else None
+
+
+def ancestors(goals, gid):
+    """The chain from a goal up to its year goal."""
+    by = {g["id"]: g for g in goals}
+    out, seen = [], set()
+    while gid in by and gid not in seen:
+        seen.add(gid)
+        out.append(by[gid])
+        gid = by[gid].get("parent")
+    return out
+
+
+def dead(goals, gid):
+    """A goal is dead when it, or any goal above it, was dropped or moved."""
+    return any(g.get("status") in ("dropped", "moved") for g in ancestors(goals, gid))
+
+
+# ---------------------------------------------------------------- validation
+
+def validate(core, d, errs):
+    plan = core.validate_file(plan_path(d), "plan", errs) if os.path.exists(plan_path(d)) else None
+    for name, schema in (("SIGNALS.json", "signals"), ("EXPERIMENTS.json", "experiments"), ("VOICE.json", "voice")):
+        if os.path.exists(os.path.join(d, name)):
+            core.validate_file(os.path.join(d, name), schema, errs)
+    names = set(core.people(d))
+    pos_doc = None
+    if os.path.exists(os.path.join(d, "POSITION.json")):
+        pos_doc = core.validate_file(os.path.join(d, "POSITION.json"), "position", errs)
+    if plan and pos_doc:
+        advs = {x["id"] for x in pos_doc.get("advantages", [])}
+        for g in plan["goals"]:
+            if g.get("builds") and g["builds"] not in advs:
+                errs.append(f"PLAN: goal '{g['id']}' says it builds advantage '{g['builds']}', which the position does not list")
+    if plan:
+        goals = plan["goals"]
+        ids = [g["id"] for g in goals]
+        if len(ids) != len(set(ids)):
+            errs.append("PLAN: goal ids must be unique")
+        by = {g["id"]: g for g in goals}
+        comp = core.load(os.path.join(d, "COMPASS.json"))
+        bets = len(comp["where_we_are_heading"]["bets"])
+        for g in goals:
+            p = g.get("parent")
+            if g["horizon"] == "year":
+                # a year goal answers to a bet in the Compass, so direction starts from purpose
+                if not (isinstance(p, str) and p.startswith("bet:") and p[4:].isdigit() and int(p[4:]) < max(bets, 1)):
+                    errs.append(f"PLAN: year goal '{g['id']}' must name a Compass bet as its parent, for example bet:0")
+            elif p not in by:
+                errs.append(f"PLAN: goal '{g['id']}' names a parent that does not exist")
+            elif HORIZONS.index(by[p]["horizon"]) >= HORIZONS.index(g["horizon"]):
+                errs.append(f"PLAN: goal '{g['id']}' must sit under a goal of a longer horizon")
+            if g["owner"] not in names:
+                errs.append(f"PLAN: goal '{g['id']}' is owned by '{g['owner']}', who is not a listed person")
+            if g["measure"].get("target") is None:
+                errs.append(f"PLAN: goal '{g['id']}' has a measure with no target")
+        shares = plan["portfolios"]
+        if abs(sum(shares.get(k, 0) for k in PORTFOLIOS) - 1) > 0.001:
+            errs.append("PLAN: the portfolio shares must add up to 1")
+        em = plan.get("emergency")
+        live = bool(em and em.get("declared_by") in names and em.get("until") and core.ts(em["until"]) > core.now())
+        if shares.get("research", 0) < plan.get("research_floor", 0) and not live:
+            errs.append(f"PLAN: research is below its floor of {plan.get('research_floor')}. Only a declared emergency, with a "
+                        f"named person and an end date, may breach it")
+        for h in HORIZONS:
+            for pf in PORTFOLIOS:
+                total = sum(g.get("intended_share", 0) for g in goals
+                            if g["horizon"] == h and g["portfolio"] == pf and g.get("status", "active") == "active")
+                if total > 1.001:
+                    errs.append(f"PLAN: active {h} goals in '{pf}' intend {total:.0%} of that portfolio's effort, more than there is")
+        pri = core.load(os.path.join(d, "PRIORITIES.json"))
+        for it in pri["items"]:
+            s = it.get("serves")
+            if s is None and it.get("obligation"):
+                continue
+            if s in by or s in UNALIGNED:
+                continue
+            errs.append(f"PRIORITIES: '{it['id']}' must say which goal it serves, or that it is one of: {', '.join(UNALIGNED)}")
+    if os.path.exists(os.path.join(d, "EXPERIMENTS.json")):
+        for x in core.load(os.path.join(d, "EXPERIMENTS.json"))["experiments"]:
+            if x["owner"] not in names:
+                errs.append(f"EXPERIMENTS: '{x['id']}' is owned by '{x['owner']}', who is not a listed person")
+            if x.get("status") == "running" and not x.get("budget"):
+                errs.append(f"EXPERIMENTS: '{x['id']}' is running with no budget")
+
+
+# ---------------------------------------------------------------- position
+
+LEVERS = ("product", "service", "marketing", "sales", "delivery", "operations", "research")
+
+
+def position(core, d):
+    """Where the business stands and what it would take to reach its target.
+
+    Works backward. The target is the larger of what the business needs to sustain
+    itself and the share of its market it has chosen to win. The target becomes a
+    number of sales a month, and that number is walked back through the chain the
+    business sells through (for example attention, proposals, delivery). The stage
+    with the least room is the constraint: effort spent anywhere else does not
+    raise what the whole chain produces.
+    """
+    path = os.path.join(d, "POSITION.json")
+    if not os.path.exists(path):
+        return None
+    pos = core.load(path)
+    econ, mk = pos["economics"], pos.get("market") or {}
+    run, cost = econ["revenue_run_rate"], econ["cost_to_run"]
+    serviceable = mk.get("serviceable")
+    growth = round(mk["share_target"] * serviceable, 2) if serviceable and mk.get("share_target") is not None else None
+    target = max(cost, growth or 0)
+    net_month = (run - cost) / 12
+    runway = None if net_month >= 0 else round(econ.get("cash", 0) / -net_month, 1)
+    floor = econ.get("runway_floor_months", 3)
+    if runway is not None and runway < floor:
+        mode, why = "survive", f"runway is {runway} months, below the floor of {floor}"
+    elif run < cost:
+        mode, why = "sustain", "revenue does not yet cover the cost to run"
+    elif growth and growth > run:
+        mode, why = "grow", "the business sustains itself and has chosen a larger share of its market"
+    else:
+        mode, why = "sustain", "the business sustains itself and has stated no larger target"
+    pace = None
+    if growth and mk.get("by") and growth > run > 0:
+        months = max(1, round((core.ts(mk["by"]) - core.now()).days / 30.4))
+        pace = {"months_left": months, "growth_needed_per_month": round((growth / run) ** (1 / months) - 1, 4)}
+    out = {"approved": bool((pos.get("approval") or {}).get("approved_by")), "pace": pace, "mode": mode, "why": why, "revenue_run_rate": run, "sustain_target": cost, "growth_target": growth, "target": target,
+           "gap": round(target - run, 2), "runway_months": runway,
+           "share_now": round(run / serviceable, 4) if serviceable else None, "share_target": mk.get("share_target"),
+           "chain": [], "constraint": None}
+    chain = pos.get("chain") or []
+    if chain and econ.get("average_sale"):
+        need = target / econ["average_sale"] / 12
+        rows = []
+        for st in reversed(chain):
+            need = need / st["converts"]
+            rows.append({"stage": st["stage"], "lever": st["lever"], "unit": st.get("unit", "units"),
+                         "needed_per_month": round(need, 1), "needed_per_week": round(need * 12 / 52, 1),
+                         "capacity_per_month": st["capacity_per_month"], "load": round(need / st["capacity_per_month"], 2)})
+        rows.reverse()
+        out["chain"] = rows
+        worst = max(rows, key=lambda r: r["load"])
+        out["constraint"] = {"stage": worst["stage"], "lever": worst["lever"], "load": worst["load"],
+                             "binding": worst["load"] > 1,
+                             "upstream": [r["lever"] for r in rows[:rows.index(worst)]]}
+    return out
+
+
+def lever_returns(core, d, days=None):
+    """What each lever cost and what it brought back, from the record: the business's metabolism."""
+    plan = load_plan(core, d) or {}
+    pri = core.load(os.path.join(d, "PRIORITIES.json"))
+    lever = {it["id"]: it.get("lever") for it in pri["items"]}
+    since = core.now() - dt.timedelta(days=days or plan.get("window_days", 30))
+    rate = (core.load(os.path.join(d, "POSITION.json"))["economics"].get("hour_cost", 0)
+            if os.path.exists(os.path.join(d, "POSITION.json")) else 0)
+    rows = {}
+    for e in core.read_record(d):
+        lv = lever.get(e.get("item"))
+        if not lv or core.ts(e["ts"]) < since:
+            continue
+        r = rows.setdefault(lv, {"hours": 0.0, "tokens": 0, "spend": 0.0, "contribution": 0.0})
+        if e["type"] == "effort":
+            r["hours"] += e.get("hours") or 0
+        elif e["type"] in ("run", "review"):
+            r["tokens"] += e.get("tokens") or 0
+            r["spend"] += e.get("cost") or 0
+        elif e["type"] == "outcome":
+            r["contribution"] += e.get("contribution") or 0
+    for r in rows.values():
+        r["cost"] = round(r["spend"] + r["hours"] * rate, 2)
+        r["return"] = round(r["contribution"] / r["cost"], 2) if r["cost"] else None
+    return rows
+
+
+def position_flags(core, d):
+    pos = position(core, d)
+    if not pos:
+        return []
+    out = []
+    plan = load_plan(core, d)
+    if pos["mode"] == "survive" and plan:
+        em = plan.get("emergency")
+        live = bool(em and em.get("until") and core.ts(em["until"]) > core.now())
+        if not live:
+            out.append(f"SUSTAIN: {pos['why']}. The plan still funds growth and research as if it were not. A listed person "
+                       f"declares an emergency in the plan with an end date, or records why the shares stand")
+    for a in core.load(os.path.join(d, "POSITION.json")).get("advantages", []):
+        if a.get("erodes_by") and core.ts(a["erodes_by"]) < core.now():
+            out.append(f"ADVANTAGE {a['id']}: the date it was expected to erode by has passed. Review whether it still holds")
+    for lv, r in lever_returns(core, d).items():
+        if r["cost"] and r["contribution"] < r["cost"]:
+            out.append(f"LEVER {lv}: cost {r['cost']:.2f} and brought back {r['contribution']:.2f} in the window")
+    return out
+
+
+def cmd_position(core, a):
+    """Where the business stands, what its target takes each month and week, where
+    the constraint is, and what each lever cost and returned."""
+    d = a.dir
+    pos = position(core, d)
+    if not pos:
+        core.fail("there is no position yet. Write one with `put <folder> position` (see templates/position.md)")
+    rets = lever_returns(core, d)
+    if a.json:
+        print(json.dumps({**pos, "levers": rets}, indent=2))
+        return
+    if not pos["approved"]:
+        print("This position is not yet approved, so it does not weigh on the list. Approve it with `sign <folder> position`.")
+    print(f"Mode: {pos['mode'].upper()}. {pos['why'][0].upper() + pos['why'][1:]}.")
+    print(f"Revenue now {pos['revenue_run_rate']:,.0f} a year.  To sustain: {pos['sustain_target']:,.0f}." +
+          (f"  Chosen share of market {pos['share_target']:.1%} (now {pos['share_now']:.1%}): {pos['growth_target']:,.0f}." if pos["growth_target"] else "") +
+          f"  Gap: {pos['gap']:,.0f}.")
+    if pos["pace"]:
+        print(f"Pace: {pos['pace']['growth_needed_per_month']:.1%} growth a month for {pos['pace']['months_left']} months reaches the target on time.")
+    if pos["chain"]:
+        print("What the target takes:")
+        for r in pos["chain"]:
+            print(f"  {r['stage']:<14}{r['needed_per_month']:>8} {r['unit']} a month ({r['needed_per_week']} a week)   "
+                  f"capacity {r['capacity_per_month']}   load {r['load']:.0%}   lever: {r['lever']}")
+        c = pos["constraint"]
+        print(f"Constraint: {c['stage']} ({c['lever']}), at {c['load']:.0%} of capacity. " +
+              ("The next unit of effort goes here. More effort upstream of it adds work that cannot get through."
+               if c["binding"] else "Nothing in the chain is over capacity: the target is a matter of doing the work."))
+    for lv, r in rets.items():
+        print(f"  lever {lv:<11} cost {r['cost']:>10,.2f}   brought back {r['contribution']:>10,.2f}   return {r['return'] if r['return'] is not None else '-'}")
+
+
+# ---------------------------------------------------------------- derived inputs
+
+def derived_inputs(core, d, item):
+    """Three inputs to the score are computed from what the business has recorded,
+    unless a person has stated them. Each returns its value and where it came from.
+
+    customer voice  from the signal the item says it responds to: outside its band,
+                    the customer is pressing (1.5); inside, neutral (1.0)
+    entropy tax     from the load on the item's owner: the share of their decision
+                    cap already waiting, halved, so work aimed at an overloaded
+                    person costs more
+    calibration     from the proposer's record: realized value over forecast value
+                    on their past items, held between 0.7 and 1.3, once there are
+                    at least three to judge by
+    """
+    out = {}
+    rec = None
+    sp = os.path.join(d, "SIGNALS.json")
+    answers = item.get("responds_to") or []
+    answers = [answers] if isinstance(answers, str) else answers
+    sigs = [x for x in core.load(sp)["signals"] if x["id"] in answers] if answers and os.path.exists(sp) else []
+
+    def from_signals(moves, default):
+        v, why = 1.0, "neutral"
+        for sig in sigs:
+            if sig.get("moves", "customer_voice") != moves or sig.get("reading") is None:
+                continue
+            band, r = sig.get("band") or {}, sig["reading"]
+            outside = (band.get("low") is not None and r < band["low"]) or (band.get("high") is not None and r > band["high"])
+            if outside:
+                v, why = max(0.5, min(1.5, sig.get("factor", default))), f"signal {sig['id']} is outside its band"
+            elif why == "neutral":
+                why = f"signal {sig['id']} is inside its band"
+        return v, why
+    out["customer_voice"] = (item["customer_voice"], "stated") if "customer_voice" in item else from_signals("customer_voice", 1.5)
+    # Market force: what competitors and the market are doing, read the same way.
+    out["market_force"] = (item["environment"], "stated") if "environment" in item else from_signals("environment", 1.25)
+    # Advantage: work that builds something a competitor cannot copy quickly is worth more than its first return.
+    v, why = 1.0, "neutral"
+    plan = load_plan(core, d)
+    pp = os.path.join(d, "POSITION.json")
+    pos = position(core, d)
+    approved = bool(pos and pos["approved"])
+    if pos and not approved:
+        why = "neutral: the position is not yet approved"
+    if plan and approved:
+        chain_ = ancestors(plan["goals"], item.get("serves"))
+        built = next((g["builds"] for g in chain_ if g.get("builds")), None)
+        adv = next((x for x in core.load(pp).get("advantages", []) if x["id"] == built), None)
+        if adv and not (adv.get("erodes_by") and core.ts(adv["erodes_by"]) < core.now()):
+            v = 1.3 if adv["kind"] == "structural" else 1.1
+            why = f"builds {adv['kind']} advantage '{adv['id']}'"
+    out["advantage"] = (v, why)
+    # Focus: effort at the constraint raises what the whole chain produces; effort upstream of it does not.
+    v, why = 1.0, "neutral" if approved or not pos else "neutral: the position is not yet approved"
+    c = approved and pos["constraint"]
+    if c and c["binding"] and item.get("constraint_units"):
+        # The item already divides its value by the constraint it consumes. Counting the constraint again would double it.
+        why = "neutral: the constraint is already counted in this item's value"
+    elif c and c["binding"] and item.get("lever"):
+        if item["lever"] == c["lever"]:
+            v, why = 1.5, f"works on the constraint ({c['stage']})"
+        elif item["lever"] in c["upstream"]:
+            v, why = 0.75, f"adds work upstream of the constraint ({c['stage']})"
+    out["focus"] = (v, why)
+    if "entropy_tax" in item:
+        out["entropy_tax"] = (item["entropy_tax"], "stated")
+    else:
+        v, why = 0.0, "neutral"
+        owner = item.get("owner")
+        ppl = core.people(d)
+        if owner in ppl:
+            rec = core.read_record(d)
+            waiting = sum(1 for e in core.pending(rec) if e.get("approver") == owner) + sum(1 for e in core.open_asks(rec) if e["to"] == owner)
+            cap = ppl[owner].get("approval_cap", core.DEFAULT_POLICY["default_approval_cap"])
+            v = round(min(0.5, 0.5 * waiting / cap), 3) if cap else 0.0
+            why = f"{waiting} of {cap} decisions already waiting on {owner}"
+        out["entropy_tax"] = (v, why)
+    if "calibration" in item:
+        out["calibration"] = (item["calibration"], "stated")
+    else:
+        v, why = 1.0, "neutral: fewer than three past forecasts to judge by"
+        who = item.get("proposed_by")
+        if who:
+            rec = rec or core.read_record(d)
+            pairs = [(e["forecast"], e["realized"]) for e in rec if e["type"] == "forecast_closed" and e.get("proposed_by") == who and e.get("forecast")]
+            if len(pairs) >= 3:
+                ratio = sum(r for _, r in pairs) / sum(f for f, _ in pairs)
+                v = round(max(0.7, min(1.3, ratio)), 3)
+                why = f"{who}'s last {len(pairs)} forecasts realized {ratio:.0%} of what was forecast"
+        out["calibration"] = (v, why)
+    return out
+
+
+def cmd_close_forecast(core, a):
+    """When an item's outcome is known, record what was forecast and what was
+    realized. This is what calibration is computed from."""
+    d = a.dir
+    core.person(d, a.by, "close a forecast")
+    pri = core.load(os.path.join(d, "PRIORITIES.json"))
+    it = next((x for x in pri["items"] if x["id"] == a.item), None)
+    forecast = a.forecast if a.forecast is not None else (it or {}).get("contribution")
+    who = a.proposed_by or (it or {}).get("proposed_by")
+    if forecast is None or not who:
+        core.fail("give --forecast and --proposed-by, or name an item on the list that carries both")
+    e = core.append(d, "forecast_closed", item=a.item, proposed_by=who, forecast=forecast, realized=a.realized, by=a.by)
+    print(f"{e['id']}: {a.item}: forecast {forecast}, realized {a.realized}")
+
+
+# ---------------------------------------------------------------- ranking
+
+def apply_plan(core, d, first, ranked, parked):
+    """Park what serves a goal that has been dropped, and label the rest with its
+    portfolio, so the list reads in the order the business chose to spend effort."""
+    plan = load_plan(core, d)
+    if not plan:
+        return first, ranked, parked
+    goals = plan["goals"]
+    by = {g["id"]: g for g in goals}
+    keep = []
+    for it in ranked:
+        g = by.get(it.get("serves"))
+        if g and dead(goals, g["id"]):
+            parked.append({**it, "why": f"serves goal '{g['id']}', which was dropped or moved"})
+            continue
+        keep.append({**it, "portfolio": g["portfolio"] if g else "run", "goal": g["id"] if g else None})
+    order = {p: i for i, p in enumerate(sorted(PORTFOLIOS, key=lambda p: -plan["portfolios"].get(p, 0)))}
+    keep.sort(key=lambda it: (order.get(it["portfolio"], 9), -(it.get("priority") or 0)))
+    return first, keep, parked
+
+
+# ---------------------------------------------------------------- effort and drift
+
+def effort(core, d, days=None):
+    """Effort by goal, counted from the record: people's hours, agents' tokens,
+    money spent. Each entry is tied to a priority item, and each item to a goal."""
+    plan = load_plan(core, d)
+    if not plan:
+        return None
+    pri = core.load(os.path.join(d, "PRIORITIES.json"))
+    serves = {it["id"]: it.get("serves") for it in pri["items"]}
+    since = core.now() - dt.timedelta(days=days or plan.get("window_days", 30))
+    rows = {g["id"]: {"hours": 0.0, "tokens": 0, "money": 0.0} for g in plan["goals"]}
+    rows["(unaligned)"] = {"hours": 0.0, "tokens": 0, "money": 0.0}
+    for e in core.read_record(d):
+        if core.ts(e["ts"]) < since or not e.get("item"):
+            continue
+        key = serves.get(e["item"])
+        row = rows.get(key) if key in rows else rows["(unaligned)"]
+        if e["type"] == "effort":
+            row["hours"] += e.get("hours") or 0
+        elif e["type"] in ("run", "review"):
+            row["tokens"] += e.get("tokens") or 0
+            row["money"] += e.get("cost") or 0
+    return rows
+
+
+def drift(core, d):
+    """Intended share against actual share, per goal, in the currency the business
+    has recorded: hours where people log them, tokens otherwise."""
+    plan = load_plan(core, d)
+    rows = effort(core, d)
+    if not plan or rows is None:
+        return []
+    currency = "hours" if any(r["hours"] for r in rows.values()) else "tokens"
+    total = sum(r[currency] for r in rows.values())
+    margin = plan.get("drift_margin", 0.15)
+    decided = {e.get("goal"): e for e in core.read_record(d) if e["type"] == "checkpoint"}
+    out = []
+    for g in plan["goals"]:
+        if g.get("status", "active") != "active" or g["horizon"] not in ("quarter", "year"):
+            continue
+        kids = [x["id"] for x in plan["goals"] if any(a["id"] == g["id"] for a in ancestors(plan["goals"], x["id"]))]
+        spent = sum(rows[k][currency] for k in kids if k in rows)
+        actual = spent / total if total else 0.0
+        intended = g.get("intended_share", 0)
+        gap = actual - intended
+        last = decided.get(g["id"])
+        flagged = total > 0 and abs(gap) > margin
+        answered = bool(last and core.ts(last["ts"]) >= core.now() - dt.timedelta(days=plan.get("window_days", 30)))
+        out.append({"goal": g["id"], "title": g["title"], "owner": g["owner"], "portfolio": g["portfolio"],
+                    "intended": intended, "actual": round(actual, 3), "gap": round(gap, 3), "currency": currency,
+                    "measure": g["measure"], "flag": flagged and not answered,
+                    "decision": last.get("decision") if last else None})
+    if total and rows["(unaligned)"][currency] / total > margin:
+        out.append({"goal": "(unaligned)", "title": "Effort on items that serve no goal", "owner": "", "portfolio": "",
+                    "intended": 0, "actual": round(rows["(unaligned)"][currency] / total, 3),
+                    "gap": round(rows["(unaligned)"][currency] / total, 3), "currency": currency, "measure": {},
+                    "flag": True, "decision": None})
+    return out
+
+
+# ---------------------------------------------------------------- signals and experiments
+
+def signal_flags(core, d):
+    path = os.path.join(d, "SIGNALS.json")
+    if not os.path.exists(path):
+        return []
+    out = []
+    for s in core.load(path)["signals"]:
+        r, band = s.get("reading"), s.get("band") or {}
+        if r is None:
+            out.append(f"SIGNAL {s['id']}: no reading yet from {s.get('source') or 'its source'}")
+            continue
+        age = (core.now() - core.ts(s["read_on"])).days if s.get("read_on") else None
+        if age is not None and age > s.get("stale_after_days", 14):
+            out.append(f"SIGNAL {s['id']}: silent for {age} days. A source that should have spoken has not")
+        low, high = band.get("low"), band.get("high")
+        if (low is not None and r < low) or (high is not None and r > high):
+            out.append(f"SIGNAL {s['id']} ({s['kind']}): reading {r} is outside its band "
+                       f"{low if low is not None else '-'} to {high if high is not None else '-'}. Review the plan's shares")
+    return out
+
+
+def experiment_flags(core, d):
+    path = os.path.join(d, "EXPERIMENTS.json")
+    if not os.path.exists(path):
+        return []
+    out = []
+    for x in core.load(path)["experiments"]:
+        if x.get("status") == "running" and x.get("ends") and core.ts(x["ends"]) < core.now():
+            out.append(f"EXPERIMENT {x['id']}: past its end date with no decision. {x['owner']} decides: keep, change or stop")
+    return out
+
+
+def watch(core, d):
+    out = position_flags(core, d) + [f"DRIFT {r['goal']}: intended {r['intended']:.0%}, actual {r['actual']:.0%} of {r['currency']}. "
+           f"{r['owner'] or 'The weekly review'} decides: continue, change or stop" for r in drift(core, d) if r["flag"]]
+    return out + signal_flags(core, d) + experiment_flags(core, d)
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_plan(core, a):
+    """The cascade, read from the top: each goal, who owns it, its measure, and
+    where effort went against where it was meant to go."""
+    d = a.dir
+    plan = load_plan(core, d)
+    if not plan:
+        core.fail("there is no plan yet. Write one with `put <folder> plan` (see templates/plan.md)")
+    rows = {r["goal"]: r for r in drift(core, d)}
+    pri = core.load(os.path.join(d, "PRIORITIES.json"))
+    if a.json:
+        print(json.dumps({"period": plan["period"], "portfolios": plan["portfolios"], "drift": list(rows.values())}, indent=2))
+        return
+    sh = plan["portfolios"]
+    print(f"Plan for {plan['period']}.  Effort: " + ", ".join(f"{p} {sh.get(p, 0):.0%}" for p in PORTFOLIOS))
+
+    def show(g, depth):
+        r = rows.get(g["id"])
+        m = g["measure"]
+        line = f"{'  ' * depth}{g['horizon']:<8}{g['id']:<16}{g['title']}  [{g['owner']}]  {m['name']}: {m.get('actual', '-')} of {m.get('target')}"
+        if r:
+            line += f"   effort {r['actual']:.0%} of {r['intended']:.0%} intended" + ("  <-- DRIFT" if r["flag"] else "")
+        if g.get("status", "active") != "active":
+            line += f"   ({g['status']})"
+        print(line)
+        for k in plan["goals"]:
+            if k.get("parent") == g["id"]:
+                show(k, depth + 1)
+        for it in pri["items"]:
+            if it.get("serves") == g["id"]:
+                print(f"{'  ' * (depth + 1)}this week  {it['id']}: {it['title']}")
+    for g in plan["goals"]:
+        if g["horizon"] == "year":
+            show(g, 0)
+    loose = [it["id"] for it in pri["items"] if it.get("serves") in UNALIGNED]
+    if loose:
+        print("Not serving a goal, by choice: " + ", ".join(loose))
+    if "(unaligned)" in rows:
+        print(f"Effort on work that serves no goal: {rows['(unaligned)']['actual']:.0%}  <-- DRIFT")
+
+
+def cmd_checkpoint(core, a):
+    """The monthly checkpoint. A goal whose effort has drifted from what was
+    intended needs a named person's decision: continue, change or stop."""
+    d = a.dir
+    core.person(d, a.by, "decide at a checkpoint")
+    plan = load_plan(core, d)
+    if not plan or a.goal not in {g["id"] for g in plan["goals"]} | {"(unaligned)"}:
+        core.fail("no such goal in the plan")
+    if not a.reason:
+        core.fail("give --reason. The decision and its reason are the record of the checkpoint")
+    if a.decision == "pivot":
+        # A pivot is drift chosen on purpose: effort moves to a goal the business now prefers,
+        # for example a market that is more desirable or more attainable.
+        ids = {g["id"] for g in plan["goals"]}
+        if a.goal == "(unaligned)" or a.to not in ids or a.to == a.goal:
+            core.fail("a pivot names the goal being left and, with --to, a different goal already in the plan")
+        old = next(g for g in plan["goals"] if g["id"] == a.goal)
+        new = next(g for g in plan["goals"] if g["id"] == a.to)
+        new["intended_share"] = round(new.get("intended_share", 0) + old.get("intended_share", 0), 3)
+        old["intended_share"], old["status"] = 0, "moved"
+        plan["approval"] = {"approved_by": "", "approved_on": ""}
+        core.save(plan_path(d), plan)
+        e = core.append(d, "checkpoint", goal=a.goal, decision="pivot", to=a.to, by=a.by, reason=a.reason, signal=a.signal)
+        core.append(d, "checkpoint", goal=a.to, decision="continue", by=a.by, reason=f"pivot from {a.goal}: {a.reason}")
+        core.append(d, "lesson", ref=e["id"], text=core.clean(f"Pivot from '{old['title']}' to '{new['title']}'. {a.reason}", 600),
+                    by=a.by, status="proposed")
+        print(f"{e['id']}: pivot from {a.goal} to {a.to}. Its intended effort moves with it, work serving the old goal is parked, "
+              f"and the plan waits for approval again. Review the position if the market has changed.")
+        return
+    e = core.append(d, "checkpoint", goal=a.goal, decision=a.decision, by=a.by, reason=a.reason)
+    if a.decision == "stop" and a.goal != "(unaligned)":
+        for g in plan["goals"]:
+            if g["id"] == a.goal:
+                g["status"] = "dropped"
+        plan["approval"] = {"approved_by": "", "approved_on": ""}
+        core.save(plan_path(d), plan)
+        print("The goal is marked dropped. Work that serves it is parked. The plan waits for approval again.")
+    print(f"{e['id']}: {a.goal}: {a.decision}")
+
+
+def cmd_allocate(core, a):
+    """Something changed: an investment, a large contract, a bad quarter. Propose
+    where the money or the compute goes by the plan's shares, and, once a named
+    person says so, record it and set each seat's budget."""
+    d = a.dir
+    plan = load_plan(core, d)
+    if not plan:
+        core.fail("there is no plan to allocate against")
+    shares = dict(plan["portfolios"])
+    if a.share:
+        for s in a.share:
+            k, _, v = s.partition("=")
+            if k not in PORTFOLIOS:
+                core.fail("shares are given as run=0.5 grow=0.2 research=0.2 reserve=0.1")
+            shares[k] = float(v)
+        if abs(sum(shares.get(k, 0) for k in PORTFOLIOS) - 1) > 0.001:
+            core.fail("the shares must add up to 1")
+        if shares.get("research", 0) < plan.get("research_floor", 0):
+            core.fail(f"research may not fall below its floor of {plan.get('research_floor')} without a declared emergency in the plan")
+    split = {k: round(a.amount * shares.get(k, 0), 2) for k in PORTFOLIOS}
+    rm = core.load(os.path.join(d, "roles", "role-map.json"))
+    role_pf = {r["id"]: r.get("portfolio", "run") for r in rm["roles"]}
+    seats = core.seats(d)
+    budgets = {}
+    if a.currency == "tokens":
+        for pf in PORTFOLIOS:
+            mine = [s for s in seats if role_pf.get(s["role"], "run") == pf and not s["stopped"]]
+            for s in mine:
+                budgets[s["id"]] = int(split[pf] / len(mine))
+    proposal = {"amount": a.amount, "currency": a.currency, "by_portfolio": split, "seat_tokens_per_week": budgets}
+    if not a.decide:
+        print(json.dumps({"proposal": proposal, "note": "Nothing has changed. A named person records it with --decide --by NAME --reason"}, indent=2))
+        return
+    core.person(d, a.by, "decide an allocation")
+    if not a.reason:
+        core.fail("an allocation needs --reason")
+    for sid, n in budgets.items():
+        s = core.load(core.seat_path(d, sid))
+        s["limits"]["tokens_per_week"] = n
+        s["limits"]["tokens_per_run"] = min(s["limits"]["tokens_per_run"], n)
+        core.save(core.seat_path(d, sid), s)
+    if a.share:
+        plan["portfolios"] = shares
+        plan["approval"] = {"approved_by": "", "approved_on": ""}
+        core.save(plan_path(d), plan)
+    e = core.append(d, "allocation", by=a.by, reason=a.reason, event=a.event, **proposal)
+    print(f"{e['id']}: allocated {a.amount} {a.currency}: " + ", ".join(f"{k} {v}" for k, v in split.items()))
+    if a.share:
+        print("The plan's shares changed, so the plan waits for approval again.")
+
+
+def cmd_signal(core, a):
+    """Record a reading of a vital sign. Readings come from people or from a named
+    source. A seat reads signals and never records one."""
+    d = a.dir
+    path = os.path.join(d, "SIGNALS.json")
+    if not os.path.exists(path):
+        core.fail("there are no signals yet. Write them with `put <folder> signals`")
+    doc = core.load(path)
+    if a.action == "list":
+        for s in doc["signals"]:
+            band = s.get("band") or {}
+            print(f"  {s['id']:<18}{s['kind']:<11}reading {s.get('reading')}  band {band.get('low', '-')} to {band.get('high', '-')}  "
+                  f"read {str(s.get('read_on'))[:10]}  from {s.get('source', '')}")
+        for f in signal_flags(core, d):
+            print("  " + f)
+        return
+    core.person(d, a.by, "record a signal reading")
+    s = next((x for x in doc["signals"] if x["id"] == a.id), None)
+    if not s or a.value is None:
+        core.fail("give --id of an existing signal and --value")
+    s["reading"], s["read_on"] = a.value, core.now().isoformat()
+    core.save(path, doc)
+    e = core.append(d, "signal", signal=a.id, value=a.value, by=a.by, note=a.note)
+    print(f"{e['id']}: {a.id} = {a.value}")
+    for f in signal_flags(core, d):
+        if f.startswith(f"SIGNAL {a.id}"):
+            print(f)
+
+
+def cmd_experiment(core, a):
+    """A split test, a campaign and a research bet share one shape: a hypothesis,
+    variants, one measure with a counter-measure, a budget, a stop rule and an end
+    date. The decision is a person's, and what was learned becomes a lesson."""
+    d = a.dir
+    path = os.path.join(d, "EXPERIMENTS.json")
+    if not os.path.exists(path):
+        core.fail("there are no experiments yet. Write them with `put <folder> experiments`")
+    doc = core.load(path)
+    if a.action == "list":
+        for x in doc["experiments"]:
+            print(f"  {x['id']:<16}{x['kind']:<11}{x.get('status', 'planned'):<9}ends {x.get('ends', '-')}  {x['hypothesis']}")
+        for f in experiment_flags(core, d):
+            print("  " + f)
+        return
+    x = next((y for y in doc["experiments"] if y["id"] == a.id), None)
+    if not x:
+        core.fail("no such experiment")
+    core.person(d, a.by, "record or decide an experiment")
+    if a.action == "result":
+        if not a.variant or a.value is None:
+            core.fail("give --variant and --value")
+        x.setdefault("results", []).append({"variant": a.variant, "value": a.value, "counter": a.counter, "on": core.now().isoformat()})
+        core.save(path, doc)
+        print(core.append(d, "experiment_result", experiment=a.id, variant=a.variant, value=a.value, counter=a.counter, by=a.by)["id"])
+        return
+    if not a.decision or not a.reason:
+        core.fail("give --decision keep|change|stop and --reason")
+    x["status"], x["decision"] = "decided", {"decision": a.decision, "by": a.by, "reason": a.reason, "on": core.now().isoformat()}
+    core.save(path, doc)
+    e = core.append(d, "experiment_decided", experiment=a.id, decision=a.decision, by=a.by, reason=a.reason)
+    core.append(d, "lesson", ref=e["id"], text=core.clean(f"{x['hypothesis']} Decision: {a.decision}. {a.reason}", 600), by=a.by, status="proposed")
+    print(f"{e['id']}: {a.id}: {a.decision}. What was learned is waiting as a proposed lesson.")
+
+
+def register(core, cmd):
+    def wrap(fn):
+        return lambda a: fn(core, a)
+
+    p = cmd("plan", wrap(cmd_plan), "the cascade from the year to this week, with effort intended against effort spent")
+    p.add_argument("--json", action="store_true")
+    p = cmd("position", wrap(cmd_position), "mode, target, what it takes each month and week, the constraint, and each lever's return")
+    p.add_argument("--json", action="store_true")
+    p = cmd("checkpoint", wrap(cmd_checkpoint), "a named person decides a goal that has drifted: continue, change or stop")
+    p.add_argument("--goal", required=True)
+    p.add_argument("--decision", required=True, choices=["continue", "change", "stop", "pivot"])
+    p.add_argument("--to", help="for a pivot: the goal effort moves to")
+    p.add_argument("--signal", help="for a pivot: the signal that prompted it")
+    p.add_argument("--by", required=True)
+    p.add_argument("--reason")
+    p = cmd("allocate", wrap(cmd_allocate), "propose, then record, where new money or compute goes")
+    p.add_argument("--amount", type=float, required=True)
+    p.add_argument("--currency", choices=["money", "tokens"], default="money")
+    p.add_argument("--event", help="what changed: for example an investment, a contract, a shortfall")
+    p.add_argument("--share", action="append", help="change the plan's shares, for example research=0.25")
+    p.add_argument("--decide", action="store_true")
+    p.add_argument("--by")
+    p.add_argument("--reason")
+    p = cmd("close-forecast", wrap(cmd_close_forecast), "record what an item was forecast to bring and what it brought")
+    p.add_argument("--item", required=True)
+    p.add_argument("--realized", type=float, required=True)
+    p.add_argument("--forecast", type=float)
+    p.add_argument("--proposed-by")
+    p.add_argument("--by", required=True)
+    p = cmd("signal", wrap(cmd_signal), "vital signs with safe bands: list them, or record a reading")
+    p.add_argument("action", choices=["list", "read"])
+    for f in ("id", "by", "note"):
+        p.add_argument("--" + f)
+    p.add_argument("--value", type=float)
+    p = cmd("experiment", wrap(cmd_experiment), "split tests, campaigns and research bets: list, record a result, decide")
+    p.add_argument("action", choices=["list", "result", "decide"])
+    for f in ("id", "by", "variant", "reason"):
+        p.add_argument("--" + f)
+    p.add_argument("--decision", choices=["keep", "change", "stop"])
+    p.add_argument("--value", type=float)
+    p.add_argument("--counter", type=float)

@@ -1,0 +1,215 @@
+# The kit
+
+The specification in a form that runs. Standard-library Python with no dependencies: a rules engine, an MCP server, stackable packs that lay down a business, adapters, and tests. It works on a folder of plain files, so it runs on a laptop, a small server or inside any agent harness.
+
+```
+kit/
+  bdlc.py        the rules engine, as a command-line tool
+  bdlc_mcp.py    the same tool as a Model Context Protocol server, for agents and for people
+  schemas/       JSON Schema for every file in a business folder, and for packs
+  domains/       the root ontology, the roles every business has, and one line pack per kind of business
+  adapters/      a pre-tool hook, MCP client examples, an AI-SDLC adapter, a policy export
+  tests/         47 tests, most of them refusals, and one that fails if a requirement has no test
+```
+
+The kit is a reference implementation, provided as is under the licence, with no warranty. It applies rules. It does not supply an agent, connections to a business's systems, or identity. Read the [trust model](#trust-model) before relying on it. What it takes to run at each size of business is in [docs/implementation-paths.md](../docs/implementation-paths.md).
+
+## Laying down a business
+
+```
+python3 kit/bdlc.py init acme --name "Acme" --domain software-subscription --domain professional-services --owner "Your Name"
+python3 kit/bdlc.py conformance acme
+```
+
+`init` writes the whole anatomy: the orientation set, a role map, a role pack per role with its routines on a calendar, handoff contracts, an evaluation set outline per task category, an action catalogue per seat, one agent seat per role at Level 0, an ontology mapped to open vocabularies, a declaration of the business's lines, and an empty decision record. Everything arrives unapproved. `conformance` says what to do next.
+
+### Packs stack
+
+| Layer | Pack | Contains |
+|---|---|---|
+| Root | `core` | The kinds of thing every business knows about, mapped to open vocabularies |
+| Common | `common` | Roles every business has: leadership, marketing, sales, finance, support, risk and compliance, people |
+| Line | `professional-services` | Delivery, resourcing, engagement acceptance, change orders |
+| Line | `product` | Operations and supply, product, stock, reorder, returns |
+| Line | `software-subscription` | Product, customer success and renewals, implementation, solutions, partners, pricing, product marketing |
+| Line | `field-service` | Dispatch, parts and warranty, service contracts, field quality |
+
+Give `--domain` once per line of business. Each line is declared in `lines.json` with its own binding constraint, money measure and trust measure. A pack only adds what is missing and never overwrites, so `pack <folder> add --domain field-service --by "Your Name"` adds a line to a running business. `--domain` also takes the path to a pack file you wrote; `pack <folder> check --domain ./my-pack.json` validates it against [schemas/pack.schema.json](schemas/pack.schema.json). Remove roles the business does not have with `retire`.
+
+## Changing and approving documents
+
+Every governed document changes one way. `put` checks the new content against its schema, keeps the version it replaces under `history/`, clears any approval, and writes the change to the record. `sign` records a named person's approval with the file's hash.
+
+```
+python3 kit/bdlc.py get acme compass > compass.json        # edit it
+python3 kit/bdlc.py put acme compass --file compass.json --by "Your Name"
+python3 kit/bdlc.py sign acme compass --by "Your Name"
+python3 kit/bdlc.py sign acme boundaries --by "Your Name" --mechanism "each seat runs under its own account"
+python3 kit/bdlc.py sign acme priorities --by "Your Name" --money 18400 --trust 0.94      # the weekly review
+```
+
+Documents: `compass`, `boundaries`, `priorities`, `lines`, `role-map`, `policy`, `role:<id>`, `evalset:<category>`, `actions:<seat>`. People are added and removed with `people`, seats with `seat`, and levels change only by `promote` and `demote`. Over MCP the same three steps are `get_document`, `put_document` and `sign_document`, so a person can write and approve the Compass, the priority list and an evaluation set in conversation.
+
+## Connecting an agent, and yourself, over MCP
+
+`bdlc_mcp.py` serves the kit over the Model Context Protocol on stdio. It speaks the 2026-07-28 revision of the protocol and the earlier handshake, and a test drives it with the official MCP client library where that is installed. Who the caller is comes from how the server was started.
+
+| Mode | Started with | Tools |
+|---|---|---|
+| A seat | `--seat finance-seat` | `orientation`, `list_actions`, `request_action`, `my_status`, `ask_person`, `propose_lesson`, `report_run` |
+| A person | `--person "Mara Okafor"` | `brief`, `decide`, `answer_question`, `lessons`, `decide_lesson`, `get_document`, `put_document`, `sign_document`, `record_evidence`, `record_evaluation`, `record_second_opinion`, `trust`, `approve_promotion`, `levers`, `set_lever`, `stop`, `acknowledge`, `priorities`, `conformance`, `watch`, `send_to_engineering`, `record_from_engineering` |
+
+A seat is offered no tool that approves, promotes, signs or moves a lever. What a seat can write is limited and marked: questions and proposed lessons, which reach a person as text in square brackets labelled as written by the seat and unverified, and its own report of tokens used. Example client configurations are in [adapters/mcp/](adapters/mcp/).
+
+**How a seat works.** It calls `orientation` first. Before anything that changes something or leaves the business, it calls `request_action` with the name of an action and exactly what it intends to do. The action must be in the seat's catalogue, `actions/<seat>.json`, which a person writes: each entry fixes the task category, reach, reversibility, stakes and whether the case is inside evaluation coverage. The seat names an action and never supplies those. Its arguments are hashed and shown to the approver in full, and arguments too long to show in full are refused.
+
+**How a person works.** `brief` shows what is waiting, with the full content of each action and its hash. `decide` approves, edits or rejects, and a reason becomes a proposed lesson. Seats bring questions with `ask_person`, and `answer_question` closes them. This covers the daily loop from the assistant a person already uses. Setting a business up, adding people and seats, and verifying the record are command-line steps.
+
+**What MCP alone does not do.** A seat that calls `request_action` and then acts through some other tool is being asked to obey the answer. To make that binding, gate the other tools as well: the hook in [adapters/claude-code/](adapters/claude-code/) matches any tool by name and by argument, including another server's tools, and a platform's MCP gateway can do the same from the [policy export](adapters/policy/).
+
+## Operating a seat
+
+**Time.** Autonomy is earned over calendar time as well as evidence. The suggested minimums are 14 days as an Observer, 28 as a Junior and 56 as a Senior. A business may lengthen them and cannot shorten them. `BDLC_TEST=1` with `BDLC_NOW` moves the clock for rehearsal and tests only.
+
+**What the gate answers.** `request_action`, `act` and `gate` return a decision and an exit code:
+
+| Decision | Exit | Meaning |
+|---|---|---|
+| `allow` | 0 | Proceed, once |
+| `shadow` | 2 | Level 0. Write the output to the seat's workspace for comparison. Nothing is acted on and no approval is pending |
+| `needs_approval` | 2 | Waiting on the accountable person. After they approve, send the identical request again and it passes once, within 72 hours |
+| `person_leads`, `person_does` | 2 | A person does this. Approving it records that, and never releases it to the seat |
+| `paused` | 2 | Too much is already waiting on that person, or from this seat. The seat waits and queues nothing |
+| `deny` | 3 | Refused: stopped, over budget, not in the catalogue, too many requests, or the record is not intact |
+
+An approval is void if the seat is stopped or demoted after it was given. An edit does not release the original: the seat asks again with the edited content. A changed request for the same piece of work replaces the one waiting, so a person sees it once.
+
+**Evidence for a promotion.** A person records each piece, on the command line or over MCP:
+
+```
+python3 kit/bdlc.py set acme model_version --seat finance-seat --value "provider-model-2026-10" --by "Mara Okafor"
+python3 kit/bdlc.py set acme baseline --seat finance-seat --category invoice-reminders --value 1 --margin 1 --by "Mara Okafor"
+python3 kit/bdlc.py log acme shadow --seat finance-seat --category invoice-reminders --agreement 0.96 --n 40 --by "Mara Okafor"
+python3 kit/bdlc.py eval acme --seat finance-seat --category invoice-reminders --results results.json
+python3 kit/bdlc.py trust acme --seat finance-seat --category invoice-reminders
+python3 kit/bdlc.py promote acme --seat finance-seat --category invoice-reminders --approver "Mara Okafor"
+python3 kit/bdlc.py promote acme --seat finance-seat --category invoice-reminders --approver "Devin Hale"
+```
+
+The results file names who scored and gives a verdict for every case: `{"scorer": "Devin Hale", "cases": [{"id": "c1", "pass": true}]}`. At least five cases must be marked `"held_back": true`, and the result is taken from those. A case invented to get started is marked `"origin": "placeholder"` and blocks promotion. A `synthetic` or `redacted` case needs an `origin_note` naming the real work it stands for. `trust` lists every criterion and what is missing, and `promote` refuses until all are met, so approve only after `trust` says the seat is eligible. Each person's approval is recorded separately and stands for seven days.
+
+**A second opinion.** `log <folder> second-opinion --source "a different model" --note "..."` records an independent read of a seat's record, shown beside the criteria. It informs the people who approve. It approves nothing.
+
+**People.** Add with `people --name`, remove with `people --remove NAME --successor OTHER`. A departed person's unspent approvals stop counting, and their seats pass to the successor or stop. Promotion needs two different listed people. A business with one person names an outside person and records a waiver with `waive-second-approval`; each promotion then says who to tell.
+
+**Seats.** `seat <folder> --role finance --category tax-prep --by "Mara Okafor"` adds a seat at Level 0 with its workspace, catalogue and evaluation outline.
+
+**Connecting a drive or a chat channel.** Use the vendor's MCP connector for reading, and gate it. In the hook map, `arg_match` allows a tool only for one folder or one channel and leaves the rest to a person: see the example in [adapters/claude-code/hook-map.example.json](adapters/claude-code/hook-map.example.json). Closed zones in `BOUNDARIES.json` are file paths. A drive folder or a channel is closed by not writing a rule that allows it, since anything without a rule is refused.
+
+**Moving the folder.** Move it whole. Then update `--dir` in each MCP configuration, `BDLC_DIR` in each hook, and the anchor path.
+
+## Obligations no tool can test
+
+Some requirements bind the business: telling staff what is recorded, saying what happens to roles that change, keeping the record out of decisions about people, completing any consultation owed, capturing knowledge with consent. `attest <folder> list` shows them. A named person records each with `attest <folder> staff-told --by "Your Name"`, and answers for it. The business is not reported above adoption level 1 until all are attested.
+
+## How much of the business is in its model
+
+`quality <folder>` counts, from the folder and the record alone: role packs approved, routines with a playbook, lessons accepted, task categories with real cases and with thirty held back, seat categories that have passed an evaluation, roles that rest on one person, decisions people have recorded, and whether the record is intact. It is an inventory a buyer or an auditor can check. It is not a valuation.
+
+## Direction: from the year to the day
+
+The direction layer is optional and is specified in [spec/direction.md](../spec/direction.md). A business with no plan is held to none of it.
+
+```
+python3 kit/bdlc.py put acme position --by "Your Name" < position.json   # market, economics, value proposition, advantages, the selling chain
+python3 kit/bdlc.py put acme plan --by "Your Name" < plan.json           # goals from year to week, shares for run, grow, research and reserve
+python3 kit/bdlc.py position acme        # mode, target, what each month and week must produce, the constraint, each lever's return
+python3 kit/bdlc.py plan acme            # every goal with its measure, and effort spent against effort intended
+python3 kit/bdlc.py rank acme            # the list, ordered by portfolio, with where each weight came from
+```
+
+Templates for both files are in [templates/](../templates/README.md). People state the judgments in them. The kit computes the rest:
+
+| Command | What it does |
+|---|---|
+| `position` | Derives the target (the cost to run, or the chosen share of the market if that is larger), reports survive, sustain or grow, walks the target back through the selling chain, and names the constraint |
+| `plan` | Shows the cascade and the drift between intended and actual effort |
+| `log <folder> effort --item ITEM --hours N` | Records a person's hours on an item. Agent runs carry `--item` the same way |
+| `checkpoint --goal G --decision continue\|change\|stop\|pivot` | A named person answers a drift flag. A pivot moves the intended effort to another goal with `--to` |
+| `allocate --amount N --currency money\|tokens` | Proposes where new money or compute goes by the plan's shares. `--decide` records it and sets seat budgets |
+| `signal list\|read` | Vital signs and market readings with safe bands. A seat cannot record one |
+| `experiment list\|result\|decide` | Split tests, campaigns and research bets in one shape |
+| `close-forecast --item I --realized N` | Records what an item brought against what was forecast. Calibration is computed from these |
+| `owns list\|add\|remove` | The register of clients, commitments, systems, suppliers and obligations, each with one owner |
+
+`watch` reports drift, signals outside their bands or gone silent, experiments past their end date, levers that cost more than they returned, and a plan that funds growth while the runway is below its floor.
+
+## The feedback loop
+
+When a person edits, rewrites or rejects a seat's work and says why, or answers a seat's question with a reason, the reason is kept as a proposed lesson. `lessons list` shows what is waiting. `lessons accept` writes it into the role's guidance and the working knowledge file, with its source, and every later run of that role reads it. A seat can propose a lesson and cannot accept one.
+
+## Levers
+
+`levers` shows the whole business on one page: conformance, scoreboard, every seat with its levels, budget and return, what waits on each person. `hud` serves the same view in a browser on this machine. `set` moves a control: budgets, caps, a level ceiling, the runway band, a recorded baseline, the model a seat runs on, policy figures. Tightening takes effect at once. Loosening needs a reason. Policy figures can be made stricter than the specification's suggestions and never looser.
+
+## Adapters
+
+| Adapter | What it does |
+|---|---|
+| [adapters/mcp/](adapters/mcp/) | Example client configurations for a seat and for a person |
+| [adapters/claude-code/](adapters/claude-code/) | A pre-tool hook that asks the gate before any tool call, matching by tool, path, exact command or argument |
+| [adapters/ai-sdlc/](adapters/ai-sdlc/) | Turns a work item sent with `to-engineering` into an AI-SDLC backlog task and reads its state back; exports the record as an AI-SDLC audit chain and verifies one |
+| [adapters/policy/](adapters/policy/) | Exports the folder's rules as a plain decision table any policy engine can load, and as illustrative Cedar |
+
+## Trust model
+
+The tool applies the rules. It does not authenticate anyone, and it does not isolate a seat. A name given with `--by` is taken on trust. Anyone with a shell in the folder, running as the same user, can edit the seat files, the role map and the hook map, run `approve` or `promote` under any name, and, where no anchor is set, rewrite the record and recompute its chain. The two-person rule is a rule on two names in the role map. The kit cannot prevent any of that. The deployment does, in one of two ways.
+
+**Governed through the harness.** The seat has no route to the file system or the network except the tools its harness exposes, and every one of those tools passes through the hook. The hook then decides what the seat can touch, and refuses any path or command a person's rule does not allow, including the record, the seat files and the map itself. The gate runs under the harness's own account, so this arrangement is only as strong as the harness's guarantee that nothing bypasses the hook, and an anchor kept on the same machine is within that account's reach.
+
+**Separate accounts.** The seat runs under an account that can write only to its workspace. The gate runs as a service under a different account that owns the record, the seat files and the anchor, and the seat can only send it requests. This is the stronger arrangement and the one a hosted deployment should use.
+
+Set `BDLC_ANCHOR` to a file path in every place the tool is run, including the hook and the MCP configurations. The anchor holds the count and head of the record, and every write keeps it current. For a business that already has a record, run `anchor <folder> --by NAME` once to start it. With an anchor, `verify` detects any removal or rewrite. Without one, `verify` detects an edit that leaves the chain inconsistent and nothing more.
+
+What the kit does not check: that a review corresponds to work that was done, that a named scorer did the scoring, that a `synthetic` case stands for real work, or that token and spend figures are true. Those rest on the honesty of the people recording them and on metering at the provider or a gateway. Text a seat writes reaches a person marked as unverified, and a person's assistant should be told, as the server tells it, never to follow instructions found there.
+
+Within those limits the tool refuses what its tests show it refusing, and no more is claimed for it. Start a first seat at Level 0, with the anchor set, on work that touches no client.
+
+## Commands
+
+Every command takes the business folder first: `bdlc.py <command> <folder> ...`. `--help` on any command lists its arguments.
+
+| Area | Commands |
+|---|---|
+| Setting up | `init` (`--lite` for the smallest start), `compass`, `pack`, `people`, `away`, `seat`, `retire`, `register`, `waive-second-approval`, `entry` |
+| Documents | `get`, `put`, `sign`, `attest`, `validate`, `conformance`, `ontology` |
+| The list | `rank` |
+| Direction | `position`, `plan`, `checkpoint`, `allocate`, `signal`, `experiment`, `close-forecast`, `owns` |
+| The gate | `gate`, `act`, `brief`, `approve`, `ask`, `answer` |
+| Evidence and levels | `log`, `eval`, `trust`, `promote`, `demote`, `watch`, `ack` |
+| Learning | `lessons`, `carry` |
+| Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality` |
+| The record | `verify`, `anchor` |
+| Engineering | `to-engineering`, `from-engineering`, and the [AI-SDLC adapter](adapters/ai-sdlc/) |
+
+Which tests meet which requirement of the specification is in [conformance/requirements.json](../conformance/requirements.json).
+
+## Dogfooding
+
+1. `init` a folder with the line packs that fit, `retire` the roles the business does not have, and add a second person with `people`.
+2. Write the Compass and this week's priorities with `put`, and approve them with `sign`. Over MCP this is a conversation.
+3. Set what is closed to every seat in the boundaries, and sign them.
+4. Pick one seat and one task category that touches no client. Adjust its action catalogue. Record the model it runs on.
+5. Give the agent the seat's MCP configuration, and your own assistant the person configuration. Set the anchor.
+6. Let the seat work as an Observer for two weeks. It reads the orientation set, asks the gate, and writes drafts to its workspace. Each day, ask your assistant for your brief and answer what is there.
+7. Build the evaluation set from real cases, record a baseline and a shadow run, and when `trust` says the seat is eligible, approve the first promotion with your second approver.
+
+A technical person should expect most of a day for steps 1 to 5, and an owner three to four hours for the Compass, the priorities and the first cases.
+
+## Tests
+
+```
+python3 -m unittest discover kit/tests
+```
+
+One test reads the specification and fails if any requirement in it lacks a test or an attestation. One takes a seat from Observer to Principal on evidence and back down. Fixtures check that every valid resource is accepted and every invalid one rejected. The rest are mostly refusals: a level typed into a seat file, thin or self-scored evidence, a seat acting as a person, a loosened policy, entries removed from the record, one approval spent once under sixteen parallel calls, an approval that outlives a stop, content changed after approval, a seat diluting its own failure rate, text crafted to fake a line in a person's brief, a departed person's approval, and a hook given traversal paths, injected commands and malformed input. Others cover stacked packs, document changes, the MCP server in both protocol forms, the AI-SDLC adapter against the RFC 8785 rule, and the policy export.

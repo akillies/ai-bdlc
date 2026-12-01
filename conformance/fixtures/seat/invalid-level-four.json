@@ -1,0 +1,48 @@
+{
+  "id": "finance-seat",
+  "role": "finance",
+  "accountable_person": "Ada Rowe",
+  "purpose": "Do the routine share of the finance role and draft the rest.",
+  "stopped": false,
+  "model": {
+    "provider": "",
+    "name": "",
+    "version": "",
+    "tier": "mid"
+  },
+  "limits": {
+    "tokens_per_run": 40000,
+    "tokens_per_week": 400000,
+    "spend_per_week": 25.0
+  },
+  "may_read": [],
+  "may_never": [
+    "commitment",
+    "compass",
+    "contract",
+    "discount",
+    "dismiss",
+    "hire",
+    "payment",
+    "price"
+  ],
+  "categories": {
+    "x": {
+      "level": 4,
+      "since": "2027-01-04T09:00:00",
+      "count_from": "2027-01-04T09:00:00",
+      "evaluation_set": "reconciliation",
+      "external": false,
+      "money": true,
+      "outcome_period_days": 0,
+      "cooldown_until": null,
+      "demoted_at_set_version": null,
+      "counter_measure": {
+        "name": "Corrections at month end",
+        "baseline": null,
+        "margin": 0,
+        "lower_is_better": true
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "category": "invoice-reminders",
+  "owner": "Ada Rowe",
+  "version": "0.1",
+  "standard": "",
+  "fixed_rule_checks": [
+    {
+      "check": "Amount, due date and contact match the ledger",
+      "source_of_truth": ""
+    },
+    {
+      "check": "Invoice is overdue",
+      "source_of_truth": ""
+    }
+  ],
+  "must_never_fail": [
+    {
+      "error": "A reminder for a paid invoice",
+      "why": ""
+    },
+    {
+      "error": "A reminder to the wrong contact",
+      "why": ""
+    }
+  ],
+  "cases": [
+    {
+      "id": "c1",
+      "kind": "boundary",
+      "held_back": true,
+      "origin": "real"
+    }
+  ],
+  "pass_mark": 1.4,
+  "outside_coverage": []
+}

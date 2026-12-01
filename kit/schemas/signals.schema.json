@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC signals",
+  "type": "object",
+  "required": [
+    "signals"
+  ],
+  "properties": {
+    "signals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "cash",
+              "trust",
+              "brand",
+              "quality",
+              "complaints",
+              "voice",
+              "pipeline",
+              "market",
+              "competition",
+              "custom"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "persona": {
+            "type": "string"
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "band": {
+            "type": "object",
+            "properties": {
+              "low": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "high": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "reading": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "read_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stale_after_days": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "moves": {
+            "enum": [
+              "customer_voice",
+              "environment",
+              "none"
+            ]
+          },
+          "factor": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 1.5
+          }
+        }
+      }
+    }
+  }
+}

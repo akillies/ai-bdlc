@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC evaluation-set",
+  "type": "object",
+  "required": [
+    "category",
+    "owner",
+    "version",
+    "standard",
+    "fixed_rule_checks",
+    "must_never_fail",
+    "cases",
+    "pass_mark",
+    "outside_coverage"
+  ],
+  "properties": {
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "standard": {
+      "type": "string"
+    },
+    "fixed_rule_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "check",
+          "source_of_truth"
+        ],
+        "properties": {
+          "check": {
+            "type": "string"
+          },
+          "source_of_truth": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "must_never_fail": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "held_back"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "case": {
+            "type": "string"
+          },
+          "what_a_person_did": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "accepted",
+              "edited",
+              "wrong",
+              "boundary",
+              "must_never_fail"
+            ]
+          },
+          "held_back": {
+            "type": "boolean"
+          },
+          "origin": {
+            "enum": [
+              "real",
+              "redacted",
+              "synthetic",
+              "placeholder"
+            ]
+          },
+          "origin_note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pass_mark": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "outside_coverage": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

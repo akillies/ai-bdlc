@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC work item sent to engineering",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "attribution_key",
+    "business_item",
+    "title",
+    "intent"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "attribution_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "business_item": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "intent": {
+      "type": "string"
+    },
+    "compass_fit": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "contribution": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Expected net value in the business's currency"
+    },
+    "deadline": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "budget": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "In the business's currency"
+    },
+    "tier": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "business_size": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "obligation": {
+      "type": "boolean"
+    },
+    "line": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lane": {
+      "type": "string"
+    },
+    "sent_by": {
+      "type": "string"
+    },
+    "sent_on": {
+      "type": "string"
+    },
+    "environment_already_applied": {
+      "type": "boolean"
+    },
+    "note": {
+      "type": "string"
+    }
+  }
+}

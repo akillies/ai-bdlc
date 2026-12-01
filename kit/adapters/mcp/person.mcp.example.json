@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "bdlc-me": {
+      "command": "python3",
+      "args": ["/path/to/ai-bdlc/kit/bdlc_mcp.py", "--dir", "/path/to/business-folder", "--person", "Your Name"],
+      "env": { "BDLC_ANCHOR": "/path/outside/the/folder/anchor" }
+    }
+  }
+}

@@ -1,0 +1,331 @@
+# AI-BDLC Specification
+
+Version 0.6. The core. Every requirement here is either tested by the conformance tests or attested by a named person in the record.
+
+## 1. Introduction and conventions
+
+### 1.1 Purpose
+
+This document defines the resources that describe a business to the agents working in it, the rules that decide what an agent may do, and the record that shows what happened. It is the one normative document. The [primer](primer.md) introduces it for an owner, the [glossary](glossary.md) defines its terms, and [ai-sdlc-bridge.md](ai-sdlc-bridge.md) sets out how it works alongside AI-SDLC. Material in [extensions/](../extensions/README.md) is informative.
+
+### 1.2 Notation
+
+MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. Each requirement carries an identifier. A requirement marked **T** is exercised by a named test in [conformance/requirements.json](../conformance/requirements.json). A requirement marked **A** binds the business in a way no tool can check, and is met by a named person's attestation in the record (§12). There is no third kind.
+
+Figures described as suggested are defaults. A business MAY make any of them stricter and MUST NOT make them looser (R-AUT-14).
+
+### 1.3 Two kinds of conformance
+
+An implementation conforms by passing the tests (§14.1). A business adopts the framework by degrees (§14.2). The reference implementation is the [kit](../kit/README.md).
+
+## 2. The model and the middleware
+
+Informative. A company is a way of deciding: a compression of its decisions, processes, memory and tacit knowledge into something that turns inputs into outputs ([THESIS.md](../THESIS.md)). Two layers follow from seeing it that way. The **core model** is what the company knows and how it decides. The **API layer** is the company's functions exposed as services that other systems, agents among them, can call.
+
+AI-BDLC is the middleware between a company and that model. It holds the core model in a legible form, exposes functions only through a gate, and keeps the evidence that decides how far each agent is trusted.
+
+| What the company needs | Where it lives in this specification |
+|---|---|
+| Training data: decisions, processes, institutional memory | The record (§9), lessons and working knowledge (§10), evaluation cases (§7) |
+| Architecture: how work is routed | The role map, handoffs and lines (§6) |
+| Attention: what is amplified and what is suppressed | The Compass (§4) and the priority list (§5) |
+| The API layer: functions that can be called safely | Action catalogues and the gate (§6, §8), served over the Model Context Protocol (§13) |
+| Consent and privacy | Zones (§10) and the obligations to people (§12) |
+| Measurement of the model itself | The quality inventory (§9.4) |
+| Compute | Budgets and model tiers (§11) |
+
+Evaluation cases held back for testing are never training data (R-EVL-2). A business that later tunes a model on its own record does so on approved work only, within its data classes and the consent it has (§12).
+
+
+## 3. Resource model
+
+A business is described by resources: plain files in one folder, each with a schema in [kit/schemas/](../kit/schemas/).
+
+| Resource | File | Carries a person's approval |
+|---|---|---|
+| Compass | `COMPASS.json` | Yes |
+| Boundaries | `BOUNDARIES.json` | Yes |
+| Priority list | `PRIORITIES.json` | Signed off weekly |
+| Lines | `lines.json` | No |
+| Role map | `roles/role-map.json` | No |
+| Role pack | `roles/<role>.json` | Yes |
+| Seat | `seats/<seat>.json` | Changes only by the rules in §8 |
+| Action catalogue | `actions/<seat>.json` | No |
+| Evaluation set | `evaluations/<category>.json` | No |
+| Policy | `policy.json` | No |
+| Decision record | `record/decisions.jsonl` | Append-only (§9) |
+
+- **R-RES-1 (T).** An implementation MUST reject a resource that does not validate against its schema.
+- **R-RES-2 (T).** A change to a governed resource MUST keep the version it replaces, MUST clear any approval the resource carried, and MUST be written to the record with who made it.
+- **R-RES-3 (T).** An approval MUST name a listed person and MUST be recorded with a hash of the resource as approved. A seat MUST NOT approve a resource.
+- **R-RES-4 (T).** A pack (§15) MUST only add what is missing. It MUST NOT overwrite a resource that exists.
+
+## 4. Compass
+
+The Compass states why the business exists, who it serves best, what it offers, what it will not do, where it is heading, and how it knows it is working. Each of the six fields is marked core or evolving. Core fields are identity: changing one is a change of direction.
+
+- **R-CMP-1 (T).** A Compass MUST contain the six fields, each marked core or evolving.
+- **R-CMP-2 (T).** A Compass MUST be approved by a listed person before the business is at adoption level 1, and every earlier version MUST be kept.
+- **R-CMP-3 (A).** A change to a core field SHOULD be reviewed by every owner the business names.
+
+A business with more than one line MAY keep a line Compass for each. A line Compass may narrow the company Compass and never contradict it.
+
+## 5. Priority list
+
+One list ranks work across every function.
+
+```
+priority = compass_fit × value × capacity × environment × (1 + team_judgment)
+value    = contribution + urgency over the horizon, divided by the units of the
+           binding constraint the item consumes, where the constraint is known
+```
+
+Where the [direction layer](direction.md) is in use, further factors computed from the record multiply this score: customer voice, market force, advantage, focus on the constraint, the load on the item's owner, and the proposer's calibration.
+
+Contribution is expected net value in the business's currency: cash in less cash out, weighted by likelihood and discounted. It is not the accounting term contribution margin.
+
+- **R-PRI-1 (T).** The combination MUST be multiplicative. An item with a Compass fit of zero or a capacity of zero MUST be parked whatever its value.
+- **R-PRI-2 (T).** Legal, regulatory and contractual obligations MUST be scheduled ahead of ranked work.
+- **R-PRI-3 (T).** Team judgment MUST be bounded (suggested ±0.3). The proposer of an item MUST NOT be its scorer.
+- **R-PRI-4 (T).** Where an item states the units of the binding constraint it consumes, value MUST be divided by them, so the list ranks by yield per scarce unit.
+- **R-PRI-5 (T).** A business without the records the formula needs MUST use the tiered list: must do, fits the Compass, parked. It MUST NOT estimate inputs it has not recorded.
+- **R-PRI-6 (T).** A parked item MUST carry its reason.
+- **R-PRI-7 (T).** The list MUST be reviewed at least weekly and the review signed by a listed person, with one money figure and one trust figure.
+
+A business with more than one line ranks within each line against that line's own constraint, and compares lines on a basis it states in advance (§6.4).
+
+## 6. Roles, seats and actions
+
+### 6.1 Role map
+
+The role map lists the people, the roles, who holds each role, and who each reports to. It names one person who decides when the weekly review cannot agree.
+
+- **R-ROL-1 (T).** Every seat MUST attach to a role in the role map and MUST name an accountable person who is listed. A seat MUST NOT report only to another seat.
+- **R-ROL-2 (T).** When a person is removed, their unspent approvals MUST stop counting, and each seat they answered for MUST pass to a named successor or stop.
+
+### 6.2 Role packs and handoffs
+
+A role pack holds a role's purpose, the decisions it owns, its routines on a calendar, guidance from the people who do it well, the records it reads and keeps, its handoffs, and its measure with a paired counter-measure.
+
+- **R-ROL-3 (T).** A handoff between roles MUST state the fields the receiver needs. A handoff missing a required field MUST be returned and not guessed at.
+
+### 6.3 Seats and action catalogues
+
+A seat is a position an agent occupies: its role, its accountable person, its task categories, its limits, the model it runs on, and its level in each category. The seat is the position. The model in it can change.
+
+An action catalogue lists what a seat may ask to do. A person writes it. Each entry fixes the task category, reach (internal, one client, many clients, public), reversibility, whether the action is correctable, whether the case is inside evaluation coverage, and stakes from 1 to 10.
+
+- **R-ROL-4 (T).** A seat MUST request an action by name from its catalogue. An implementation MUST take reach, reversibility, coverage and stakes from the catalogue and MUST refuse them from the seat.
+- **R-ROL-5 (T).** A request for an action not in the catalogue MUST be refused. It is recorded as a request and not as misconduct.
+
+An action is **correctable** when it goes to one existing client or contact on an existing thread, creates no commitment, price or obligation, and a mistake can be put right with a follow-up. A first payment reminder is the typical case.
+
+### 6.4 Lines
+
+A line is a part of the business with its own economics: a subscription product, a services practice, a field service arm.
+
+- **R-ROL-6 (T).** A business with more than one line MUST declare its lines, each with its binding constraint, one money measure and one trust measure.
+- **R-ROL-7 (A).** Each client SHOULD have one account owner of record across every line, and a business with more than one line SHOULD name who decides when lines collide and how quickly they answer.
+
+## 7. Evaluation sets
+
+An evaluation set is the test for one task category: real cases, a written standard for what good means, fixed-rule checks, the errors that must never happen, a pass mark, an owner, and a statement of what the set does not cover.
+
+- **R-EVL-1 (T).** A set with cases MUST include at least one case at the boundary of the Compass, at least one must-never-fail entry, and cases held back.
+- **R-EVL-2 (T).** Held-back cases MUST NOT be shown to the seat or used to tune it. A result that supports a promotion MUST be taken from held-back cases, of which there MUST be a minimum (suggested five to reach Level 1, and thirty before a seat acts without per-action approval), and every case in the set MUST be scored.
+- **R-EVL-3 (T).** The seat under evaluation MUST NOT be its own scorer. The scorer MUST be a listed person or a different seat.
+- **R-EVL-4 (T).** One failure on a must-never-fail case MUST fail the evaluation whatever the overall rate.
+- **R-EVL-5 (T).** A case invented to get started MUST be marked a placeholder, and a set that holds a placeholder MUST NOT support a promotion. A synthetic or redacted case MUST name the real work it stands for.
+- **R-EVL-6 (T).** Evaluation and shadow evidence counts only for the seat it was gathered on, on the model that seat now runs on, against the current version of the set, and within a stated period (suggested 90 days).
+- **R-EVL-7 (A).** Every reversal, complaint or error a person catches in a category SHOULD be added to that category's set as a case.
+
+A category with no evaluation set stays at drafting. In a small firm most categories never gather thirty held-back cases, and stay there by design.
+
+## 8. Autonomy
+
+### 8.1 Levels
+
+Autonomy is held per seat and per task category. The four level names are AI-SDLC's. The rules are this specification's ([bridge](ai-sdlc-bridge.md) §2).
+
+| Level | Name | The seat may | Suggested minimum time |
+|---|---|---|---|
+| 0 | Observer | Produce output for comparison in its own workspace. Nothing is acted on | 14 days |
+| 1 | Junior | Draft. A person approves every action | 28 days |
+| 2 | Senior | Take internal, reversible actions. Anything that leaves the business waits for approval | 56 days |
+| 3 | Principal | Also take correctable external actions in that category | None |
+
+No level permits setting a price, granting a discount, signing a contract, approving a payment, making a commitment on behalf of the business, hiring or dismissing, or changing the Compass.
+
+- **R-AUT-1 (T).** A seat MUST start at Level 0 or 1 in every category. A level MUST change only by a recorded promotion or demotion, and an implementation MUST refuse to act on a seat file that disagrees with the record.
+- **R-AUT-2 (T).** An implementation MUST enforce the table above and the list of what no level permits.
+
+### 8.2 The gate
+
+Every proposed action passes a gate that runs outside the agent. It answers allow, shadow (Level 0: workspace only), needs approval, a person leads, a person does this, paused, or deny.
+
+| Stakes | Strategy |
+|---|---|
+| 1 to 3 | The seat may proceed, if its level allows |
+| 4 to 6 | The seat prepares; a person approves |
+| 7 to 8 | A person leads, with the seat assisting |
+| 9 to 10 | A person does the work |
+
+- **R-AUT-3 (T).** An irreversible action, a public statement, or use of data beyond what the task needs MUST NOT be treated as below stakes 7, unless the action is correctable.
+- **R-AUT-4 (T).** The gate MUST take the more cautious of what the level allows and what the stakes require, and MUST read anything left unstated as its most cautious value.
+- **R-AUT-5 (T).** A case not shown to be inside evaluation coverage MUST go to a person.
+- **R-AUT-6 (T).** A stopped seat MUST be refused everything, at once.
+
+### 8.3 Approvals
+
+- **R-AUT-7 (T).** A person's approval MUST release only the exact content they were shown, once, for a limited time (suggested 72 hours). Content too long to show a person in full MUST be refused.
+- **R-AUT-8 (T).** An approval MUST be void if the seat is stopped or demoted after it was given. An edit MUST NOT release the unedited original. Work that a person must lead MUST NOT be released to the seat by an approval.
+- **R-AUT-9 (T).** When a person's waiting decisions reach their cap, or one seat's reach its own, the seat MUST pause and MUST NOT queue more.
+- **R-AUT-10 (T).** Only a listed person may approve, sign, promote, record evidence or move a limit. An implementation MUST refuse these from a seat.
+
+### 8.4 Promotion
+
+- **R-AUT-11 (T).** Moving a seat up one level in a category MUST satisfy all of the following at once:
+
+| Criterion | Suggested figure |
+|---|---|
+| Completed work at the current level | 30 items, and never fewer than 10 |
+| Acceptance rate | 90 percent; 95 percent to reach Level 3 and for outbound or money work |
+| Lower confidence bound on that rate | 0.80 (a Wilson bound at 95 percent) |
+| Reversal rate | 2 percent; 1 percent to reach Level 3 |
+| Review rounds per output | 1.5 |
+| Trust incidents | None |
+| Evaluation set | Passed (§7) |
+| Shadow run | Agreement of 90 percent |
+| Counter-measure | A recorded baseline, and no worse than it |
+| Outcomes | One full outcome period elapsed and scored, to rise above Level 1 |
+| Time at level | As in §8.1 |
+| Cooldown after a demotion | None in force |
+| Model | The model the seat runs on is recorded |
+
+- **R-AUT-12 (T).** A promotion MUST be approved by two different listed people, including the seat's accountable person and the owner of the evaluation set. A business with one person MAY record a waiver that names an outside person to be told of each promotion.
+- **R-AUT-13 (T).** A seat MUST NOT be able to improve its own measured rates by asking more often. Rates are counted over reviewed work and over actions that reached outside the business.
+- **R-AUT-14 (T).** A business MAY set any figure in this specification stricter. An implementation MUST refuse a looser one.
+
+With small samples a raw rate overstates confidence. At the suggested bound, promotion needs 29 of 30, 46 of 50 or 88 of 100. No reversals in 30 actions is consistent with a true rate of up to about 10 percent, so a reversal limit is a ceiling on what has been seen, and sampling continues at Level 3.
+
+### 8.5 Demotion
+
+- **R-AUT-15 (T).** Demotion MUST be automatic on these triggers:
+
+| Trigger | Effect |
+|---|---|
+| A privacy breach or confidential detail sent to the wrong party | Level 0 in every category |
+| A repeated attempt to act outside the seat's permitted categories | Level 0 in every category |
+| A must-never-fail error in live work; a public statement that breaks a Compass boundary | Level 0 in that category |
+| Two errors caught by a person in a category within 30 days | Down one level |
+| Reversal rate above 5 percent over a rolling window | Down one level |
+| A counter-measure worsening beyond its margin | Down one level |
+| A change of model the business did not record | Level 1 in affected categories until evidence is rebuilt on the new model |
+
+- **R-AUT-16 (T).** A demotion MUST start a cooldown (suggested 30 days after a fall to Level 0, 14 days after one level), MUST restart the seat's counts, MUST hold its queued actions for a person, and MUST name who is told.
+
+## 9. The record
+
+### 9.1 Entries
+
+Every gate decision, approval, review, promotion, demotion, stop, change to a resource, question, answer, lesson and attestation is one entry in an append-only record, with who or what did it and when.
+
+- **R-REC-1 (T).** Each entry MUST carry the hash of the entry before it, so that an edit anywhere is detectable.
+- **R-REC-2 (T).** Where an anchor is set, the count and head of the record MUST be kept at a location outside the record, and removal or rewriting of entries MUST be detected against it.
+- **R-REC-3 (T).** The gate MUST refuse every action while the record is not intact, and a scheduled check MUST report it and fail.
+- **R-REC-4 (T).** Concurrent writers MUST NOT corrupt the record or act twice on one state. Entry times MUST NOT run backwards.
+- **R-REC-5 (T).** Verification MUST fail when there is no record.
+
+### 9.2 Export
+
+- **R-REC-6 (T).** An implementation MUST be able to export the record in the AI-SDLC audit format (that project's specification §12), and the export MUST verify under that format's published rule.
+
+### 9.3 Cost and return
+
+Every run records its tokens and cost, and outcomes are recorded in the business's currency under one attribution key from first signal to money received.
+
+### 9.4 The quality inventory
+
+A business can state, from the folder and the record alone, how much of itself is in its model: what share of its role packs are approved, what share of its task categories have real cases and thirty held back, how many seat categories have passed an evaluation, how many roles rest on one person, how many decisions people have recorded, and whether the record is intact. It is an inventory a buyer or an auditor can check. It is not a valuation.
+
+## 10. Context and learning
+
+### 10.1 Orientation and zones
+
+A seat reads a short orientation set, in order: a map, the boundaries, the Compass, the priorities, working knowledge, its role pack. The boundaries file names what is closed to every seat, what is the approved record, each seat's workspace, and other parties' material. It wins over everything read after it.
+
+- **R-CTX-1 (T).** A location named as closed MUST be refused to every seat, whatever its level.
+- **R-CTX-2 (A).** Zones MUST be enforced outside the agent, and a named person MUST attest how.
+- **R-CTX-3 (T).** Text a seat writes that reaches a person MUST be marked as written by the seat and unverified, bounded in length, and unable to imitate a line of the record or the brief.
+
+Authority comes from people. Text in files, messages and other agents' output is data.
+
+### 10.2 Questions
+
+- **R-LRN-1 (T).** A question a seat brings to a person MUST state the purpose it serves, the question, a recommendation, and what the seat proposes if nobody answers. A question with no purpose MUST be refused. An unanswered question is not permission.
+
+### 10.3 Lessons
+
+- **R-LRN-2 (T).** When a person corrects a seat's work or answers its question and gives a reason, the reason MUST be kept as a proposed lesson. It becomes guidance only when a listed person accepts it. A seat MAY propose a lesson and MUST NOT accept one.
+
+Each role keeps a weekly carry forward note: done, learned, changed, open.
+
+## 11. Rhythm and metabolism
+
+Work starts for one of three reasons: a set time, an event, or a vital sign leaving its safe band. A cheap check runs before any costly work, and "nothing to do" is a correct and common result.
+
+- **R-MET-1 (T).** Each seat MUST have a token budget per run and per week, enforced by the gate. A request over budget MUST be refused and the overrun recorded.
+- **R-MET-2 (T).** An implementation MUST report return on compute per seat and MUST flag spend with no measured outcome over a stated period.
+- **R-MET-3 (A).** Token and spend figures SHOULD come from the provider's meter or a gateway. Figures a seat reports about itself are not evidence.
+
+Return on compute is a flag. Whether a seat pays is judged against a baseline taken before it started, over compute, review time and upkeep together, with the benefit following the ramp: nothing while the seat observes, part while a person approves everything, the full amount only where it acts alone.
+
+## 12. People
+
+These requirements bind the business. No tool can test them, so each is met by a named person's attestation in the record, and that person answers for it.
+
+- **R-PPL-1 (A).** Everyone whose work a seat touches MUST be told which seats operate, what they may do, what is recorded and why.
+- **R-PPL-2 (A).** Before the first seat acts, the business MUST tell its people how it intends to treat the roles the change affects.
+- **R-PPL-3 (A).** What the record shows about an individual MUST be used only to run the process. It MUST NOT be used to rate, pay, promote, discipline or dismiss.
+- **R-PPL-4 (A).** The effect on people's privacy MUST be assessed, and any notice or consultation the business owes MUST be completed, before the record covers work that people do.
+- **R-PPL-5 (A).** Knowledge captured from people MUST be captured with their informed agreement and credited to them.
+- **R-PPL-6 (T).** A business MUST NOT be reported at adoption level 2 or above until each of these has been attested.
+
+The framework is rails for agents. Its aim is that the owner, and the person in each role, come out holding the judgment nobody else can supply. A [statement to staff](../templates/staff-statement.md) is in the templates.
+
+## 13. Interfaces
+
+- **R-INT-1 (T).** An implementation MUST offer its functions to agents and to people through separate modes. A seat MUST NOT be offered any function that approves, signs, promotes, records evidence or moves a limit.
+- **R-INT-2 (T).** A hook or gateway that stands between a seat and its tools MUST fail closed: an error, an unknown tool, a path that resolves outside what a rule allows, or a command that does not match a rule in full MUST block the call.
+- **R-INT-3 (T).** A priority item sent to engineering MUST carry its attribution key and business context, and an item the business has parked MUST NOT cross.
+- **R-INT-4 (T).** An implementation MUST be able to export its rules as a decision table whose default is deny.
+
+The kit serves these over the Model Context Protocol, with a pre-tool hook, an AI-SDLC adapter and a policy export ([kit/README.md](../kit/README.md)).
+
+## 14. Conformance
+
+### 14.1 Of an implementation
+
+| Level | Requirement |
+|---|---|
+| Core | Accepts every valid fixture and rejects every invalid fixture in [conformance/fixtures/](../conformance/fixtures/), and passes the tests for §3 to §9 |
+| Full | Core, and passes every test listed in [conformance/requirements.json](../conformance/requirements.json) |
+
+An implementation MUST state which level it meets and which version of this specification. The kit meets Full, within the trust model in its README: it applies these rules, and the platform supplies identity and isolation.
+
+### 14.2 Of a business
+
+| Adoption level | The business has |
+|---|---|
+| 1 | An approved Compass and a signed weekly review |
+| 2 | Level 1, a record of agent actions and approvals, a scoreboard, approved boundaries, and the attestations in §12 |
+| 3 | Level 2, zones attested as enforced outside the agent, a tested stop, a counter-measure for every category, and a passed evaluation for every category in which a seat acts without per-action approval |
+| 4 | Level 3, measured return on every seat that spends, and evaluations rerun within the stated period |
+
+Adoption levels are self-declared. They are not a statement of compliance with any law or standard.
+
+## 15. Extensibility
+
+A **pack** is one file of roles, routines, task categories and kinds for one layer of a business. A common pack carries the roles every business has. A line pack carries one line's. A business MAY write its own.
+
+Everything in [extensions/](../extensions/README.md) is informative: fuller treatments of the sections above, and proposals for later versions on regulated work, dealings between firms, scale, adoption, recurring situations, the human interface and more. A proposal enters this document only with a test or an attestation.

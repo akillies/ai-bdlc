@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC compass",
+  "type": "object",
+  "required": [
+    "why_we_exist",
+    "who_we_serve_best",
+    "what_we_offer",
+    "what_we_will_not_do",
+    "where_we_are_heading",
+    "how_we_know",
+    "approval",
+    "version"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "why_we_exist": {
+      "type": "object",
+      "required": [
+        "class",
+        "text"
+      ],
+      "properties": {
+        "class": {
+          "enum": [
+            "core",
+            "evolving"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "who_we_serve_best": {
+      "type": "object",
+      "required": [
+        "class",
+        "traits"
+      ],
+      "properties": {
+        "class": {
+          "enum": [
+            "core",
+            "evolving"
+          ]
+        },
+        "traits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "needs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "what_we_offer": {
+      "type": "object",
+      "required": [
+        "class",
+        "offers"
+      ],
+      "properties": {
+        "class": {
+          "enum": [
+            "core",
+            "evolving"
+          ]
+        },
+        "offers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "typical_value": {
+                "type": "number"
+              },
+              "delivery": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "what_we_will_not_do": {
+      "type": "object",
+      "required": [
+        "class",
+        "items"
+      ],
+      "properties": {
+        "class": {
+          "enum": [
+            "core",
+            "evolving"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "where_we_are_heading": {
+      "type": "object",
+      "required": [
+        "class",
+        "bets"
+      ],
+      "properties": {
+        "class": {
+          "enum": [
+            "core",
+            "evolving"
+          ]
+        },
+        "bets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "bet",
+              "kill_criterion"
+            ],
+            "properties": {
+              "bet": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "kill_criterion": {
+                "type": "string"
+              },
+              "next_test": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "how_we_know": {
+      "type": "object",
+      "required": [
+        "class",
+        "money_measure",
+        "trust_measure"
+      ],
+      "properties": {
+        "class": {
+          "enum": [
+            "core",
+            "evolving"
+          ]
+        },
+        "money_measure": {
+          "type": "string"
+        },
+        "money_target": {
+          "type": "string"
+        },
+        "trust_measure": {
+          "type": "string"
+        },
+        "trust_target": {
+          "type": "string"
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "approved_by",
+        "approved_on"
+      ],
+      "properties": {
+        "approved_by": {
+          "type": "string"
+        },
+        "approved_on": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

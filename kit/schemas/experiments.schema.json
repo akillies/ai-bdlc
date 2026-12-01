@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC experiments",
+  "type": "object",
+  "required": [
+    "experiments"
+  ],
+  "properties": {
+    "experiments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "hypothesis",
+          "variants",
+          "measure",
+          "counter_measure",
+          "budget",
+          "stop_rule",
+          "ends",
+          "owner"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "split-test",
+              "campaign",
+              "research-bet"
+            ]
+          },
+          "hypothesis": {
+            "type": "string",
+            "minLength": 1
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "measure": {
+            "type": "string",
+            "minLength": 1
+          },
+          "counter_measure": {
+            "type": "string",
+            "minLength": 1
+          },
+          "budget": {
+            "type": "object",
+            "properties": {
+              "money": {
+                "type": "number"
+              },
+              "tokens": {
+                "type": "number"
+              }
+            }
+          },
+          "stop_rule": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ends": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "goal": {
+            "type": "string"
+          },
+          "persona": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "running",
+              "decided"
+            ]
+          },
+          "results": {
+            "type": "array"
+          },
+          "decision": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

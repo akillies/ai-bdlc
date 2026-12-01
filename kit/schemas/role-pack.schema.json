@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC role-pack",
+  "type": "object",
+  "required": [
+    "role",
+    "accountable_person",
+    "purpose",
+    "decisions",
+    "routines",
+    "guidance",
+    "handoffs",
+    "measure",
+    "counter_measure"
+  ],
+  "properties": {
+    "role": {
+      "type": "string",
+      "minLength": 1
+    },
+    "accountable_person": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string"
+    },
+    "decisions": {
+      "type": "object",
+      "required": [
+        "owns",
+        "proposes",
+        "hands_up"
+      ],
+      "properties": {
+        "owns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "proposes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hands_up": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "routines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "when",
+          "category",
+          "token_budget"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "when": {
+            "type": "object",
+            "required": [
+              "cadence"
+            ],
+            "properties": {
+              "cadence": {
+                "enum": [
+                  "daily",
+                  "weekly",
+                  "monthly",
+                  "event"
+                ]
+              },
+              "day": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string"
+              }
+            }
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "playbook": {
+            "type": "string"
+          },
+          "token_budget": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "on_failure": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "guidance": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reads": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "keeps_true": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "handoffs": {
+      "type": "object",
+      "properties": {
+        "receives": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "fields"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "passes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "to",
+              "fields"
+            ],
+            "properties": {
+              "to": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "measure": {
+      "type": "string"
+    },
+    "counter_measure": {
+      "type": "string"
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "approved_by",
+        "approved_on"
+      ],
+      "properties": {
+        "approved_by": {
+          "type": "string"
+        },
+        "approved_on": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

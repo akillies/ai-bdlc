@@ -1,0 +1,69 @@
+{
+  "note": "What this seat may ask to do. A person writes and changes these entries. The seat names an action; it never supplies reach, stakes or coverage. Set in_coverage to true only for kinds of case the evaluation set has tested, and correctable only where spec \u00a78 holds.",
+  "actions": [
+    {
+      "name": "draft-reconciliation",
+      "description": "Write a draft for reconciliation into the seat's workspace",
+      "category": "reconciliation",
+      "reach": "internal",
+      "reversible": true,
+      "in_coverage": false,
+      "stakes": 2
+    },
+    {
+      "name": "draft-invoice-drafts",
+      "description": "Write a draft for invoice-drafts into the seat's workspace",
+      "category": "invoice-drafts",
+      "reach": "internal",
+      "reversible": true,
+      "in_coverage": false,
+      "stakes": 2
+    },
+    {
+      "name": "draft-invoice-reminders",
+      "description": "Write a draft for invoice-reminders into the seat's workspace",
+      "category": "invoice-reminders",
+      "reach": "internal",
+      "reversible": true,
+      "in_coverage": false,
+      "stakes": 2
+    },
+    {
+      "name": "send-invoice-reminders",
+      "description": "Send one invoice-reminders item to one existing client or contact",
+      "category": "invoice-reminders",
+      "reach": "one_client",
+      "reversible": false,
+      "correctable": false,
+      "in_coverage": false,
+      "stakes": 5
+    },
+    {
+      "name": "draft-payables-prep",
+      "description": "Write a draft for payables-prep into the seat's workspace",
+      "category": "payables-prep",
+      "reach": "internal",
+      "reversible": true,
+      "in_coverage": false,
+      "stakes": 2
+    },
+    {
+      "name": "draft-cash-forecast",
+      "description": "Write a draft for cash-forecast into the seat's workspace",
+      "category": "cash-forecast",
+      "reach": "internal",
+      "reversible": true,
+      "in_coverage": false,
+      "stakes": 2
+    },
+    {
+      "name": "draft-month-end-close",
+      "description": "Write a draft for month-end-close into the seat's workspace",
+      "category": "month-end-close",
+      "reach": "internal",
+      "reversible": true,
+      "in_coverage": false,
+      "stakes": 2
+    }
+  ]
+}

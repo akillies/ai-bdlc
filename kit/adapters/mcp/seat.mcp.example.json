@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "bdlc-finance-seat": {
+      "command": "python3",
+      "args": ["/path/to/ai-bdlc/kit/bdlc_mcp.py", "--dir", "/path/to/business-folder", "--seat", "finance-seat"],
+      "env": { "BDLC_ANCHOR": "/path/outside/the/folder/anchor" }
+    }
+  }
+}

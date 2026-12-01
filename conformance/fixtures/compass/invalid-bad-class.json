@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "why_we_exist": {
+    "class": "sometimes",
+    "text": "x"
+  },
+  "who_we_serve_best": {
+    "class": "core",
+    "traits": [],
+    "needs": []
+  },
+  "what_we_offer": {
+    "class": "evolving",
+    "offers": []
+  },
+  "what_we_will_not_do": {
+    "class": "core",
+    "items": []
+  },
+  "where_we_are_heading": {
+    "class": "evolving",
+    "bets": []
+  },
+  "how_we_know": {
+    "class": "evolving",
+    "money_measure": "",
+    "trust_measure": ""
+  },
+  "approval": {
+    "approved_by": "",
+    "approved_on": ""
+  }
+}

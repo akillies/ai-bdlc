@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC plan",
+  "type": "object",
+  "required": [
+    "period",
+    "portfolios",
+    "goals",
+    "approval"
+  ],
+  "properties": {
+    "period": {
+      "type": "string",
+      "minLength": 1
+    },
+    "portfolios": {
+      "type": "object",
+      "required": [
+        "run",
+        "grow",
+        "research",
+        "reserve"
+      ],
+      "properties": {
+        "run": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "grow": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "research": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "reserve": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "research_floor": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "drift_margin": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "window_days": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "emergency": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "declared_by": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "horizon",
+          "period",
+          "title",
+          "portfolio",
+          "owner",
+          "measure"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "horizon": {
+            "enum": [
+              "year",
+              "quarter",
+              "month",
+              "week"
+            ]
+          },
+          "period": {
+            "type": "string"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "portfolio": {
+            "enum": [
+              "run",
+              "grow",
+              "research",
+              "reserve"
+            ]
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "intended_share": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "status": {
+            "enum": [
+              "active",
+              "met",
+              "dropped",
+              "moved"
+            ]
+          },
+          "check": {
+            "type": "string"
+          },
+          "measure": {
+            "type": "object",
+            "required": [
+              "name",
+              "target"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "unit": {
+                "type": "string"
+              },
+              "baseline": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "target": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "actual": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "source": {
+                "type": "string"
+              }
+            }
+          },
+          "builds": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "approved_by",
+        "approved_on"
+      ],
+      "properties": {
+        "approved_by": {
+          "type": "string"
+        },
+        "approved_on": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

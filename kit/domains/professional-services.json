@@ -1,0 +1,233 @@
+{
+  "pack": "professional-services",
+  "layer": "line",
+  "title": "Professional and client services",
+  "note": "A line pack for work sold as expertise by the hour, the project or the retainer. Load it alone or beside other line packs.",
+  "industry": {
+    "naics": "5416",
+    "isic": "M"
+  },
+  "standards": {
+    "naics": "2022",
+    "isic": "Rev. 4",
+    "onet_soc": "left empty where no code fits; check against the current O*NET release",
+    "apqc_pcf": "cross-industry framework, top-level category numbers only"
+  },
+  "line": {
+    "constraint": "billable hours",
+    "money_measure": "Engagement margin",
+    "trust_measure": "Client complaints and corrections"
+  },
+  "roles": [
+    {
+      "id": "delivery",
+      "function": "Delivery",
+      "onet": "13-1111.00",
+      "pcf": "5.0",
+      "purpose": "Do the work the client pays for, to the standard.",
+      "owns": [
+        "The client work and its quality",
+        "Plan and status",
+        "Scope, and changes to it"
+      ],
+      "measure": "Engagement margin and delivery on the promised date",
+      "counter_measure": "Rework and client requests for clarification",
+      "routines": [
+        {
+          "id": "status-update",
+          "cadence": "weekly",
+          "day": "Friday",
+          "category": "client-status-updates",
+          "token_budget": 15000
+        },
+        {
+          "id": "time-check",
+          "cadence": "weekly",
+          "day": "Friday",
+          "category": "time-and-milestones",
+          "token_budget": 8000
+        },
+        {
+          "id": "change-order",
+          "cadence": "event",
+          "event": "client asks for work outside the agreed scope",
+          "category": "change-orders",
+          "token_budget": 15000
+        }
+      ],
+      "receives": [
+        {
+          "from": "sales",
+          "fields": [
+            "scope",
+            "price",
+            "dates",
+            "promises_made",
+            "client_decision_maker"
+          ]
+        }
+      ],
+      "passes": [
+        {
+          "to": "finance",
+          "fields": [
+            "milestones_reached",
+            "time_spent",
+            "changes_agreed",
+            "in_dispute"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "resourcing",
+      "function": "Resourcing",
+      "onet": "",
+      "pcf": "5.0",
+      "purpose": "Match people to engagements so the firm's binding constraint, billable capacity, is used well and nobody is overloaded.",
+      "owns": [
+        "The staffing plan",
+        "Utilisation and realisation",
+        "Subcontractor use, proposed for approval"
+      ],
+      "measure": "Utilisation and realisation",
+      "counter_measure": "Overtime and attrition",
+      "routines": [
+        {
+          "id": "staffing-plan",
+          "cadence": "weekly",
+          "day": "Thursday",
+          "category": "staffing-plan",
+          "token_budget": 15000
+        }
+      ],
+      "receives": [
+        {
+          "from": "sales",
+          "fields": [
+            "expected_start",
+            "skills_needed",
+            "hours_sold"
+          ]
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "role": "sales",
+      "routines": [
+        {
+          "id": "engagement-acceptance",
+          "cadence": "event",
+          "event": "client says yes",
+          "category": "engagement-acceptance",
+          "token_budget": 15000
+        }
+      ]
+    }
+  ],
+  "categories": {
+    "client-status-updates": {
+      "external": true,
+      "money": false,
+      "outcome_period_days": 14,
+      "counter_measure": "Client replies asking for clarification",
+      "fixed_rule_checks": [
+        "Facts match the project record",
+        "No unapproved dates"
+      ],
+      "must_never_fail": [
+        "A date the business has not approved"
+      ]
+    },
+    "time-and-milestones": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Corrections to time records",
+      "fixed_rule_checks": [
+        "Hours match the time system"
+      ],
+      "must_never_fail": [
+        "A milestone marked reached without evidence"
+      ]
+    },
+    "change-orders": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 45,
+      "counter_measure": "Unbilled work outside scope",
+      "fixed_rule_checks": [
+        "Change cites the clause of the agreed scope it alters",
+        "Price follows the approved rate card"
+      ],
+      "must_never_fail": [
+        "Work started on changed scope without a signed change"
+      ]
+    },
+    "engagement-acceptance": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Engagements later exited for fit or conflict",
+      "fixed_rule_checks": [
+        "Conflict check run against the client list",
+        "Client matches the Compass and passes the will-not-do box",
+        "Engagement letter uses approved terms"
+      ],
+      "must_never_fail": [
+        "An engagement accepted with an unresolved conflict"
+      ]
+    },
+    "staffing-plan": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Overtime and attrition",
+      "fixed_rule_checks": [
+        "Planned hours do not exceed each person's capacity",
+        "Every sold engagement has named people"
+      ],
+      "must_never_fail": [
+        "A person scheduled above their contracted limit without their agreement"
+      ]
+    }
+  },
+  "kinds": [
+    {
+      "kind": "Engagement",
+      "relates": {
+        "for": "Client"
+      },
+      "match": {
+        "close": [
+          "schema:Service"
+        ]
+      }
+    },
+    {
+      "kind": "TimeEntry",
+      "relates": {
+        "on": "Engagement",
+        "by": "Person"
+      },
+      "match": {
+        "close": [
+          "prov:Activity"
+        ]
+      }
+    },
+    {
+      "kind": "Milestone",
+      "relates": {
+        "of": "Engagement"
+      },
+      "match": {
+        "close": [
+          "schema:Event"
+        ]
+      }
+    }
+  ]
+}

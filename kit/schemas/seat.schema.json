@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC seat",
+  "type": "object",
+  "required": [
+    "id",
+    "role",
+    "accountable_person",
+    "purpose",
+    "model",
+    "stopped",
+    "limits",
+    "categories"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "type": "string",
+      "minLength": 1
+    },
+    "accountable_person": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string"
+    },
+    "stopped": {
+      "type": "boolean"
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "provider",
+        "name",
+        "version"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "tier": {
+          "enum": [
+            "small",
+            "mid",
+            "capable"
+          ]
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "required": [
+        "tokens_per_run",
+        "tokens_per_week",
+        "spend_per_week"
+      ],
+      "properties": {
+        "tokens_per_run": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens_per_week": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "spend_per_week": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "may_read": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "may_never": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "categories": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "level",
+          "since",
+          "evaluation_set"
+        ],
+        "properties": {
+          "level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "max_level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "since": {
+            "type": "string",
+            "minLength": 1
+          },
+          "count_from": {
+            "type": "string"
+          },
+          "evaluation_set": {
+            "type": "string"
+          },
+          "external": {
+            "type": "boolean"
+          },
+          "money": {
+            "type": "boolean"
+          },
+          "outcome_period_days": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cooldown_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "demoted_at_set_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counter_measure": {
+            "type": "object",
+            "required": [
+              "name",
+              "baseline",
+              "margin"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "baseline": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "margin": {
+                "type": "number"
+              },
+              "lower_is_better": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

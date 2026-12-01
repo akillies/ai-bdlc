@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC pack",
+  "type": "object",
+  "required": [
+    "pack",
+    "layer",
+    "roles",
+    "categories"
+  ],
+  "properties": {
+    "pack": {
+      "type": "string",
+      "minLength": 1
+    },
+    "layer": {
+      "enum": [
+        "common",
+        "line"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "industry": {
+      "type": "object"
+    },
+    "standards": {
+      "type": "object"
+    },
+    "line": {
+      "type": "object",
+      "properties": {
+        "constraint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "money_measure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "trust_measure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "function",
+          "purpose",
+          "owns",
+          "measure",
+          "counter_measure",
+          "routines"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "function": {
+            "type": "string"
+          },
+          "onet": {
+            "type": "string"
+          },
+          "pcf": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "owns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "measure": {
+            "type": "string"
+          },
+          "counter_measure": {
+            "type": "string"
+          },
+          "routines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "cadence",
+                "category",
+                "token_budget"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "cadence": {
+                  "enum": [
+                    "daily",
+                    "weekly",
+                    "monthly",
+                    "event"
+                  ]
+                },
+                "day": {
+                  "type": "string"
+                },
+                "event": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "token_budget": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "receives": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "fields"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "passes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "to",
+                "fields"
+              ],
+              "properties": {
+                "to": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "extends": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "routines"
+        ],
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "routines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "cadence",
+                "category",
+                "token_budget"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "cadence": {
+                  "enum": [
+                    "daily",
+                    "weekly",
+                    "monthly",
+                    "event"
+                  ]
+                },
+                "day": {
+                  "type": "string"
+                },
+                "event": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "token_budget": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "categories": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "external",
+          "money",
+          "outcome_period_days",
+          "counter_measure",
+          "fixed_rule_checks",
+          "must_never_fail"
+        ],
+        "properties": {
+          "external": {
+            "type": "boolean"
+          },
+          "money": {
+            "type": "boolean"
+          },
+          "outcome_period_days": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "counter_measure": {
+            "type": "string"
+          },
+          "fixed_rule_checks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "must_never_fail": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "kinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "match": {
+            "type": "object"
+          },
+          "relates": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

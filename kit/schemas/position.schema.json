@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC position",
+  "type": "object",
+  "required": [
+    "economics",
+    "value_proposition",
+    "approval"
+  ],
+  "properties": {
+    "market": {
+      "type": "object",
+      "properties": {
+        "serviceable": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unit": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "share_target": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "by": {
+          "type": "string"
+        }
+      }
+    },
+    "economics": {
+      "type": "object",
+      "required": [
+        "revenue_run_rate",
+        "cost_to_run"
+      ],
+      "properties": {
+        "revenue_run_rate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cost_to_run": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cash": {
+          "type": "number",
+          "minimum": 0
+        },
+        "runway_floor_months": {
+          "type": "number",
+          "minimum": 0
+        },
+        "average_sale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "hour_cost": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "value_proposition": {
+      "type": "object",
+      "required": [
+        "for",
+        "we",
+        "unlike",
+        "because"
+      ],
+      "properties": {
+        "for": {
+          "type": "string",
+          "minLength": 1
+        },
+        "we": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unlike": {
+          "type": "string",
+          "minLength": 1
+        },
+        "because": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "advantages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "what",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "structural",
+              "temporary"
+            ]
+          },
+          "what": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          },
+          "erodes_by": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "competitors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "watch": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "chain": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "stage",
+          "lever",
+          "capacity_per_month",
+          "converts"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lever": {
+            "enum": [
+              "product",
+              "service",
+              "marketing",
+              "sales",
+              "delivery",
+              "operations",
+              "research"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "capacity_per_month": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "converts": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "approved_by",
+        "approved_on"
+      ],
+      "properties": {
+        "approved_by": {
+          "type": "string"
+        },
+        "approved_on": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

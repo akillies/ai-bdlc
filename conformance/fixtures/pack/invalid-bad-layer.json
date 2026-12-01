@@ -1,0 +1,330 @@
+{
+  "title": "Field service, spare parts and service contracts",
+  "note": "A starting ontology for a business that installs, maintains or repairs equipment in the field. Load it beside the product pack for a maker with a service arm. Preloaded as proposals; a person approves and adapts each part.",
+  "industry": {
+    "naics": "811",
+    "isic": "S"
+  },
+  "standards": {
+    "naics": "2022",
+    "isic": "Rev. 4",
+    "onet_soc": "left empty where no code fits; check against the current O*NET release",
+    "apqc_pcf": "cross-industry framework, top-level category numbers only"
+  },
+  "roles": [
+    {
+      "id": "dispatch",
+      "function": "Field service dispatch",
+      "onet": "",
+      "pcf": "5.0",
+      "purpose": "Send the right technician with the right parts, in the order the contracts require.",
+      "owns": [
+        "The schedule",
+        "Priority between jobs, within contract terms"
+      ],
+      "measure": "First-time fix rate",
+      "counter_measure": "Repeat visits and cost per visit",
+      "routines": [
+        {
+          "id": "dispatch-plan",
+          "cadence": "daily",
+          "category": "dispatch-recommendation",
+          "token_budget": 15000
+        },
+        {
+          "id": "sla-watch",
+          "cadence": "daily",
+          "category": "sla-breach-watch",
+          "token_budget": 8000
+        }
+      ],
+      "receives": [
+        {
+          "from": "support",
+          "fields": [
+            "asset",
+            "fault_as_reported",
+            "contract_and_response_time",
+            "site_access",
+            "safety_notes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "parts",
+      "function": "Parts, returns and warranty",
+      "onet": "",
+      "pcf": "4.0",
+      "purpose": "Have the part there before the technician, and handle what comes back.",
+      "owns": [
+        "Parts stock and staging",
+        "Returns",
+        "Warranty claims, prepared for a person"
+      ],
+      "measure": "Parts fill rate",
+      "counter_measure": "Stock written off and claims reversed",
+      "routines": [
+        {
+          "id": "parts-staging",
+          "cadence": "daily",
+          "category": "parts-pick-and-stage",
+          "token_budget": 10000
+        },
+        {
+          "id": "warranty-check",
+          "cadence": "event",
+          "category": "warranty-claim-check",
+          "token_budget": 10000,
+          "event": "a claim is raised"
+        },
+        {
+          "id": "returns-triage",
+          "cadence": "weekly",
+          "category": "returns-triage",
+          "token_budget": 10000,
+          "day": "Monday"
+        }
+      ]
+    },
+    {
+      "id": "service-contracts",
+      "function": "Service contracts",
+      "onet": "",
+      "pcf": "3.0",
+      "purpose": "Keep every contract current, priced and understood.",
+      "owns": [
+        "The contract register",
+        "Renewal notices",
+        "What each contract covers"
+      ],
+      "measure": "Contract margin and renewal rate",
+      "counter_measure": "Work done free that the contract did not cover",
+      "routines": [
+        {
+          "id": "renewal-notices",
+          "cadence": "monthly",
+          "category": "contract-renewal-notice",
+          "token_budget": 10000,
+          "day": "first week"
+        }
+      ]
+    },
+    {
+      "id": "field-quality",
+      "function": "Field quality",
+      "onet": "",
+      "pcf": "5.0",
+      "purpose": "Learn from every visit: what failed, why, and what should change.",
+      "owns": [
+        "Service reports",
+        "Repeat-visit reviews"
+      ],
+      "measure": "Mean time to repair",
+      "counter_measure": "Faults reopened within thirty days",
+      "routines": [
+        {
+          "id": "service-report",
+          "cadence": "event",
+          "category": "service-report-draft",
+          "token_budget": 10000,
+          "event": "a visit is closed"
+        },
+        {
+          "id": "repeat-visits",
+          "cadence": "weekly",
+          "category": "repeat-visit-review",
+          "token_budget": 15000,
+          "day": "Friday"
+        }
+      ],
+      "passes": [
+        {
+          "to": "product",
+          "fields": [
+            "asset_model",
+            "failure",
+            "how_often",
+            "cost_per_visit"
+          ]
+        }
+      ]
+    }
+  ],
+  "categories": {
+    "dispatch-recommendation": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 14,
+      "counter_measure": "Repeat visits and cost per visit",
+      "fixed_rule_checks": [
+        "Technician holds the certification the job requires",
+        "Response time meets the contract",
+        "Parts are confirmed in stock or staged"
+      ],
+      "must_never_fail": [
+        "Safety-critical work scheduled without a person's decision",
+        "A technician sent without the required certification"
+      ]
+    },
+    "sla-breach-watch": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Breaches reported late",
+      "fixed_rule_checks": [
+        "Clock uses the contract's own response terms"
+      ],
+      "must_never_fail": [
+        "A breach recorded as met"
+      ]
+    },
+    "parts-pick-and-stage": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 0,
+      "counter_measure": "Wrong parts on site",
+      "fixed_rule_checks": [
+        "Part number matches the asset's bill of materials"
+      ],
+      "must_never_fail": [
+        "A substitute part staged without approval"
+      ]
+    },
+    "warranty-claim-check": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 45,
+      "counter_measure": "Claims reversed on review",
+      "fixed_rule_checks": [
+        "Asset is inside its warranty period",
+        "Fault is of a covered kind"
+      ],
+      "must_never_fail": [
+        "A claim approved or refused without a person"
+      ]
+    },
+    "returns-triage": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 30,
+      "counter_measure": "Returns disputed",
+      "fixed_rule_checks": [
+        "Return matches an order and the policy"
+      ],
+      "must_never_fail": [
+        "A credit issued without approval"
+      ]
+    },
+    "contract-renewal-notice": {
+      "external": true,
+      "money": true,
+      "outcome_period_days": 60,
+      "counter_measure": "Renewals lost after a notice",
+      "fixed_rule_checks": [
+        "Dates and price match the contract register"
+      ],
+      "must_never_fail": [
+        "A price not on the approved list"
+      ]
+    },
+    "service-report-draft": {
+      "external": true,
+      "money": false,
+      "outcome_period_days": 14,
+      "counter_measure": "Reports corrected by the customer",
+      "fixed_rule_checks": [
+        "Parts and time match the visit record"
+      ],
+      "must_never_fail": [
+        "A report that states work was done which was not"
+      ]
+    },
+    "repeat-visit-review": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Causes later found to be wrong",
+      "fixed_rule_checks": [
+        "Every repeat visit links to the first"
+      ],
+      "must_never_fail": [
+        "A named technician's record used for anything other than fixing the process"
+      ]
+    }
+  },
+  "kinds": [
+    {
+      "kind": "Asset",
+      "match": {
+        "related": [
+          "schema:Product"
+        ]
+      },
+      "relates": {
+        "at": "Client"
+      }
+    },
+    {
+      "kind": "ServiceContract",
+      "match": {
+        "related": [
+          "schema:Offer"
+        ]
+      },
+      "relates": {
+        "covers": "Asset"
+      }
+    },
+    {
+      "kind": "WorkOrder",
+      "match": {
+        "broad": [
+          "prov:Plan"
+        ]
+      },
+      "relates": {
+        "for": "Asset"
+      }
+    },
+    {
+      "kind": "Part",
+      "match": {
+        "broad": [
+          "schema:Product"
+        ]
+      },
+      "relates": {}
+    },
+    {
+      "kind": "Warranty",
+      "match": {
+        "related": [
+          "schema:WarrantyPromise"
+        ]
+      },
+      "relates": {
+        "on": "Asset"
+      }
+    },
+    {
+      "kind": "Visit",
+      "match": {
+        "broad": [
+          "prov:Activity"
+        ]
+      },
+      "relates": {
+        "under": "WorkOrder"
+      }
+    }
+  ],
+  "pack": "field-service",
+  "layer": "side",
+  "line": {
+    "constraint": "technician hours and parts availability",
+    "money_measure": "Contract margin and first-time fix rate",
+    "trust_measure": "Repeat visits and complaints"
+  },
+  "extends": []
+}

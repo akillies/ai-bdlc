@@ -1,0 +1,18 @@
+{
+  "note": "One entry per line of business. Each line states its own binding constraint and its own money and trust measures.",
+  "lines": [
+    {
+      "id": "professional-services",
+      "pack": "professional-services",
+      "title": "Professional and client services",
+      "industry": {
+        "naics": "5416",
+        "isic": "M"
+      },
+      "constraint": "billable hours",
+      "money_measure": "Engagement margin",
+      "trust_measure": "Client complaints and corrections",
+      "capacity_share": null
+    }
+  ]
+}

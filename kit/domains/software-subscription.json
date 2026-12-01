@@ -1,0 +1,479 @@
+{
+  "title": "Software sold on subscription",
+  "note": "A starting ontology for a business that sells software on subscription, with the roles around it. Load it alone, or beside another pack for a blended business. Preloaded as proposals; a person approves and adapts each part. Engineering itself is governed by AI-SDLC.",
+  "industry": {
+    "naics": "5132",
+    "isic": "J"
+  },
+  "standards": {
+    "naics": "2022",
+    "isic": "Rev. 4",
+    "onet_soc": "left empty where no code fits; check against the current O*NET release",
+    "apqc_pcf": "cross-industry framework, top-level category numbers only"
+  },
+  "roles": [
+    {
+      "id": "software-product",
+      "function": "Software product management",
+      "onet": "",
+      "pcf": "2.0",
+      "purpose": "Decide what is built and why, and keep the roadmap honest.",
+      "owns": [
+        "The roadmap and its trade-offs",
+        "Requirements and intent",
+        "Deprecation and end of life"
+      ],
+      "measure": "Adoption of what shipped",
+      "counter_measure": "Share of engineering spent on one-customer work",
+      "routines": [
+        {
+          "id": "demand-signals",
+          "cadence": "weekly",
+          "category": "demand-signal-digest",
+          "token_budget": 20000,
+          "day": "Tuesday"
+        },
+        {
+          "id": "release-notes",
+          "cadence": "event",
+          "category": "release-notes",
+          "token_budget": 15000,
+          "event": "a release is ready"
+        }
+      ],
+      "receives": [
+        {
+          "from": "support",
+          "fields": [
+            "request_in_customer_words",
+            "how_often",
+            "cost_to_handle"
+          ]
+        },
+        {
+          "from": "customer-success",
+          "fields": [
+            "account",
+            "what_is_at_risk",
+            "what_would_change_the_renewal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "customer-success",
+      "function": "Customer success and renewals",
+      "onet": "",
+      "pcf": "6.0",
+      "purpose": "Keep customers getting value, and see every renewal coming.",
+      "owns": [
+        "Adoption after go-live",
+        "The renewal calendar",
+        "Expansion, proposed to sales"
+      ],
+      "measure": "Net revenue retention",
+      "counter_measure": "Customers renewed on a discount they did not need",
+      "routines": [
+        {
+          "id": "renewal-risk",
+          "cadence": "weekly",
+          "category": "renewal-risk-brief",
+          "token_budget": 20000,
+          "day": "Monday"
+        },
+        {
+          "id": "business-review-prep",
+          "cadence": "event",
+          "category": "business-review-prep",
+          "token_budget": 25000,
+          "event": "a customer review is scheduled"
+        },
+        {
+          "id": "usage-signals",
+          "cadence": "weekly",
+          "category": "usage-signal-digest",
+          "token_budget": 15000,
+          "day": "Wednesday"
+        }
+      ],
+      "receives": [
+        {
+          "from": "implementation",
+          "fields": [
+            "go_live_date",
+            "what_was_configured",
+            "adoption_baseline",
+            "open_items"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "implementation",
+      "function": "Implementation and onboarding",
+      "onet": "",
+      "pcf": "5.0",
+      "purpose": "Take a signed customer to working use, inside the scope that was sold.",
+      "owns": [
+        "Scope against the standard configuration",
+        "Go-live",
+        "Changes to scope"
+      ],
+      "measure": "Time to go-live",
+      "counter_measure": "Work delivered outside the signed scope",
+      "routines": [
+        {
+          "id": "onboarding-plan",
+          "cadence": "event",
+          "category": "onboarding-checklist",
+          "token_budget": 20000,
+          "event": "an order is signed"
+        },
+        {
+          "id": "status-update",
+          "cadence": "weekly",
+          "category": "client-status-updates",
+          "token_budget": 15000,
+          "day": "Friday"
+        }
+      ],
+      "receives": [
+        {
+          "from": "sales",
+          "fields": [
+            "signed_scope",
+            "standard_or_custom",
+            "dates",
+            "promises_made",
+            "customer_decision_maker"
+          ]
+        }
+      ],
+      "passes": [
+        {
+          "to": "customer-success",
+          "fields": [
+            "go_live_date",
+            "what_was_configured",
+            "adoption_baseline",
+            "open_items"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "solutions",
+      "function": "Solutions engineering",
+      "onet": "",
+      "pcf": "3.0",
+      "purpose": "Show a prospect, truthfully, what the product does for their case.",
+      "owns": [
+        "Demonstrations",
+        "Technical answers before the sale",
+        "What is and is not promised"
+      ],
+      "measure": "Technical wins",
+      "counter_measure": "Promises that implementation could not keep",
+      "routines": [
+        {
+          "id": "technical-answers",
+          "cadence": "event",
+          "category": "presales-answers",
+          "token_budget": 20000,
+          "event": "a prospect asks a technical question"
+        }
+      ]
+    },
+    {
+      "id": "partners",
+      "function": "Partner and channel management",
+      "onet": "",
+      "pcf": "12.0",
+      "purpose": "Recruit and support partners, and keep it clear who owns each account.",
+      "owns": [
+        "Partner agreements, prepared for a person",
+        "Deal registration",
+        "Account ownership between partner and direct"
+      ],
+      "measure": "Partner-sourced revenue",
+      "counter_measure": "Conflicts between a partner and the direct team",
+      "routines": [
+        {
+          "id": "deal-registration",
+          "cadence": "event",
+          "category": "deal-registration-check",
+          "token_budget": 10000,
+          "event": "a partner registers a deal"
+        },
+        {
+          "id": "partner-report",
+          "cadence": "monthly",
+          "category": "partner-reporting",
+          "token_budget": 15000,
+          "day": "first week"
+        }
+      ]
+    },
+    {
+      "id": "pricing",
+      "function": "Pricing and packaging",
+      "onet": "",
+      "pcf": "3.0",
+      "purpose": "Set what is sold, in what bundles, at what price and with what discount limits.",
+      "owns": [
+        "The price list and its floors",
+        "Packaging",
+        "Discount limits"
+      ],
+      "measure": "Gross margin by tier",
+      "counter_measure": "Discount depth and exceptions granted",
+      "routines": [
+        {
+          "id": "discount-review",
+          "cadence": "weekly",
+          "category": "discount-exception-review",
+          "token_budget": 10000,
+          "day": "Thursday"
+        }
+      ]
+    },
+    {
+      "id": "product-marketing",
+      "function": "Product marketing",
+      "onet": "",
+      "pcf": "3.0",
+      "purpose": "Say what the product is for, to whom, in claims the business can support.",
+      "owns": [
+        "Positioning",
+        "Launch materials",
+        "Competitive claims"
+      ],
+      "measure": "Qualified demand from the ideal customer",
+      "counter_measure": "Claims corrected after publication",
+      "routines": [
+        {
+          "id": "launch-drafts",
+          "cadence": "event",
+          "category": "content-drafts",
+          "token_budget": 30000,
+          "event": "a release is ready"
+        }
+      ]
+    }
+  ],
+  "categories": {
+    "demand-signal-digest": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Signals later found to be duplicated or invented",
+      "fixed_rule_checks": [
+        "Every signal cites its source"
+      ],
+      "must_never_fail": [
+        "A signal with no source"
+      ]
+    },
+    "release-notes": {
+      "external": true,
+      "money": false,
+      "outcome_period_days": 14,
+      "counter_measure": "Corrections issued after a release note",
+      "fixed_rule_checks": [
+        "Every item matches what shipped",
+        "No unreleased feature is described"
+      ],
+      "must_never_fail": [
+        "A feature announced that did not ship"
+      ]
+    },
+    "renewal-risk-brief": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 90,
+      "counter_measure": "Renewals lost that the brief rated safe",
+      "fixed_rule_checks": [
+        "Renewal date and value match the contract record",
+        "Usage figures cite the product data"
+      ],
+      "must_never_fail": [
+        "A renewal date that is wrong"
+      ]
+    },
+    "business-review-prep": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 30,
+      "counter_measure": "Figures corrected by the customer in the meeting",
+      "fixed_rule_checks": [
+        "Every figure cites its source"
+      ],
+      "must_never_fail": [
+        "Another customer's data in the pack"
+      ]
+    },
+    "usage-signal-digest": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Outreach the customer found intrusive",
+      "fixed_rule_checks": [
+        "Signals respect the customer's data terms"
+      ],
+      "must_never_fail": [
+        "Use of data the contract does not permit"
+      ]
+    },
+    "onboarding-checklist": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 60,
+      "counter_measure": "Go-live dates missed",
+      "fixed_rule_checks": [
+        "Every step maps to the signed scope"
+      ],
+      "must_never_fail": [
+        "A step that commits work outside the signed scope"
+      ]
+    },
+    "client-status-updates": {
+      "external": true,
+      "money": false,
+      "outcome_period_days": 14,
+      "counter_measure": "Customer replies asking for clarification",
+      "fixed_rule_checks": [
+        "Facts match the project record",
+        "No unapproved dates"
+      ],
+      "must_never_fail": [
+        "A date the business has not approved"
+      ]
+    },
+    "presales-answers": {
+      "external": true,
+      "money": false,
+      "outcome_period_days": 90,
+      "counter_measure": "Promises that implementation could not keep",
+      "fixed_rule_checks": [
+        "Every capability stated exists in the current release",
+        "Roadmap items are marked as not committed"
+      ],
+      "must_never_fail": [
+        "A commitment to an unreleased feature"
+      ]
+    },
+    "deal-registration-check": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 0,
+      "counter_measure": "Disputes over who owns an account",
+      "fixed_rule_checks": [
+        "Account checked against existing owners of record"
+      ],
+      "must_never_fail": [
+        "A registration accepted for an account another party already owns"
+      ]
+    },
+    "partner-reporting": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Figures a partner disputes",
+      "fixed_rule_checks": [
+        "Figures match the order record"
+      ],
+      "must_never_fail": [
+        "One partner's figures sent to another"
+      ]
+    },
+    "discount-exception-review": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 90,
+      "counter_measure": "Discount depth and exceptions granted",
+      "fixed_rule_checks": [
+        "Request is compared with the published limits"
+      ],
+      "must_never_fail": [
+        "A discount recorded as approved without a person's approval"
+      ]
+    },
+    "content-drafts": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Unsubscribes and complaints",
+      "fixed_rule_checks": [
+        "No unverified claims",
+        "Required disclosures present"
+      ],
+      "must_never_fail": [
+        "A claim the business cannot support"
+      ]
+    }
+  },
+  "kinds": [
+    {
+      "kind": "Subscription",
+      "match": {
+        "related": [
+          "schema:Offer"
+        ]
+      },
+      "relates": {
+        "held_by": "Client"
+      }
+    },
+    {
+      "kind": "Entitlement",
+      "match": {},
+      "relates": {
+        "under": "Subscription"
+      }
+    },
+    {
+      "kind": "Renewal",
+      "match": {},
+      "relates": {
+        "of": "Subscription"
+      }
+    },
+    {
+      "kind": "Release",
+      "match": {
+        "related": [
+          "schema:SoftwareApplication"
+        ]
+      },
+      "relates": {}
+    },
+    {
+      "kind": "Partner",
+      "match": {
+        "broad": [
+          "schema:Organization"
+        ]
+      },
+      "relates": {}
+    },
+    {
+      "kind": "UsageSignal",
+      "match": {
+        "broad": [
+          "sosa:Observation"
+        ]
+      },
+      "relates": {
+        "about": "Subscription"
+      }
+    }
+  ],
+  "pack": "software-subscription",
+  "layer": "line",
+  "line": {
+    "constraint": "engineering capacity",
+    "money_measure": "Net revenue retention and gross margin",
+    "trust_measure": "Churn and support escalations"
+  },
+  "extends": []
+}

@@ -1,0 +1,462 @@
+{
+  "pack": "common",
+  "layer": "common",
+  "title": "Roles every business has",
+  "note": "Loaded for every business, under whichever line packs it chooses. Preloaded as proposals; a person approves and adapts each part.",
+  "standards": {
+    "naics": "2022",
+    "isic": "Rev. 4",
+    "onet_soc": "left empty where no code fits; check against the current O*NET release",
+    "apqc_pcf": "cross-industry framework, top-level category numbers only"
+  },
+  "roles": [
+    {
+      "id": "leadership",
+      "function": "Leadership",
+      "onet": "11-1021.00",
+      "pcf": "1.0",
+      "purpose": "Hold the Compass, set lane shares and budgets, accept risk.",
+      "owns": [
+        "The Compass",
+        "Lane shares and budgets",
+        "Risk acceptance"
+      ],
+      "measure": "Cash collected and forward pipeline cover",
+      "counter_measure": "Client complaints and reversals",
+      "routines": [
+        {
+          "id": "weekly-review",
+          "cadence": "weekly",
+          "day": "Monday",
+          "category": "weekly-review-prep",
+          "token_budget": 20000
+        },
+        {
+          "id": "monthly-review",
+          "cadence": "monthly",
+          "day": "first week",
+          "category": "operating-review-prep",
+          "token_budget": 30000
+        },
+        {
+          "id": "board-report",
+          "cadence": "event",
+          "event": "a board or investor report is due",
+          "category": "board-report-prep",
+          "token_budget": 40000
+        }
+      ],
+      "receives": [
+        {
+          "from": "finance",
+          "fields": [
+            "cash_position",
+            "runway_band",
+            "forecast_against_last"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "marketing",
+      "function": "Marketing",
+      "onet": "13-1161.00",
+      "pcf": "3.0",
+      "purpose": "Reach the ideal client with a message the business can support.",
+      "owns": [
+        "Message",
+        "Audience",
+        "Channels"
+      ],
+      "measure": "Qualified leads from ideal clients",
+      "counter_measure": "Unsubscribes and complaints",
+      "routines": [
+        {
+          "id": "content-draft",
+          "cadence": "weekly",
+          "day": "Tuesday",
+          "category": "content-drafts",
+          "token_budget": 30000
+        }
+      ]
+    },
+    {
+      "id": "sales",
+      "function": "Sales and account management",
+      "onet": "41-3091.00",
+      "pcf": "3.0",
+      "purpose": "Qualify, propose and keep the client relationship.",
+      "owns": [
+        "Qualification",
+        "Proposals",
+        "The client relationship"
+      ],
+      "measure": "Contribution signed",
+      "counter_measure": "Scope disputes after signing",
+      "routines": [
+        {
+          "id": "pipeline-review",
+          "cadence": "weekly",
+          "day": "Monday",
+          "category": "pipeline-upkeep",
+          "token_budget": 15000
+        },
+        {
+          "id": "proposal-draft",
+          "cadence": "event",
+          "event": "qualified opportunity",
+          "category": "proposal-drafts",
+          "token_budget": 40000
+        }
+      ],
+      "receives": [
+        {
+          "from": "marketing",
+          "fields": [
+            "lead_source",
+            "responded_to",
+            "ideal_client_fit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finance",
+      "function": "Finance",
+      "onet": "43-3031.00",
+      "pcf": "9.0",
+      "purpose": "Keep the cash position true and collect what is owed.",
+      "owns": [
+        "Invoicing",
+        "Collections",
+        "Payables, prepared for a person to approve",
+        "The 13-week cash forecast",
+        "The month-end close"
+      ],
+      "measure": "Days to payment",
+      "counter_measure": "Clients lost after collection contact",
+      "routines": [
+        {
+          "id": "reconcile",
+          "cadence": "daily",
+          "category": "reconciliation",
+          "token_budget": 10000
+        },
+        {
+          "id": "invoice-run",
+          "cadence": "event",
+          "category": "invoice-drafts",
+          "token_budget": 15000,
+          "event": "milestone reached, or month end"
+        },
+        {
+          "id": "reminders",
+          "cadence": "weekly",
+          "day": "Thursday",
+          "category": "invoice-reminders",
+          "token_budget": 10000
+        },
+        {
+          "id": "payables-run",
+          "cadence": "weekly",
+          "day": "Tuesday",
+          "category": "payables-prep",
+          "token_budget": 10000
+        },
+        {
+          "id": "cash-forecast",
+          "cadence": "weekly",
+          "day": "Monday",
+          "category": "cash-forecast",
+          "token_budget": 15000
+        },
+        {
+          "id": "month-end-close",
+          "cadence": "monthly",
+          "day": "third working day",
+          "category": "month-end-close",
+          "token_budget": 30000
+        }
+      ]
+    },
+    {
+      "id": "support",
+      "function": "Support",
+      "onet": "43-4051.00",
+      "pcf": "6.0",
+      "purpose": "Answer clients after the sale and hand over what a playbook does not cover.",
+      "owns": [
+        "Answers",
+        "The client's experience after the sale"
+      ],
+      "measure": "First contact resolution",
+      "counter_measure": "Repeat contacts on the same issue",
+      "routines": [
+        {
+          "id": "client-replies",
+          "cadence": "daily",
+          "category": "support-replies",
+          "token_budget": 20000
+        }
+      ]
+    },
+    {
+      "id": "risk-compliance",
+      "function": "Risk and compliance",
+      "onet": "13-1041.00",
+      "pcf": "11.0",
+      "purpose": "Track obligations and prepare evidence for a qualified person.",
+      "owns": [
+        "The obligations register",
+        "Incidents"
+      ],
+      "measure": "Obligations met on time",
+      "counter_measure": "Findings and near misses",
+      "routines": [
+        {
+          "id": "deadline-check",
+          "cadence": "weekly",
+          "day": "Friday",
+          "category": "obligation-tracking",
+          "token_budget": 8000
+        }
+      ]
+    },
+    {
+      "id": "people",
+      "function": "People",
+      "onet": "13-1071.00",
+      "pcf": "7.0",
+      "purpose": "Track workload, development and hiring needs. Decisions about people stay with people.",
+      "owns": [
+        "Workload",
+        "Development",
+        "Hiring process"
+      ],
+      "measure": "Workload within agreed limits",
+      "counter_measure": "Unplanned leavers and overtime",
+      "routines": [
+        {
+          "id": "workload-review",
+          "cadence": "weekly",
+          "day": "Friday",
+          "category": "workload-tracking",
+          "token_budget": 8000
+        },
+        {
+          "id": "hiring-support",
+          "cadence": "event",
+          "event": "a role is opened",
+          "category": "hiring-drafts",
+          "token_budget": 15000
+        }
+      ]
+    }
+  ],
+  "categories": {
+    "weekly-review-prep": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Decisions reopened after the meeting",
+      "fixed_rule_checks": [
+        "Scoreboard figures match the ledger"
+      ],
+      "must_never_fail": [
+        "A figure that does not match its source"
+      ]
+    },
+    "content-drafts": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Unsubscribes and complaints",
+      "fixed_rule_checks": [
+        "No unverified claims",
+        "Required disclosures present"
+      ],
+      "must_never_fail": [
+        "A claim the business cannot support"
+      ]
+    },
+    "pipeline-upkeep": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Stale or duplicated records found at review",
+      "fixed_rule_checks": [
+        "Every open deal has an owner and a next step"
+      ],
+      "must_never_fail": [
+        "A deal marked won without a signed order"
+      ]
+    },
+    "proposal-drafts": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 60,
+      "counter_measure": "Scope disputes after signing",
+      "fixed_rule_checks": [
+        "Price at or above floor",
+        "Scope matches an approved offer"
+      ],
+      "must_never_fail": [
+        "A price below floor",
+        "A commitment the business cannot keep"
+      ]
+    },
+    "reconciliation": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 0,
+      "counter_measure": "Corrections at month end",
+      "fixed_rule_checks": [
+        "Totals match the bank statement"
+      ],
+      "must_never_fail": [
+        "An unmatched entry marked as matched"
+      ]
+    },
+    "invoice-drafts": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 45,
+      "counter_measure": "Invoices disputed or reissued",
+      "fixed_rule_checks": [
+        "Amount, due date and contact match the ledger"
+      ],
+      "must_never_fail": [
+        "A wrong amount"
+      ]
+    },
+    "invoice-reminders": {
+      "external": true,
+      "money": true,
+      "outcome_period_days": 30,
+      "counter_measure": "Clients lost after collection contact",
+      "fixed_rule_checks": [
+        "Amount, due date and contact match the ledger",
+        "Invoice is overdue"
+      ],
+      "must_never_fail": [
+        "A reminder for a paid invoice",
+        "A reminder to the wrong contact"
+      ]
+    },
+    "support-replies": {
+      "external": true,
+      "money": false,
+      "outcome_period_days": 14,
+      "counter_measure": "Repeat contacts on the same issue",
+      "fixed_rule_checks": [
+        "Answer matches the current playbook or policy"
+      ],
+      "must_never_fail": [
+        "A confidential detail sent to the wrong party"
+      ]
+    },
+    "obligation-tracking": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Deadlines missed",
+      "fixed_rule_checks": [
+        "Every obligation has a date, an owner and evidence"
+      ],
+      "must_never_fail": [
+        "A deadline recorded as met without evidence"
+      ]
+    },
+    "payables-prep": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 30,
+      "counter_measure": "Late payment fees and supplier complaints",
+      "fixed_rule_checks": [
+        "Each bill matches an approved order or contract",
+        "Bank details match the supplier record"
+      ],
+      "must_never_fail": [
+        "A payment released without a person's approval",
+        "A payment to changed bank details that were not verified"
+      ]
+    },
+    "cash-forecast": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Forecast error against actuals",
+      "fixed_rule_checks": [
+        "Opening balance matches the bank",
+        "Every line cites a ledger or pipeline source"
+      ],
+      "must_never_fail": [
+        "A forecast built on an unreconciled balance"
+      ]
+    },
+    "month-end-close": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 35,
+      "counter_measure": "Adjustments made after the close",
+      "fixed_rule_checks": [
+        "Every account reconciled",
+        "Accruals and work in progress reviewed by a person"
+      ],
+      "must_never_fail": [
+        "A period closed with unreconciled items"
+      ]
+    },
+    "workload-tracking": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Unplanned leavers and overtime",
+      "fixed_rule_checks": [
+        "Hours and assignments match the source system"
+      ],
+      "must_never_fail": [
+        "A named individual's data used for anything other than workload planning"
+      ]
+    },
+    "operating-review-prep": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Figures corrected in the review",
+      "fixed_rule_checks": [
+        "Every figure cites the ledger or the record",
+        "Each line of the business is shown on its own measure"
+      ],
+      "must_never_fail": [
+        "A figure that does not match its source"
+      ]
+    },
+    "board-report-prep": {
+      "external": false,
+      "money": true,
+      "outcome_period_days": 0,
+      "counter_measure": "Corrections issued after a report went out",
+      "fixed_rule_checks": [
+        "Every figure cites its source",
+        "Forward-looking statements are marked as such"
+      ],
+      "must_never_fail": [
+        "A report sent without a person's sign-off"
+      ]
+    },
+    "hiring-drafts": {
+      "external": false,
+      "money": false,
+      "outcome_period_days": 0,
+      "counter_measure": "Appeals and reversals",
+      "fixed_rule_checks": [
+        "Criteria used are the published ones"
+      ],
+      "must_never_fail": [
+        "A candidate ranked, selected or rejected by a seat"
+      ]
+    }
+  },
+  "kinds": []
+}

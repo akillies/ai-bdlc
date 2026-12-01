@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""bdlc_sdlc: carry work and records between an AI-BDLC business folder and an
+AI-SDLC repository. Standard library only. Independent of the AI-SDLC project:
+it writes files in formats that project publishes, and changes nothing in it.
+
+  task          turn a work item sent with `to-engineering` into an AI-SDLC backlog task file
+  status        read a backlog task file and record its state with `from-engineering`
+  audit-export  write the decision record as an AI-SDLC audit chain (schemaVersion "2")
+  audit-verify  check an audit chain written to that rule
+
+The audit chain follows AI-SDLC specification section 12: SHA-256 over the
+RFC 8785 (JCS) form of each entry, the first entry carrying no previousHash.
+Only final outcomes are exported, because that format's decision field takes
+allowed, denied or overridden. The business record stays the source; the export
+is a second file and never replaces it.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from decimal import Decimal
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOOL = os.path.join(HERE, "..", "..", "bdlc.py")
+
+
+# ------------------------------------------------------------------ RFC 8785
+
+def _number(x):
+    if isinstance(x, bool):
+        raise TypeError("not a number")
+    if isinstance(x, int):
+        return str(x)
+    if x != x or x in (float("inf"), float("-inf")):
+        raise ValueError("JCS cannot represent NaN or infinity")
+    if x == 0:
+        return "0"
+    sign = "-" if x < 0 else ""
+    _, digits, exp = Decimal(repr(abs(x))).as_tuple()
+    digits = "".join(map(str, digits)).rstrip("0") or "0"
+    exp += len("".join(map(str, Decimal(repr(abs(x))).as_tuple()[1]))) - len(digits)
+    k, n = len(digits), exp + len(digits)  # n: position of the decimal point
+    if k <= n <= 21:
+        body = digits + "0" * (n - k)
+    elif 0 < n <= 21:
+        body = digits[:n] + "." + digits[n:]
+    elif -6 < n <= 0:
+        body = "0." + "0" * (-n) + digits
+    else:
+        e = n - 1
+        body = digits[0] + ("." + digits[1:] if k > 1 else "") + "e" + ("+" if e >= 0 else "-") + str(abs(e))
+    return sign + body
+
+
+def canonical(v):
+    """Serialise a JSON value as RFC 8785 prescribes."""
+    if v is None:
+        return "null"
+    if v is True:
+        return "true"
+    if v is False:
+        return "false"
+    if isinstance(v, (int, float)):
+        return _number(v)
+    if isinstance(v, str):
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, (list, tuple)):
+        return "[" + ",".join(canonical(x) for x in v) + "]"
+    if isinstance(v, dict):
+        keys = sorted(v, key=lambda k: k.encode("utf-16-be"))
+        return "{" + ",".join(json.dumps(k, ensure_ascii=False) + ":" + canonical(v[k]) for k in keys) + "}"
+    raise TypeError(f"cannot serialise {type(v).__name__}")
+
+
+def entry_hash(entry):
+    body = {k: v for k, v in entry.items() if k != "hash"}
+    return hashlib.sha256(canonical(body).encode("utf-8")).hexdigest()
+
+
+def chain(entries):
+    """Give each entry its previousHash and hash, in order."""
+    out, prev = [], None
+    for e in entries:
+        e = dict(e, schemaVersion="2")
+        e.pop("hash", None)
+        e.pop("previousHash", None)
+        if prev is not None:
+            e["previousHash"] = prev
+        e["hash"] = prev = entry_hash(e)
+        out.append(e)
+    return out
+
+
+def verify(entries):
+    prev = None
+    for i, e in enumerate(entries):
+        if e.get("schemaVersion") != "2":
+            return False, f"entry {i + 1} is not schemaVersion 2"
+        if ("previousHash" in e) != (prev is not None) or e.get("previousHash", None) != prev:
+            return False, f"entry {i + 1} does not chain to the one before it"
+        if entry_hash(e) != e.get("hash"):
+            return False, f"entry {i + 1} has been altered"
+        prev = e["hash"]
+    return True, f"{len(entries)} entries verify"
+
+
+# ------------------------------------------------------------------ record -> audit entries
+
+def read_record(folder):
+    path = os.path.join(folder, "record", "decisions.jsonl")
+    with open(path) as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def to_audit(e):
+    """Map one business record entry to an audit entry, or None when it is not a final outcome."""
+    t = e["type"]
+    seat, by = e.get("seat"), e.get("by")
+    base = {"id": "bdlc-" + e["id"], "timestamp": e["ts"][:19] + ".000Z"}
+    details = {"bdlc": {"id": e["id"], "type": t, "hash": e.get("hash")}}
+    if t == "gate" and e.get("decision") in ("allow", "deny"):
+        req = e.get("request") or {}
+        details["bdlc"].update({k: req[k] for k in ("action", "action_hash", "reach", "stakes") if k in req})
+        if e.get("approval"):
+            details["bdlc"]["approval"] = e["approval"]
+        return dict(base, actor=f"agent/{seat}", action="execute", resource=f"category/{e.get('category')}",
+                    decision="allowed" if e["decision"] == "allow" else "denied", details=details)
+    if t == "review":
+        d = {"approved": "allowed", "minor_edit": "overridden"}.get(e.get("outcome"), "denied")
+        details["bdlc"].update(outcome=e.get("outcome"), ref=e.get("ref"))
+        return dict(base, actor=f"user/{by}", action="review", resource=f"seat/{seat}", decision=d, details=details)
+    if t == "promotion":
+        details["bdlc"].update(category=e.get("category"), toLevel=e.get("to_level"), approvers=e.get("approvers"))
+        return dict(base, actor=f"user/{(e.get('approvers') or ['unknown'])[0]}", action="promote", resource=f"seat/{seat}",
+                    decision="allowed", details=details)
+    if t == "demotion":
+        details["bdlc"].update(trigger=e.get("trigger"), changes=e.get("changes"))
+        return dict(base, actor="system/watch", action="demote", resource=f"seat/{seat}", decision="denied", details=details)
+    if t in ("stop", "resume"):
+        return dict(base, actor=f"user/{by}", action=t, resource=f"seat/{seat}",
+                    decision="denied" if t == "stop" else "allowed", details=details)
+    if t == "document_approved":
+        details["bdlc"].update(documentHash=e.get("hash"))
+        return dict(base, actor=f"user/{by}", action="approve", resource=f"document/{e.get('doc')}", decision="allowed", details=details)
+    if t == "lever":
+        details["bdlc"].update(old=e.get("old"), new=e.get("new"))
+        return dict(base, actor=f"user/{by}", action="set", resource=f"lever/{e.get('lever')}", decision="allowed", details=details)
+    return None
+
+
+def cmd_audit_export(a):
+    entries = chain([x for x in (to_audit(e) for e in read_record(a.dir)) if x])
+    with open(a.out, "w") as f:
+        for e in entries:
+            f.write(json.dumps(e, ensure_ascii=False) + "\n")
+    print(f"wrote {len(entries)} audit entries to {a.out}")
+
+
+def cmd_audit_verify(a):
+    with open(a.file) as f:
+        entries = [json.loads(line) for line in f if line.strip()]
+    ok, msg = verify(entries)
+    print(msg)
+    sys.exit(0 if ok else 1)
+
+
+# ------------------------------------------------------------------ work items
+
+def yaml_str(s):
+    return "'" + str(s).replace("'", "''") + "'"
+
+
+def cmd_task(a):
+    """Write a backlog task file. Business fields ride in a `bdlc` block of the
+    front matter, which AI-SDLC preserves and does not score: Compass fit and
+    contribution inform a reader and are never inputs to its priority algorithm."""
+    with open(os.path.join(a.dir, "to-engineering", a.key + ".json")) as f:
+        item = json.load(f)
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*-[0-9]+(\.[0-9]+)?", a.id):
+        sys.exit("error: --id must look like PREFIX-123")
+    title = re.sub(r"\s+", " ", item["title"]).strip()
+    priority = "high" if item.get("obligation") or item.get("tier") == 1 else "medium"
+    lines = ["---", f"id: {a.id}", f"title: {yaml_str(title)}", "status: To Do", "assignee: []",
+             f"created_date: {yaml_str(item.get('sent_on', '')[:10])}", "labels:", "  - from-business", f"priority: {priority}",
+             "bdlc:", f"  key: {yaml_str(item['attribution_key'])}", f"  item: {yaml_str(item['business_item'])}"]
+    for k, name in (("compass_fit", "compassFit"), ("contribution", "contribution"), ("budget", "budget")):
+        if item.get(k) is not None:
+            lines.append(f"  {name}: {item[k]}")
+    for k, name in (("deadline", "deadline"), ("line", "line"), ("sent_by", "sentBy")):
+        if item.get(k):
+            lines.append(f"  {name}: {yaml_str(item[k])}")
+    lines += ["---", "", "## Description", "", item["intent"], "",
+              "**Why (from the business).** " + f"Priority item `{item['business_item']}`, sent by {item.get('sent_by', 'the business')}. "
+              "The business fields in the front matter are context for a reader. They are not inputs to this "
+              "project's priority scoring.", ""]
+    if item.get("deadline"):
+        lines += [f"**Needed by:** {item['deadline']} (a business date; this project sets its own schedule).", ""]
+    lines += ["## Acceptance Criteria", ""]
+    crit = item.get("constraints") or []
+    if crit:
+        lines += [f"- [ ] #{i} {c}" for i, c in enumerate(crit, 1)]
+    else:
+        lines += ["- [ ] #1 TO BE WRITTEN: the business sent no testable criteria. This task is not ready until a person adds them."]
+    name = f"{a.id} - {re.sub(r'[^A-Za-z0-9 ._-]', '', title).lower()[:80].strip()}.md"
+    out_dir = a.out or os.path.join(a.repo, "backlog", "tasks")
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, name)
+    if os.path.exists(path):
+        sys.exit(f"error: {path} exists. Nothing was overwritten")
+    with open(path, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print(path)
+    if not crit:
+        print("note: no acceptance criteria were sent, so this task will not pass a readiness gate as written")
+
+
+STATUS = {"to do": "accepted", "in progress": "in_progress", "done": "shipped"}
+
+
+def cmd_status(a):
+    with open(a.task) as f:
+        text = f.read()
+    m = re.match(r"---\n(.*?)\n---", text, re.S)
+    if not m:
+        sys.exit("error: that file has no front matter")
+    front = m.group(1)
+    status = (re.search(r"^status:\s*(.+)$", front, re.M) or [None, ""])[1].strip().strip("'\"")
+    key = (re.search(r"^\s+key:\s*'?([^'\n]+)'?", front, re.M) or [None, None])[1]
+    blocked = re.search(r"^blocked:", front, re.M) or re.search(r"^dispatchable:\s*false", front, re.M)
+    if not key:
+        sys.exit("error: that task carries no bdlc key, so it did not come from a business folder")
+    mapped = "stopped" if blocked else STATUS.get(status.lower())
+    if not mapped:
+        sys.exit(f"error: status '{status}' has no mapping. Record it by hand with from-engineering")
+    args = [sys.executable, TOOL, "from-engineering", a.dir, "--key", key.strip(), "--status", mapped,
+            "--note", f"read from {os.path.basename(a.task)} (status {status})"]
+    for k in ("estimate", "readiness", "cost"):
+        if getattr(a, k) is not None:
+            args += ["--" + k, str(getattr(a, k))]
+    sys.exit(subprocess.run(args).returncode)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("task", help="write an AI-SDLC backlog task file from a work item sent to engineering")
+    p.add_argument("dir")
+    p.add_argument("--key", required=True)
+    p.add_argument("--id", required=True, help="the task id to use, as issued by that repository")
+    p.add_argument("--repo", help="the code repository; the file is written to its backlog/tasks folder")
+    p.add_argument("--out", help="write to this folder instead")
+    p.set_defaults(fn=cmd_task)
+    p = sub.add_parser("status", help="read a backlog task file and record its state in the business folder")
+    p.add_argument("dir")
+    p.add_argument("--task", required=True)
+    p.add_argument("--estimate")
+    p.add_argument("--readiness")
+    p.add_argument("--cost", type=float)
+    p.set_defaults(fn=cmd_status)
+    p = sub.add_parser("audit-export", help="write the decision record as an AI-SDLC audit chain")
+    p.add_argument("dir")
+    p.add_argument("--out", required=True)
+    p.set_defaults(fn=cmd_audit_export)
+    p = sub.add_parser("audit-verify", help="check an audit chain")
+    p.add_argument("file")
+    p.set_defaults(fn=cmd_audit_verify)
+    a = ap.parse_args()
+    if a.cmd == "task" and not (a.repo or a.out):
+        ap.error("give --repo or --out")
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

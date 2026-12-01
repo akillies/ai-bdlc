@@ -1,0 +1,13 @@
+{
+  "actions": [
+    {
+      "name": "draft-reconciliation",
+      "description": "Write a draft for reconciliation into the seat's workspace",
+      "category": "reconciliation",
+      "reach": "everyone",
+      "reversible": true,
+      "in_coverage": false,
+      "stakes": 2
+    }
+  ]
+}

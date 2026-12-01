@@ -1,0 +1,70 @@
+{
+  "note": "An illustration: `send-reminder` stands for whatever program your business uses to send a reminder. Maps a tool call to a gate request for one seat. First matching rule wins. Anything with no rule is refused. 'tool' and 'command' are regular expressions that must match in full. Never match a shell command by what it contains: allow exact commands, or one wrapper program with fixed arguments. A person writes these rules, including reach, stakes and whether the case is inside evaluation coverage: the seat never supplies them. Keep this file where the seat cannot write. 'arg_match' matches a connector tool's arguments in full, so one channel or one folder can be allowed and the rest left to a person.",
+  "rules": [
+    {
+      "tool": "mcp__bdlc__.*",
+      "skip": true
+    },
+    {
+      "tool": "Write|Edit",
+      "path_prefix": "workspace/finance-seat",
+      "category": "invoice-drafts",
+      "reach": "internal",
+      "reversible": true,
+      "in_coverage": true,
+      "stakes": 2
+    },
+    {
+      "tool": "Read",
+      "path_prefix": "workspace/finance-seat",
+      "skip": true
+    },
+    {
+      "tool": "Read",
+      "path_prefix": "roles",
+      "skip": true
+    },
+    {
+      "tool": "Read",
+      "path_prefix": "COMPASS.json",
+      "skip": true
+    },
+    {
+      "tool": "Read",
+      "path_prefix": "PRIORITIES.json",
+      "skip": true
+    },
+    {
+      "tool": "Read",
+      "path_prefix": "WORKING-KNOWLEDGE.md",
+      "skip": true
+    },
+    {
+      "tool": "Bash",
+      "command": "send-reminder --invoice [A-Z0-9-]{1,20}",
+      "category": "invoice-reminders",
+      "reach": "one_client",
+      "correctable": true,
+      "in_coverage": true,
+      "stakes": 3
+    },
+    {
+      "tool": "mcp__drive__read_file",
+      "arg_match": {
+        "folder_id": "FOLDER-ID-THE-SEAT-MAY-READ"
+      },
+      "skip": true
+    },
+    {
+      "tool": "mcp__chat__post_message",
+      "arg_match": {
+        "channel": "#finance-drafts"
+      },
+      "category": "invoice-drafts",
+      "reach": "internal",
+      "reversible": false,
+      "in_coverage": true,
+      "stakes": 4
+    }
+  ]
+}

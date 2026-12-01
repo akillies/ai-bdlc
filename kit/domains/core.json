@@ -1,0 +1,342 @@
+{
+  "about": "Root kinds every business folder starts with. Each kind is mapped to open vocabularies with SKOS mapping relations: exact, close, broad or related. A mapping says how near the meaning is; it never asserts identity. Terms should be checked against the current release of each vocabulary.",
+  "vocabularies": {
+    "schema": "https://schema.org/",
+    "org": "http://www.w3.org/ns/org#",
+    "prov": "http://www.w3.org/ns/prov#",
+    "skos": "http://www.w3.org/2004/02/skos/core#",
+    "dcterms": "http://purl.org/dc/terms/",
+    "odrl": "http://www.w3.org/ns/odrl/2/",
+    "sosa": "http://www.w3.org/ns/sosa/"
+  },
+  "kinds": [
+    {
+      "kind": "Business",
+      "match": {
+        "close": [
+          "schema:Organization",
+          "org:FormalOrganization"
+        ]
+      },
+      "relates": {
+        "has_unit": "Function",
+        "has_role": "Role",
+        "guided_by": "Compass"
+      }
+    },
+    {
+      "kind": "Compass",
+      "match": {
+        "related": [
+          "schema:CreativeWork"
+        ]
+      },
+      "relates": {
+        "approved_by": "Person"
+      }
+    },
+    {
+      "kind": "Function",
+      "match": {
+        "close": [
+          "org:OrganizationalUnit"
+        ]
+      },
+      "relates": {
+        "unit_of": "Business"
+      }
+    },
+    {
+      "kind": "Role",
+      "match": {
+        "close": [
+          "org:Role"
+        ]
+      },
+      "relates": {
+        "in_function": "Function",
+        "reports_to": "Person"
+      }
+    },
+    {
+      "kind": "Person",
+      "match": {
+        "close": [
+          "schema:Person",
+          "prov:Person"
+        ]
+      },
+      "relates": {
+        "holds": "Role"
+      }
+    },
+    {
+      "kind": "Seat",
+      "match": {
+        "close": [
+          "org:Post"
+        ],
+        "related": [
+          "prov:Agent"
+        ]
+      },
+      "relates": {
+        "attached_to": "Role",
+        "accountable_person": "Person",
+        "runs_on": "Model"
+      }
+    },
+    {
+      "kind": "Model",
+      "match": {
+        "close": [
+          "prov:SoftwareAgent"
+        ]
+      },
+      "relates": {}
+    },
+    {
+      "kind": "Client",
+      "match": {
+        "related": [
+          "schema:customer"
+        ],
+        "broad": [
+          "schema:Organization",
+          "schema:Person"
+        ]
+      },
+      "relates": {
+        "account_owner": "Person"
+      }
+    },
+    {
+      "kind": "Offer",
+      "match": {
+        "close": [
+          "schema:Offer"
+        ]
+      },
+      "relates": {
+        "offered_by": "Business"
+      }
+    },
+    {
+      "kind": "Deal",
+      "match": {},
+      "relates": {
+        "with_client": "Client",
+        "for_offer": "Offer"
+      }
+    },
+    {
+      "kind": "Order",
+      "match": {
+        "close": [
+          "schema:Order"
+        ]
+      },
+      "relates": {
+        "from_deal": "Deal",
+        "customer": "Client"
+      }
+    },
+    {
+      "kind": "Commitment",
+      "match": {
+        "related": [
+          "odrl:Duty"
+        ]
+      },
+      "relates": {
+        "made_to": "Client",
+        "owned_by": "Person"
+      }
+    },
+    {
+      "kind": "Invoice",
+      "match": {
+        "close": [
+          "schema:Invoice"
+        ]
+      },
+      "relates": {
+        "references_order": "Order"
+      }
+    },
+    {
+      "kind": "WorkItem",
+      "match": {
+        "broad": [
+          "prov:Plan"
+        ]
+      },
+      "relates": {
+        "serves": "Compass",
+        "owned_by": "Role"
+      }
+    },
+    {
+      "kind": "TaskCategory",
+      "match": {
+        "broad": [
+          "skos:Concept"
+        ]
+      },
+      "relates": {
+        "of_role": "Role"
+      }
+    },
+    {
+      "kind": "Routine",
+      "match": {
+        "related": [
+          "schema:Schedule"
+        ],
+        "broad": [
+          "prov:Plan"
+        ]
+      },
+      "relates": {
+        "of_role": "Role",
+        "in_category": "TaskCategory"
+      }
+    },
+    {
+      "kind": "Playbook",
+      "match": {
+        "close": [
+          "schema:HowTo"
+        ]
+      },
+      "relates": {
+        "for_routine": "Routine"
+      }
+    },
+    {
+      "kind": "EvaluationSet",
+      "match": {
+        "broad": [
+          "schema:Dataset"
+        ]
+      },
+      "relates": {
+        "tests": "TaskCategory",
+        "owned_by": "Person"
+      }
+    },
+    {
+      "kind": "Decision",
+      "match": {
+        "broad": [
+          "prov:Activity"
+        ]
+      },
+      "relates": {
+        "made_by": "Person",
+        "based_on": "Fact"
+      }
+    },
+    {
+      "kind": "Fact",
+      "match": {
+        "broad": [
+          "prov:Entity"
+        ]
+      },
+      "relates": {
+        "derived_from": "Signal",
+        "approved_by": "Person"
+      }
+    },
+    {
+      "kind": "Signal",
+      "match": {
+        "close": [
+          "sosa:Observation"
+        ]
+      },
+      "relates": {
+        "about": "Client"
+      }
+    },
+    {
+      "kind": "Pattern",
+      "match": {
+        "broad": [
+          "prov:Entity"
+        ]
+      },
+      "relates": {
+        "derived_from": "Fact"
+      }
+    },
+    {
+      "kind": "Outcome",
+      "match": {
+        "broad": [
+          "prov:Entity"
+        ]
+      },
+      "relates": {
+        "generated_by": "WorkItem"
+      }
+    },
+    {
+      "kind": "Incident",
+      "match": {
+        "broad": [
+          "prov:Activity"
+        ]
+      },
+      "relates": {
+        "involves": "Seat"
+      }
+    },
+    {
+      "kind": "Checkpoint",
+      "match": {
+        "related": [
+          "odrl:Constraint"
+        ]
+      },
+      "relates": {
+        "guards": "TaskCategory"
+      }
+    },
+    {
+      "kind": "Handoff",
+      "match": {
+        "broad": [
+          "prov:Activity"
+        ]
+      },
+      "relates": {
+        "from_role": "Role",
+        "to_role": "Role"
+      }
+    }
+  ],
+  "relations": {
+    "has_unit": "org:hasUnit",
+    "unit_of": "org:unitOf",
+    "reports_to": "org:reportsTo",
+    "holds": "org:holds",
+    "derived_from": "prov:wasDerivedFrom",
+    "based_on": "prov:used",
+    "made_by": "prov:wasAssociatedWith",
+    "generated_by": "prov:wasGeneratedBy",
+    "accountable_person": "prov:actedOnBehalfOf",
+    "customer": "schema:customer",
+    "references_order": "schema:referencesOrder"
+  },
+  "time": {
+    "note": "Every fact carries four times.",
+    "fields": [
+      "valid_from",
+      "valid_to",
+      "recorded_at",
+      "superseded_at"
+    ]
+  }
+}

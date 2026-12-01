@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC lines",
+  "type": "object",
+  "required": [
+    "lines"
+  ],
+  "properties": {
+    "note": {
+      "type": "string"
+    },
+    "compare_by": {
+      "type": "string"
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pack": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "constraint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "money_measure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trust_measure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capacity_share": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "account_owner_rule": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

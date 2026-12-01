@@ -1,0 +1,16 @@
+AI-BDLC: the AI Business Development Lifecycle
+Copyright 2026 Alexander Kline
+
+Licensed under the Apache License, Version 2.0.
+
+This specification is informed by the AI-SDLC framework
+(https://github.com/ai-sdlc-framework/ai-sdlc), also licensed under the
+Apache License, Version 2.0, for its autonomy levels, routing strategies,
+enforcement levels and priority structure. No text or code is copied from it. AI-BDLC is an independent project and is not
+affiliated with or endorsed by the AI-SDLC project.
+
+The domain packs in kit/domains carry short reference codes from
+classification systems published by their respective owners, including NAICS,
+ISIC, O*NET-SOC and the APQC Process Classification Framework. The codes are
+references only. Those systems remain the property of their owners and are
+subject to their own terms.

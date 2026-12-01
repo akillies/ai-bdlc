@@ -1,0 +1,25 @@
+{
+  "closed": [],
+  "approved_record": [
+    "COMPASS.json",
+    "PRIORITIES.json",
+    "roles/",
+    "evaluations/"
+  ],
+  "workspaces": {
+    "leadership-seat": "workspace/leadership-seat/",
+    "marketing-seat": "workspace/marketing-seat/",
+    "sales-seat": "workspace/sales-seat/",
+    "finance-seat": "workspace/finance-seat/",
+    "support-seat": "workspace/support-seat/",
+    "risk-compliance-seat": "workspace/risk-compliance-seat/",
+    "people-seat": "workspace/people-seat/",
+    "delivery-seat": "workspace/delivery-seat/",
+    "resourcing-seat": "workspace/resourcing-seat/"
+  },
+  "other_parties": [],
+  "approval": {
+    "approved_by": "",
+    "approved_on": ""
+  }
+}
