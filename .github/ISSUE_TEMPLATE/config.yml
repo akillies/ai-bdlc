@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A question about using it
+    url: https://github.com/akillies/ai-bdlc/discussions
+    about: How to set it up, how something works, whether it fits your business. Ask in Discussions.
+  - name: A security problem
+    url: https://github.com/akillies/ai-bdlc/security/advisories/new
+    about: Report privately. See SECURITY.md.

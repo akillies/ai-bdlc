@@ -1,5 +1,7 @@
 # Contributing
 
+This project has one maintainer. Issues and proposals are read weekly. Questions about using the framework go to Discussions, where others can answer them too.
+
 AI-BDLC is an open specification. Contributions are welcome from owners, operators, implementers, researchers and people who work alongside agents.
 
 ## Ways to contribute
