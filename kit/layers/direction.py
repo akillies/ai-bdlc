@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""bdlc_direction: the direction layer of the AI-BDLC kit.
+"""Direction: goals, position, shares of effort, the score's computed inputs, drift, signals, experiments.
 
 Optional. A business that has not written a plan is not held to any of this.
 Once a plan exists, this layer connects the year to the day:
@@ -367,9 +367,28 @@ def cmd_close_forecast(core, a):
     print(f"{e['id']}: {a.item}: forecast {forecast}, realized {a.realized}")
 
 
+def score(core, d, item):
+    """The layer's one multiplier on an item, and the inputs it covers."""
+    src = derived_inputs(core, d, item)
+    m = 1.0
+    for k, (v, _) in src.items():
+        m *= (1 - v) if k == "entropy_tax" else v
+    return m, {k: {"value": v, "from": why} for k, (v, why) in src.items()}
+
+
+def brief(core, d, people):
+    return [f"Goal {r['goal']}: effort {r['actual']:.0%} against {r['intended']:.0%} intended. Decide at the checkpoint: continue, change, stop or pivot."
+            for r in drift(core, d) if r["flag"] and r["owner"] in people | {""}]
+
+
+def levers(core, d):
+    return [f"Goal {r['goal']}: effort {r['actual']:.0%} of {r['intended']:.0%} intended" + ("   DRIFT: needs a decision" if r["flag"] else "")
+            for r in drift(core, d)]
+
+
 # ---------------------------------------------------------------- ranking
 
-def apply_plan(core, d, first, ranked, parked):
+def order(core, d, first, ranked, parked):
     """Park what serves a goal that has been dropped, and label the rest with its
     portfolio, so the list reads in the order the business chose to spend effort."""
     plan = load_plan(core, d)

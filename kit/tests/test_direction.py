@@ -353,3 +353,57 @@ class Direction(Base):
             self.assertEqual(json.load(f)["approval"]["approved_by"], "")   # a change clears the approval
         self.run_tool("sign", self.d, "voice", "--by", OWNER, ok=0)
         self.run_tool("validate", self.d, ok=0)
+
+
+class Extending(Base):
+    """A layer is one file dropped into kit/layers/. The core is not edited."""
+
+    def test_a_dropped_in_layer_adds_a_command_a_check_a_flag_and_a_dimension(self):
+        import shutil
+        import subprocess
+        kit = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        copy = os.path.join(self.tmp, "kit")
+        shutil.copytree(kit, copy, ignore=shutil.ignore_patterns("__pycache__", "tests"))
+        with open(os.path.join(copy, "layers", "season.py"), "w") as f:
+            f.write('''"""Season: an example layer."""
+def register(core, cmd):
+    cmd("season", lambda a: print("peak"), "say the season")
+def validate(core, d, errs):
+    if any(i.get("season") == "never" for i in core.load(d + "/PRIORITIES.json")["items"]):
+        errs.append("SEASON: an item is marked for a season that does not exist")
+def watch(core, d):
+    return ["SEASON: peak season starts in two weeks"]
+def score(core, d, item):
+    m = 2.0 if item.get("season") == "peak" else 1.0
+    return m, {"season": {"value": m, "from": "the item's season"}}
+''')
+        tool = os.path.join(copy, "bdlc.py")
+
+        def run(*args):
+            env = dict(os.environ, BDLC_NOW=self.clock.isoformat())
+            return subprocess.run([sys.executable, tool, *args], capture_output=True, text=True, env=env)
+        self.init()
+        self.edit("PRIORITIES.json", lambda p: p.update(mode="calculated", items=[
+            {"id": "a", "title": "A", "lane": "grow-the-business", "compass_fit": 1, "contribution": 100, "capacity": 1, "season": "peak"},
+            {"id": "b", "title": "B", "lane": "grow-the-business", "compass_fit": 1, "contribution": 150, "capacity": 1}]))
+        self.assertIn("season", run("layers", self.d).stdout)
+        self.assertEqual(run("season", self.d).stdout.strip(), "peak")
+        self.assertIn("SEASON: peak season starts", run("watch", self.d).stdout)
+        ranked = json.loads(run("rank", self.d, "--json").stdout)["ranked"]
+        self.assertEqual([(i["id"], i["priority"]) for i in ranked], [("a", 200.0), ("b", 150.0)])
+        self.assertEqual(ranked[0]["inputs"]["season"]["from"], "the item's season")
+        # The unmodified kit, without the file, ranks them the other way and has no such command.
+        plain = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)["ranked"]
+        self.assertEqual([i["id"] for i in plain], ["b", "a"])
+        self.edit("PRIORITIES.json", lambda p: p["items"][1].update(season="never"))
+        self.assertIn("SEASON: an item is marked", run("validate", self.d).stdout)
+
+    def test_a_folder_states_its_specification_and_can_be_brought_forward(self):
+        self.init()
+        with open(os.path.join(self.d, "bdlc.json")) as f:
+            self.assertEqual(json.load(f)["specification"], "0.6")
+        os.remove(os.path.join(self.d, "bdlc.json"))           # a folder from before the marker existed
+        self.assertNotEqual(self.run_tool("migrate", self.d, "--by", SEAT).returncode, 0)
+        self.assertIn("now at specification 0.6", self.run_tool("migrate", self.d, "--by", OWNER, ok=0).stdout)
+        self.edit("bdlc.json", lambda m: m.update(specification="9.0"))
+        self.assertIn("newer than this kit", self.run_tool("validate", self.d, ok=1).stdout)

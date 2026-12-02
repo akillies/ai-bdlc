@@ -175,6 +175,10 @@ What the kit does not check: that a review corresponds to work that was done, th
 
 Within those limits the tool refuses what its tests show it refusing, and no more is claimed for it. Start a first seat at Level 0, with the anchor set, on work that touches no client.
 
+## Extending
+
+Packs, adapters and layers add to the kit without a change to its core. A layer is one Python file in `kit/layers/`; the direction layer is built that way. See [EXTENDING.md](EXTENDING.md), and `bdlc.py layers` for what is loaded.
+
 ## Commands
 
 Every command takes the business folder first: `bdlc.py <command> <folder> ...`. `--help` on any command lists its arguments.
@@ -189,7 +193,8 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 | Evidence and levels | `log`, `eval`, `trust`, `promote`, `demote`, `watch`, `ack` |
 | Learning | `lessons`, `carry` |
 | Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality` |
-| The record | `verify`, `anchor` |
+| The record | `verify`, `anchor`, `migrate` |
+| Extending | `layers` |
 | Engineering | `to-engineering`, `from-engineering`, and the [AI-SDLC adapter](adapters/ai-sdlc/) |
 
 Which tests meet which requirement of the specification is in [conformance/requirements.json](../conformance/requirements.json).

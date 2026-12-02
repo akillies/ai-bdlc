@@ -36,11 +36,37 @@ except ImportError:  # not available on every platform
     fcntl = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-try:  # the direction layer is optional: goals, portfolios, drift, signals, experiments
-    import bdlc_direction as direction
-except ImportError:
-    direction = None
+SPEC_VERSION = "0.6"
+
+
+def load_layers():
+    """Layers extend the kit without changing this file. Each is a module in
+    kit/layers/ and may define any of: register, validate, watch, score, order,
+    brief, levers (see kit/EXTENDING.md). Layers load only from the kit's own
+    folder, never from a business folder, so a business's files cannot add code."""
+    import importlib.util
+    out = []
+    for path in sorted(glob.glob(os.path.join(HERE, "layers", "*.py"))):
+        name = os.path.basename(path)[:-3]
+        if name.startswith("_"):
+            continue
+        spec = importlib.util.spec_from_file_location("bdlc_layer_" + name, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.LAYER = name
+        out.append(mod)
+    return out
+
+
+LAYERS = load_layers()
+
+
+def core():
+    return sys.modules[__name__]
+
+
+def each(hook):
+    return [getattr(m, hook) for m in LAYERS if hasattr(m, hook)]
 
 # Suggested figures from the specification. A business overrides them in policy.json.
 # It may set stricter figures. hard_min_count cannot be lowered (spec §8).
@@ -417,6 +443,7 @@ def cmd_init(a):
     for sub in ("roles", "seats", "evaluations", "record", "workspace", "carry-forward", "entry", "to-engineering", "actions"):
         os.makedirs(os.path.join(d, sub))
     open(record_path(d), "w").close()
+    save(os.path.join(d, "bdlc.json"), {"specification": SPEC_VERSION, "created": now().date().isoformat()})
     save(os.path.join(d, "COMPASS.json"), {
         "version": 1,
         "why_we_exist": {"class": "core", "text": ""},
@@ -1275,8 +1302,11 @@ def validate(d):
         for x in (reg or {}).get("entries", []):
             if x["owner"] not in people(d):
                 errs.append(f"REGISTER: {x['kind']} '{x['id']}' is owned by '{x['owner']}', who is not a listed person")
-    if direction:
-        direction.validate(sys.modules[__name__], d, errs)
+    mark = os.path.join(d, "bdlc.json")
+    if os.path.exists(mark) and tuple(map(int, load(mark)["specification"].split("."))) > tuple(map(int, SPEC_VERSION.split("."))):
+        errs.append(f"this folder was made for specification {load(mark)['specification']}, newer than this kit ({SPEC_VERSION}). Update the kit")
+    for fn in each("validate"):
+        fn(core(), d, errs)
     ok, msg = verify_chain(d)
     if not ok:
         errs.append("record: " + msg)
@@ -1307,23 +1337,27 @@ def rank(d):
             if units:
                 value = value / units
             # The business priority score. Customer voice, entropy tax and calibration are neutral unless stated.
-            src = direction.derived_inputs(sys.modules[__name__], d, i) if direction else {}
-            voice = src.get("customer_voice", (i.get("customer_voice", 1.0), ""))[0]
-            entropy = src.get("entropy_tax", (i.get("entropy_tax", 0.0), ""))[0]
-            calib = src.get("calibration", (i.get("calibration", 1.0), ""))[0]
-            force = src.get("market_force", (i.get("environment", 1.0), ""))[0]
-            adv = src.get("advantage", (1.0, ""))[0]
-            focus = src.get("focus", (1.0, ""))[0]
-            score = fit * value * voice * force * adv * focus * cap * (1 - entropy) * (1 + tj) * calib
-            i = {**i, "inputs": {k: {"value": v, "from": why} for k, (v, why) in src.items()}}
+            # Layers may each contribute one multiplier and say which inputs it covers.
+            mult, inputs = 1.0, {}
+            for fn in each("score"):
+                m, covered = fn(core(), d, i)
+                mult *= m
+                inputs.update(covered)
+            # An input no layer covers is neutral unless a person stated it on the item.
+            for key, field, as_tax in (("customer_voice", "customer_voice", False), ("market_force", "environment", False),
+                                       ("entropy_tax", "entropy_tax", True), ("calibration", "calibration", False)):
+                if key not in inputs and field in i:
+                    mult *= (1 - i[field]) if as_tax else i[field]
+            score = fit * value * cap * (1 + tj) * mult
+            i = {**i, "inputs": inputs}
             if fit == 0 or cap == 0:
                 why = "Compass fit is zero" if fit == 0 else "no capacity"
                 parked.append({**i, "why": i.get("parked_reason") or why})
             else:
                 ranked.append({**i, "priority": round(score, 2)})
         ranked.sort(key=lambda i: -i["priority"])
-    if direction:
-        first, ranked, parked = direction.apply_plan(sys.modules[__name__], d, first, ranked, parked)
+    for fn in each("order"):
+        first, ranked, parked = fn(core(), d, first, ranked, parked)
     return first, ranked, parked
 
 
@@ -1692,10 +1726,9 @@ def cmd_brief(a):
     if len(recent) == 15 and all(x.get("outcome") == "approved" for x in recent) and \
             (ts(recent[-1]["ts"]) - ts(recent[0]["ts"])).total_seconds() < 15 * 30:
         print("You approved the last fifteen in under eight minutes with no edits. If you are reading them, good. If not, lower your cap with `set approval_cap`.")
-    if direction:
-        for r in direction.drift(sys.modules[__name__], d):
-            if r["flag"] and r["owner"] in for_ | {""}:
-                print(f"Goal {r['goal']}: effort {r['actual']:.0%} against {r['intended']:.0%} intended. Decide at the checkpoint: continue, change or stop.")
+    for fn in each("brief"):
+        for line in fn(core(), d, for_):
+            print(line)
 
 
 def cmd_approve(a):
@@ -2176,8 +2209,8 @@ def cmd_watch(a):
         if row["flag"]:
             out.append(f"REVIEW {row['key']}: {row['flag']}")
     out += register_flags(d)
-    if direction:
-        out += direction.watch(sys.modules[__name__], d)
+    for fn in each("watch"):
+        out += fn(core(), d)
     print("\n".join(out) if out else "nothing to do")
     append(d, "watch", findings=len(out))
 
@@ -2383,9 +2416,9 @@ def cmd_levers(a):
     print(f"Scoreboard {st['scoreboard']}   runway band: {st['runway_band']}   parked: {st['parked']}")
     print("Top of the list: " + "; ".join(st["top"]))
     print("Waiting on people: " + ", ".join(f"{k} {v}" for k, v in st["waiting"].items()) + f"   lessons to decide: {st['lessons']}")
-    if direction:
-        for r in direction.drift(sys.modules[__name__], a.dir):
-            print(f"Goal {r['goal']}: effort {r['actual']:.0%} of {r['intended']:.0%} intended" + ("   DRIFT: needs a decision" if r["flag"] else ""))
+    for fn in each("levers"):
+        for line in fn(core(), a.dir):
+            print(line)
     print(f"\n{'seat':<22}{'state':<9}{'tokens this week':<22}{'return':<9}levels by category")
     for r in st["seats"]:
         cats = "  ".join(f"{c}:{lv[v]}{v}" for c, v in r["categories"].items())
@@ -2717,6 +2750,31 @@ def conformance(d):
     return level, L
 
 
+HOOKS = ("register", "validate", "watch", "score", "order", "brief", "levers")
+
+
+def cmd_layers(a):
+    for m in LAYERS:
+        print(f"  {m.LAYER:<14}{(m.__doc__ or '').strip().splitlines()[0] if m.__doc__ else ''}")
+        print(f"  {'':<14}adds: " + ", ".join(h for h in HOOKS if hasattr(m, h)))
+    if not LAYERS:
+        print("  no layers loaded: the core specification only")
+
+
+def cmd_migrate(a):
+    """Stamp or update the folder's specification version. Each future change to a
+    file format adds its step here, so an older folder can always be brought forward."""
+    d = a.dir
+    person(d, a.by, "migrate the folder")
+    mark = os.path.join(d, "bdlc.json")
+    old = load(mark)["specification"] if os.path.exists(mark) else None
+    if old == SPEC_VERSION:
+        print(f"already at specification {SPEC_VERSION}")
+        return
+    save(mark, {"specification": SPEC_VERSION, "created": (load(mark).get("created") if old else None), "migrated": now().date().isoformat()})
+    print(append(d, "migrated", from_version=old, to_version=SPEC_VERSION, by=a.by)["id"] + f": folder is now at specification {SPEC_VERSION}")
+
+
 def cmd_conformance(a):
     level, L = conformance(a.dir)
     names = {0: "not yet conforming", 1: "Compass", 2: "Record", 3: "Governed", 4: "Compounding"}
@@ -2981,8 +3039,11 @@ def main():
     p = cmd("anchor", cmd_anchor, "start anchoring an existing record (set BDLC_ANCHOR first)")
     p.add_argument("--by", required=True)
     cmd("verify", cmd_verify, "check the decision record has not been altered")
-    if direction:
-        direction.register(sys.modules[__name__], cmd)
+    for fn in each("register"):
+        fn(core(), cmd)
+    p = cmd("layers", cmd_layers, "list the layers this kit has loaded and what each adds")
+    p = cmd("migrate", cmd_migrate, "bring a business folder up to this kit's specification version")
+    p.add_argument("--by", required=True)
     a = ap.parse_args()
     if a.cmd in ("hud", "init", "anchor"):
         a.fn(a)

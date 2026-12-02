@@ -3,7 +3,7 @@
 - **Status:** Draft
 - **Author:** Alexander Kline
 - **Date:** 2026-12-01
-- **Affects:** spec/direction.md §5, §7, §8; kit/bdlc_direction.py
+- **Affects:** spec/direction.md §5, §7, §8; kit/layers/direction.py
 
 ## Problem
 
