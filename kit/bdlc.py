@@ -46,7 +46,10 @@ def load_layers():
     folder, never from a business folder, so a business's files cannot add code."""
     import importlib.util
     out = []
-    for path in sorted(glob.glob(os.path.join(HERE, "layers", "*.py"))):
+    # An operator may keep further layers outside the kit (for example private ones) and name
+    # their folders in BDLC_LAYERS. The operator sets that, never a seat or a business file.
+    folders = [os.path.join(HERE, "layers")] + [p for p in os.environ.get("BDLC_LAYERS", "").split(os.pathsep) if p]
+    for path in [f for folder in folders for f in sorted(glob.glob(os.path.join(folder, "*.py")))]:
         name = os.path.basename(path)[:-3]
         if name.startswith("_"):
             continue

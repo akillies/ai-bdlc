@@ -31,7 +31,7 @@ Rules a layer keeps:
 3. A dimension it adds to the score has one source and does not repeat a dimension another layer covers ([direction](../spec/direction.md) §8).
 4. Every kind of record entry it writes is declared in its `RECORD_TYPES`, with a one-line description. The kit refuses an undeclared entry.
 5. It has tests, and any requirement it implements is listed in `conformance/requirements.json`.
-6. Layers load only from the kit's own folder. A business folder cannot add code.
+6. Layers load from the kit's own folder, and from any folder the operator names in the `BDLC_LAYERS` environment variable. That is how a private layer is kept outside this repository. A business folder cannot add code, and a seat must not be able to set that variable.
 
 ## What is stable
 

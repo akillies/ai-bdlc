@@ -439,3 +439,15 @@ def score(core, d, item):
         self.assertIn("ONTOLOGY: the kind 'ServicePlan' was proposed 20 days ago", self.run_tool("watch", self.d, ok=0).stdout)
         self.run_tool("ontology", self.d, "approve", "--kind", "ServicePlan", "--by", OWNER, ok=0)
         self.assertNotIn("ONTOLOGY", self.run_tool("watch", self.d, ok=0).stdout)
+
+    def test_an_operator_can_load_a_layer_kept_outside_the_kit(self):
+        import subprocess
+        priv = os.path.join(self.tmp, "private-layers")
+        os.makedirs(priv)
+        with open(os.path.join(priv, "outside.py"), "w") as f:
+            f.write('"""Outside: kept apart from the kit."""\ndef watch(core, d):\n    return ["OUTSIDE: loaded"]\n')
+        self.init()
+        env = dict(os.environ, BDLC_NOW=self.clock.isoformat(), BDLC_LAYERS=priv)
+        tool = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bdlc.py")
+        self.assertIn("OUTSIDE: loaded", subprocess.run([sys.executable, tool, "watch", self.d], capture_output=True, text=True, env=env).stdout)
+        self.assertNotIn("OUTSIDE", self.run_tool("watch", self.d, ok=0).stdout)
