@@ -4,7 +4,7 @@
 
 > Not legal advice. This section describes good practice in general terms. Duties under employment, privacy and other law differ by country and change. Confirm what applies to you with qualified advisers.
 
-Normative unless marked informative. Nothing here is legal advice. Regulatory facts are examples as of 2026-12-01 and MUST be confirmed with counsel for each jurisdiction.
+Informative. An earlier, fuller treatment of this subject. The requirements that bind are in [spec/spec.md](../spec/spec.md); where this document differs, the specification governs. Nothing here is legal advice. Regulatory facts are examples as of 2026-12-01 and MUST be confirmed with counsel for each jurisdiction.
 
 ## 1. The overlay
 

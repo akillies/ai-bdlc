@@ -2,7 +2,7 @@
 
 > **Extension.** Informative. Not part of the core specification ([spec/spec.md](../spec/spec.md)). A fuller treatment or a proposal for a later version. Where it says MUST, read it as what a later version may require, and not as a conformance requirement today.
 
-Normative unless marked informative.
+Informative. An earlier, fuller treatment of this subject. The requirements that bind are in [spec/spec.md](../spec/spec.md); where this document differs, the specification governs.
 
 This document's autonomy model is modelled on [AI-SDLC](https://github.com/ai-sdlc-framework/ai-sdlc)'s (`spec/autonomy.md` and `spec/policy.md`): the same four level names and routing strategies, with promotion and demotion rules adapted to business work. Where the rules differ is set out in [ai-sdlc-bridge.md](../spec/ai-sdlc-bridge.md) §7.
 

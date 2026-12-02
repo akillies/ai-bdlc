@@ -4,7 +4,7 @@
 
 > Not legal advice. This section describes good practice in general terms. Duties under employment, privacy and other law differ by country and change. Confirm what applies to you with qualified advisers.
 
-Normative unless marked informative.
+Informative. An earlier, fuller treatment of this subject. The requirements that bind are in [spec/spec.md](../spec/spec.md); where this document differs, the specification governs.
 
 As businesses offer functions as services (pathway stage 5) and their agents deal with other businesses' agents, a few rules apply.
 

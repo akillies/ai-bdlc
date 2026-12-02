@@ -2,13 +2,13 @@
 
 Informative material that is not part of the core specification. The core is [spec/spec.md](../spec/spec.md): every requirement there has a test or a named person's attestation. What is here explains the core at greater length, or proposes what a later version might add. A proposal moves into the core only with a test or an attestation.
 
-These documents were written before the core was compressed, so some refer to each other by older section numbers.
+These documents were written before the core was compressed. Some refer to each other by older section numbers, use British spelling, and describe rules the core later tightened. Each says so at its head. Quote the specification, not these, for what the framework requires.
 
 | Document | |
 |---|---|
 | [accountability-and-continuity.md](accountability-and-continuity.md) | Accountability and continuity |
 | [ai-sdlc-parity-map.md](ai-sdlc-parity-map.md) | AI-SDLC parity map |
-| [annex-revenue-scout.md](annex-revenue-scout.md) | Annex: the revenue scout (experimental) |
+| [annex-revenue-scout.md](annex-revenue-scout.md) | Annex: the revenue scout (a proposal) |
 | [change.md](change.md) | Adoption: the work with people |
 | [charter.md](charter.md) | AI-BDLC Charter |
 | [checkpoints-and-autonomy.md](checkpoints-and-autonomy.md) | Checkpoints and earning the keys |

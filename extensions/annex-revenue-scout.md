@@ -1,4 +1,4 @@
-# Annex: the revenue scout (experimental)
+# Annex: the revenue scout (a proposal)
 
 > **Extension.** Informative. Not part of the core specification ([spec/spec.md](../spec/spec.md)). A fuller treatment or a proposal for a later version. Where it says MUST, read it as what a later version may require, and not as a conformance requirement today.
 
@@ -30,7 +30,7 @@ Once the business knows where its money comes from, an agent seat can keep looki
 
 1. Run one quarter in observe-and-propose mode: the scout lists opportunities and drafts, a person decides, and the record compares predicted with realised results.
 2. Continue only if expected contribution, after reviewer time, tool cost and a trust reserve, is positive on the business's own data.
-3. Stop after 90 days if payback exceeds six months. This is tighter than the nine months allowed for other automations, because the scout is experimental.
+3. Stop after 90 days if payback exceeds six months. This is tighter than the nine months allowed for other automations, because the scout is a proposal.
 
 ## 5. Why the limits
 

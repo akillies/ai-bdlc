@@ -69,7 +69,7 @@ Conformance levels (1 to 4) describe how much of the framework a business has ad
 | Level 3: Governed | Level 2, plus checkpoints, evaluation sets, graduated autonomy, paired counter-measures, the security and privacy rules, and zones enforced outside the agent |
 | Level 4: Compounding | Level 3, plus measured return on each automation and a periodic re-validation cycle |
 
-Normative requirements use MUST, SHOULD and MAY. Sections marked informative describe recommended practice.
+In this earlier document MUST, SHOULD and MAY mark what was proposed as a requirement. The requirements that bind are in the specification.
 
 ## Standards alignment
 
