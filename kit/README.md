@@ -9,7 +9,8 @@ kit/
   schemas/       JSON Schema for every file in a business folder, and for packs
   domains/       the root ontology, the roles every business has, and one line pack per kind of business
   adapters/      a pre-tool hook, MCP client examples, an AI-SDLC adapter, a policy export
-  tests/         47 tests, most of them refusals, and one that fails if a requirement has no test
+  layers/        optional layers, each one file. The direction layer lives here (see EXTENDING.md)
+  tests/         the test suite: most tests are refusals, and one fails if a requirement has no test
 ```
 
 The kit is a reference implementation, provided as is under the licence, with no warranty. It applies rules. It does not supply an agent, connections to a business's systems, or identity. Read the [trust model](#trust-model) before relying on it. What it takes to run at each size of business is in [docs/implementation-paths.md](../docs/implementation-paths.md).
@@ -17,9 +18,13 @@ The kit is a reference implementation, provided as is under the licence, with no
 ## Laying down a business
 
 ```
+python3 kit/bdlc.py init acme --name "Acme" --lite --owner "Your Name"      # the smallest start: one role, one seat, one kind of task
 python3 kit/bdlc.py init acme --name "Acme" --domain software-subscription --domain professional-services --owner "Your Name"
+python3 kit/bdlc.py compass acme --by "Your Name" --why "..." --who "..." --offer "..." --wont "..." --bet "the bet | what would show it failed" --money-measure "..." --trust-measure "..."
 python3 kit/bdlc.py conformance acme
 ```
+
+`--lite` is the right start for a small firm. Add roles later with `pack` and `seat`. `compass` writes the Compass from six plain answers, with no file to edit.
 
 `init` writes the whole anatomy: the orientation set, a role map, a role pack per role with its routines on a calendar, handoff contracts, an evaluation set outline per task category, an action catalogue per seat, one agent seat per role at Level 0, an ontology mapped to open vocabularies, a declaration of the business's lines, and an empty decision record. Everything arrives unapproved. `conformance` says what to do next.
 
@@ -70,6 +75,8 @@ A seat is offered no tool that approves, promotes, signs or moves a lever. What 
 ## Operating a seat
 
 **Time.** Autonomy is earned over calendar time as well as evidence. The suggested minimums are 14 days as an Observer, 28 as a Junior and 56 as a Senior. A business may lengthen them and cannot shorten them. `BDLC_TEST=1` with `BDLC_NOW` moves the clock for rehearsal and tests only.
+
+**Who may decide.** A waiting item belongs to its approver. Only they can decide it, or a deputy recorded with `away --person P --deputy D --until DATE` while they are absent. An approver who wants a change can approve their own version in one step with `approve --outcome minor_edit --edited-args '{...}'`: the seat may then send exactly that content once.
 
 **What the gate answers.** `request_action`, `act` and `gate` return a decision and an exit code:
 
@@ -201,8 +208,8 @@ Which tests meet which requirement of the specification is in [conformance/requi
 
 ## Dogfooding
 
-1. `init` a folder with the line packs that fit, `retire` the roles the business does not have, and add a second person with `people`.
-2. Write the Compass and this week's priorities with `put`, and approve them with `sign`. Over MCP this is a conversation.
+1. `init --lite` for one seat, or `init` with the line packs that fit and `retire` the roles the business does not have. Add a second person with `people`.
+2. Write the Compass with `compass` and this week's priorities with `put`, and approve them with `sign`. Over MCP this is a conversation.
 3. Set what is closed to every seat in the boundaries, and sign them.
 4. Pick one seat and one task category that touches no client. Adjust its action catalogue. Record the model it runs on.
 5. Give the agent the seat's MCP configuration, and your own assistant the person configuration. Set the anchor.

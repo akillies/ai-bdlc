@@ -9,6 +9,8 @@ A starter kit for a business that wants to begin this week without outside help.
 | [role-pack.md](role-pack.md) | Write down one role so an agent, or a new hire, can work from it | 2 hours per role |
 | [evaluation-set.md](evaluation-set.md) | Define what good looks like for one task before an agent takes it on | 2 hours per task |
 | [agent-seat.md](agent-seat.md) | Record what one agent may do, who answers for it, and its level | 20 minutes |
+| [position.md](position.md) | Say where the business stands: value proposition, advantages, market, economics, the selling chain | 2 hours |
+| [plan.md](plan.md) | Set goals from the year to the week and the shares of effort | 2 hours, then 30 minutes a month |
 | [staff-statement.md](staff-statement.md) | Tell your team what you are doing, why, and what happens to roles that change | 1 hour |
 | [entry-file.md](entry-file.md) | Point any agent harness at your files, with the standing rules every agent works under | 20 minutes |
 

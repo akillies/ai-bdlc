@@ -39,7 +39,7 @@ flowchart TB
 | [spec/spec.md](spec/spec.md) | The specification. 68 requirements, each one tested, or attested in the record by a named person |
 | [spec/direction.md](spec/direction.md) | The Business Priority Algorithm. From why the business exists to what is done today, and what comes back. 20 tested requirements. Optional |
 | [spec/ai-sdlc-bridge.md](spec/ai-sdlc-bridge.md) | How it works alongside AI-SDLC, and where the two do not yet line up |
-| [kit/](kit/README.md) | A rules engine and an MCP server that apply the specification to a folder of plain files |
+| [kit/](kit/README.md) | A rules engine and an MCP server that apply the specification to a folder of plain files. It extends by packs, adapters and layers without a change to its core ([how](kit/EXTENDING.md)) |
 
 It works for a services firm, a product company, or a business that is both. The kit's packs stack: the roles every business has, then one pack for each line of business, each with its own scarce resource and its own measures.
 
