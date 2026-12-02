@@ -58,6 +58,18 @@ def record_types():
     return _RECORD_TYPES
 
 
+def file_hash(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def unchanged_since(d, path, type_, doc=None):
+    """True when the file is as it was when a person last signed it: its hash is the one that
+    signature recorded. A signature binds what was signed and nothing written into the file later."""
+    last = [e for e in read_record(d) if e["type"] == type_ and (doc is None or e.get("doc") == doc)]
+    return bool(last) and os.path.exists(path) and last[-1].get("file_hash") == file_hash(path)
+
+
 def append(d, type_, **fields):
     """Append one entry. Each entry carries the hash of the one before it,
     so an edit or deletion anywhere in the file is detectable (spec §9)."""

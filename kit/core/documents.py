@@ -2,7 +2,6 @@
 """Governed documents: read, replaced, signed and attested by named people, with every change recorded."""
 
 import glob
-import hashlib
 import json
 import os
 import re
@@ -10,7 +9,7 @@ import sys
 
 from .base import KIT, clean, fail, load, now, person, save, today
 from .checks import validate
-from .record import append, read_record
+from .record import append, file_hash, read_record
 from .schemas import check
 
 
@@ -48,11 +47,6 @@ def doc_ref(d, ref):
             "policy, role:<id>, evalset:<category> or actions:<seat>"
         )
     return os.path.join(d, rel), rel, schema, approved
-
-
-def file_hash(path):
-    with open(path, "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest()
 
 
 def cmd_get(a):
@@ -202,7 +196,8 @@ def cmd_sign(a):
         fail(f"{a.doc} is approved by {' or '.join(named)}, as the role map states")
     if a.doc == "priorities":  # the weekly review (spec §5)
         path = os.path.join(d, "PRIORITIES.json")
-        wrong = [x for x in validate(d) if x.startswith("PRIORITIES")]
+        drives = ("PRIORITIES", "PLAN", "POSITION", "SIGNALS", "policy")  # what the order is computed from
+        wrong = [x for x in validate(d) if x.startswith(drives)]
         if wrong:
             more = f" (and {len(wrong) - 1} more: run `validate`)" if len(wrong) > 1 else ""
             fail(f"the list cannot be signed as it stands. {wrong[0]}{more}")

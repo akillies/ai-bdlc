@@ -15,7 +15,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_bdlc  # noqa: E402
-from test_bdlc import CAT, KIT, OWNER, SEAT, SECOND, Base  # noqa: E402
+from test_bdlc import CAT, KIT, OWNER, SEAT, Base  # noqa: E402
 
 ROOT = os.path.dirname(KIT)
 sys.path.insert(0, KIT)
@@ -400,32 +400,18 @@ class GateLimits(Base):
         self.run_tool("set", self.d, "runs_in", "--seat", SEAT, "--value", "local", "--by", OWNER, ok=0)
         self.tick()
         self.assertEqual(self.gate(**ask)[1]["decision"], "shadow")
+        # A seat that states no place is refused even where no class is named, and a rule that cannot
+        # be read refuses in a sentence.
+        self.edit("BOUNDARIES.json", lambda b: b["inference"].update(classes={}))
+        self.edit(os.path.join("seats", SEAT + ".json"), lambda s: s["model"].pop("runs_in"))
+        self.tick()
+        self.assertIn("does not state its place", self.gate(**ask)[1]["reasons"][0])
+        self.edit("BOUNDARIES.json", lambda b: b.update(inference={"places": {"local": "ours"}}))
+        self.tick()
+        self.assertIn("in a form that can be read", self.gate(**ask)[1]["reasons"][0])
+        self.edit("BOUNDARIES.json", lambda b: b.update(inference=rules))
         self.edit("BOUNDARIES.json", lambda b: b["inference"]["classes"].update(personal=["nowhere"]))
         self.assertTrue(any("'nowhere', which is not declared" in e for e in bdlc.validate(self.d)))
-
-    def test_work_on_the_constraint_is_ranked_by_yield_whatever_the_unit(self):
-        self.init()
-
-        def item(name, value, units, **more):
-            base = {"id": name, "title": name, "lane": "grow-the-business", "compass_fit": 1, "capacity": 1}
-            return {**base, "contribution": value, "constraint_units": units, **more}
-
-        def priorities(scale, **more):
-            two = {"proposed_by": OWNER, "scored_by": SECOND}
-            items = [item("a", 9000, 3 * scale, **two), item("b", 9000, 1 * scale, **two)]
-            items += [item("c", 6000, 2 * scale, **{**two, **more}), item("d", 5000, None)]
-            self.edit("PRIORITIES.json", lambda p: p.update(mode="calculated", items=items))
-            return {i["id"]: i["priority"] for i in bdlc.rank(self.d)[1]}
-
-        days = priorities(1)
-        self.assertEqual(
-            days, {"a": 9000.0, "b": 18000.0, "c": 6000.0, "d": 5000.0}
-        )  # the median yield is 3,000
-        self.assertEqual(priorities(8), days)  # the same work counted in hours
-        self.assertEqual(priorities(0.001), days)
-        # Units the proposer states alone are not used, and the best use earns at most double.
-        self.assertEqual(priorities(1, scored_by=OWNER)["c"], 6000.0)
-        self.assertEqual(priorities(1, constraint_units=0.0001)["c"], 12000.0)
 
     def test_an_owner_named_at_the_start_is_listed_and_can_act_with_no_pack(self):
         self.run_tool("init", self.d, "--name", "Bare Co", "--owner", OWNER, ok=0)

@@ -7,7 +7,7 @@
 
 ## Problem
 
-The algorithm's weights were chosen by reasoning and have not been measured. Customer voice is 1.5 outside a band, focus is 1.5 for work that adds capacity at the constraint and 0.75 upstream of it, a structural advantage is 1.3, calibration is held at 1.3 above one, and cost of delay runs over four weeks. The shares for run, grow, research and reserve are a person's judgment with no guidance on what they should be in each mode. A firm that adopts the layer today cannot tell whether a ranking it disagrees with reflects its business or these constants.
+The algorithm's weights were chosen by reasoning and have not been measured. Customer voice is 1.5 outside a band, focus is 1.5 for work that adds capacity at the constraint and 0.75 upstream of it, a structural advantage is 1.3, calibration is reported and not yet applied, and cost of delay runs over four weeks. The shares for run, grow, research and reserve are a person's judgment with no guidance on what they should be in each mode. A firm that adopts the layer today cannot tell whether a ranking it disagrees with reflects its business or these constants.
 
 ## Proposal
 
@@ -32,13 +32,16 @@ An adversarial review on 1 December 2026 led to corrections in version 0.6: shar
 6. **The position knows cash and runway only.** Receivables, payables and credit lines are not modelled.
 7. **Sensitivity.** Stated value varies far more than the adjustments, so a published sensitivity test should show how often an adjustment changes the order.
 
-A second review on 2 December 2026 led to further corrections: a stated figure needs a second listed person, forecasts are judged by lever on at least ten closures, yield on the constraint is compared without regard to the unit, a share of effort is a ceiling, cash is counted after debt, and an approval records the hash of what was signed. These points from it remain open.
+A second and a third review on 2 December 2026 led to further corrections: a stated figure or link needs a second listed person, forecasts are kept by lever and reported without moving the score, yield on the constraint is compared without regard to the unit and only among ranked work on a binding constraint, a share of effort is a ceiling that Research is exempt from, cash is counted after debt, and a signature binds the file that was signed. These points from them remain open.
 
 8. **What a forecast realized is typed in.** The person closing a forecast enters the figure. It should be taken from the outcomes recorded against the item, the item should be marked done first, and a closure should be correctable with a recorded reason.
 9. **A forecast can be changed before it closes.** The forecast is read from the list at closing. It should be fixed when the item first appears on a signed list, and an item that leaves the list with a forecast should be closed or written off.
 10. **Places are not effort.** The list has no measure of an item's size, so a share of places is only a proxy for a share of effort. An optional effort figure on each item would let the portfolios be interleaved on effort.
 11. **The discount upstream of the constraint is blunt.** It falls on any item on an upstream lever, including one that improves what reaches the constraint. It should fall only on work that adds volume there.
-12. **Smaller points.** A goal in a portfolio with no share deserves a flag. A firm with negative cash and a profit is told to sustain with no flag. An item's lane is not compared with its portfolio. Ties in the divisor sequence rest on floating-point equality.
+12. **The second person is a name on the item.** Confirmation is a listed name different from the proposer's, typed into the list, and the signed weekly review is what stands behind it. A recorded act by the second person, tied to the figures confirmed, would be stronger. Any listed person can also add a person.
+13. **The largest movers are the proposer's.** Contribution, urgency, Compass fit, capacity, the goal served and the lever are stated by the proposer and checked by the weekly review alone. Evidence for a forecast is optional.
+14. **When calibration should apply.** It is reported and not applied. Applying it needs realized figures taken from recorded outcomes, a window, a cap on the weight of one closure, and a rule for a lever one person works alone.
+15. **Smaller points.** A goal in a portfolio with no share deserves a flag. A firm with negative cash and a profit is told to sustain with no flag. An item's lane is not compared with its portfolio. Ties in the divisor sequence rest on floating-point equality.
 
 ## Effect on conformance
 

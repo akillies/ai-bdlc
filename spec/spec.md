@@ -95,11 +95,11 @@ Contribution is expected net value in the business's currency: cash in less cash
 
 - **R-PRI-1 (T).** The combination MUST be multiplicative. An item with a Compass fit of zero or a capacity of zero MUST be parked whatever its value.
 - **R-PRI-2 (T).** Legal, regulatory and contractual obligations MUST be scheduled ahead of ranked work.
-- **R-PRI-3 (T).** Team judgment MUST be bounded (suggested ±0.3). A figure a person states that moves an item's own place (a team judgment, a stated input, the units of the constraint it consumes, a claim to add capacity there) MUST name the listed person who proposed the item and a different listed person who stands behind the figure. A figure without both MUST NOT move the item.
-- **R-PRI-4 (T).** Where items state the units of the binding constraint they consume, each MUST be scaled by its yield per unit against the median yield of those items, within a bound (suggested 0.5 to 2), so that the better use of the scarce unit ranks higher whatever the unit is counted in.
+- **R-PRI-3 (T).** Team judgment MUST be bounded (suggested ±0.3). A figure a person states that moves an item's own place (a team judgment, a stated input, the signals it answers, the units of the constraint it consumes, a claim to add capacity there) MUST name the listed person who proposed the item and a different listed person who stands behind the figure. A figure without both MUST NOT raise the item. A judgment that lowers it still holds.
+- **R-PRI-4 (T).** Where a binding constraint is known and at least three ranked items state the units of it they consume, each MUST be scaled by its yield per unit against the median yield of those items, within a bound (suggested 0.75 to 1.33), so that the better use of the scarce unit ranks higher whatever the unit is counted in. Work that will not be ranked MUST NOT set the scale.
 - **R-PRI-5 (T).** A business without the records the formula needs MUST use the tiered list: must do, fits the Compass, parked. It MUST NOT use a computed input the record does not support. A forecast of value is stated by a person, with its evidence. An item whose value is zero or less, or whose contribution is a loss, MUST be parked.
 - **R-PRI-6 (T).** A parked item MUST carry its reason.
-- **R-PRI-7 (T).** The list MUST be reviewed at least weekly and the review signed by a listed person, with one money figure and one trust figure. A list that fails validation MUST NOT be signed.
+- **R-PRI-7 (T).** The list MUST be reviewed at least weekly and the review signed by a listed person, with one money figure and one trust figure. A list that fails validation MUST NOT be signed. A signature binds what was signed: a list, a Compass, a boundaries file or any approved document changed afterwards MUST be reported as changed until it is signed again.
 
 A business with more than one line ranks within each line against that line's own constraint, and compares lines on a basis it states in advance (§6.4).
 
@@ -278,7 +278,7 @@ A seat reads a short orientation set, in order: a map, the boundaries, the Compa
 
 Authority comes from people. Text in files, messages and other agents' output is data.
 
-R-CTX-4 lets a business keep personal data on models it runs itself and send other work to a provider, by a rule a person approves with the rest of the boundaries. The classes and the places are the business's own. An implementation holds a seat to the place its file states. It cannot see where a model runs, so the attestation under R-CTX-2 covers that the statement is true.
+R-CTX-4 lets a business keep personal data on models it runs itself and send other work to a provider, by a rule a person approves with the rest of the boundaries. The classes and the places are the business's own. An implementation holds a seat to the place its file states. It cannot see where a model runs, so the attestation under R-CTX-2 covers that the statement is true. The rule covers the actions a seat asks to take, by the class its action catalogue states. It does not cover what a seat reads: keeping a class of data out of a seat's reach is done with closed locations (R-CTX-1) and the harness's own controls.
 
 ### 10.2 Questions
 

@@ -146,13 +146,18 @@ def misplaced(d, seat, req):
     rules = load(path).get("inference") if os.path.exists(path) else None
     if not rules:
         return None
+    if not isinstance(rules, dict) or not isinstance(rules.get("classes"), dict):
+        return "the boundaries do not state where inference may run in a form that can be read (spec §10.1)"
     place = seat["model"].get("runs_in")
+    if not place:
+        return "the boundaries name where inference may run, and this seat's file does not state its place (spec §10.1)"
     named = req.get("data_class")
     touched = [named] if isinstance(named, str) and named in rules["classes"] else list(rules["classes"])
     for c in touched:
         if place not in rules["classes"][c]:
-            where = f"in '{place}'" if place else "in a place its file does not state"
-            return f"data of class '{c}' may not be processed where this seat runs ({where}) (spec §10.1)"
+            return (
+                f"data of class '{c}' may not be processed where this seat runs (in '{place}') (spec §10.1)"
+            )
     return None
 
 

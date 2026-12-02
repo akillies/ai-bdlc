@@ -209,7 +209,9 @@ def policy(d):
         p[k] = min(p[k], DEFAULT_POLICY[k])
     for k, v in DEFAULT_POLICY["min_days_at_level"].items():
         p["min_days_at_level"][k] = max(p["min_days_at_level"].get(k, v), v)
-    p["horizon_weeks"] = min(p["horizon_weeks"], 13)
+    for k, low, high in (("horizon_weeks", 0, 13), ("portfolio_pass_fraction", 0, 0.5)):
+        v = p[k] if isinstance(p[k], (int, float)) and not isinstance(p[k], bool) else DEFAULT_POLICY[k]
+        p[k] = max(low, min(high, v))
     return p
 
 

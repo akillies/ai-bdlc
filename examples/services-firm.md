@@ -4,7 +4,7 @@
 |:--|:--|:--|
 | Informative, fictional | 0.6 | 1 December 2026 |
 
-In plain terms: a ten-person firm writes its one page, ranks its work, and hands one routine job (chasing overdue invoices) to an agent over five months, with a person approving every message until the record shows the agent can be trusted with first reminders. On the upkeep assumed here the first seat loses about $17,700 in its first year and about $1,800 in its second. It pays for the method, and the return comes from the seats that follow. A firm starting out should use the simple tiered list in the templates and ignore the scoring shown here until it has the records to support it.
+In plain terms: a ten-person firm writes its one page, ranks its work, and hands one routine job (chasing overdue invoices) to an agent over five months, with a person approving every message until the record shows the agent can be trusted with first reminders. The first seat is where the method is built: the Compass, the brief, the approval routine and the habit of scoring cases. Those are built once and serve every seat after it, so the return grows from the second seat on. The first seat's own figures are under [What it returns](#what-it-returns-illustrative). A firm starting out should use the simple tiered list in the templates and ignore the scoring shown here until it has the records to support it.
 
 Informative. The firm, its clients and every figure below are fictional. The numbers show how the parts fit together. They are not results.
 
@@ -16,14 +16,16 @@ Quillhaven Advisory is a ten-person accounting and advisory practice. Its Compas
 
 | Item | Compass fit | Value | Capacity | Environment | Team judgment | Priority |
 |---|---|---|---|---|---|---|
-| A. Chase $38,000 of overdue invoices | 1 | $4,300 | 1 | 1 | +0.1 | 4,730 |
 | B. Proposal to a 40-person electrical contractor | 1 | $4,800 | 0.75 | 1.25 | 0 | 4,500 |
+| A. Chase $38,000 of overdue invoices | 1 | $3,800 | 1 | 1 | +0.1 | 4,180 |
 | D. Webinar for construction owners | 0.75 | $3,000 | 1 | 1 | +0.2 | 2,700 |
 | C. Proposal to a large retail chain | 0.25 | $5,250 | 0.5 | 1 | 0 | 656 |
 | E. One-off tax return for a walk-in | 0 | $900 | 1 | 1 | 0 | 0 |
 
+Each item names the partner who proposed it. The team judgments on A and D and the tailwind on B were given by a second partner, who is named on the item, and they would not count otherwise ([specification](../spec/spec.md) R-PRI-3).
+
 How the values were calculated:
-- **A:** an expected write-off avoided of 5 percent of $38,000 ($1,900), plus a cost of delay of $600 a week over four weeks ($2,400). The $600 is the firm's estimate of the partner time spent chasing for each further week the work waits, about six hours. It leaves out the risk of a write-off, which the first figure already carries.
+- **A:** an expected write-off avoided of 5 percent of $38,000 ($1,900), plus a cost of delay of $475 a week over four weeks ($1,900). The $475 is the partner time spent chasing for each further week the work waits: five hours at $95. It leaves out the risk of a write-off, which the first figure already carries.
 - **B:** a $24,000 engagement at a 50 percent margin, multiplied by the firm's 40 percent win rate with clients of this kind. A new reporting rule for contractors is the tailwind.
 - **C:** a $60,000 engagement at a 35 percent margin, multiplied by a 25 percent win rate. It has the highest value on the list and ranks fourth, because it fits the Compass poorly and the firm lacks half the capacity it needs.
 - **E:** sits in the "what we will not do" box, so its Compass fit is zero. It is parked with that reason.
@@ -76,6 +78,6 @@ The benefit follows the ramp. The seat earns nothing while it observes, about ha
 | Running cost | $1,800 tools, plus the time to hold the system (reading the brief, approving, scoring cases, re-validation): 9 hours a week for the 17 weeks of the ramp and 2.5 hours a week for the other 31, 230.5 hours at $95. Total $23,700 | $1,800 tools, plus 2.5 hours a week for 48 weeks at $95: $13,200 |
 | Net | About minus $17,700 | About minus $1,800 |
 
-The first seat does not pay for itself in its first two years. Most of the time it costs is fixed: the brief, the approval routine and the habit of scoring cases are built once and serve every later seat, which also reuses the Compass and the harness. The first seat pays for the method, and the return comes from the seats that follow. A firm that expects to run one seat and no more should stay with the paper version. Half the freed hours are not counted at all, because the firm has not yet measured where they went, and the firm names who will use them before it starts. The hours to hold the system are the figure most likely to be wrong, in either direction, and are the first thing the firm measures. The cost lines include the approvers' time at each promotion. They leave out the weekly meeting, which the firm held before the seat existed.
+Most of what the first seat costs is fixed: the brief, the approval routine and the habit of scoring cases are built once and serve every later seat, which also reuses the Compass and the harness. The return comes from the seats that follow. Taken alone, the first seat does not cover that cost in its first two years. A firm that expects to run one seat and no more should stay with the paper version. Half the freed hours are not counted at all, because the firm has not yet measured where they went, and the firm names who will use them before it starts. The hours to hold the system are the figure most likely to be wrong, in either direction, and are the first thing the firm measures. The cost lines include the approvers' time at each promotion. They leave out the weekly meeting, which the firm held before the seat existed.
 
 Complaints and reversals in the category are reported beside the cash figure every week. If cash collected rises while complaints rise with it, the seat goes back to drafting.

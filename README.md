@@ -114,7 +114,7 @@ It works for a services firm, a product company, or a business that is both. The
 
 ## What to expect
 
-Autonomy is earned one kind of task at a time, on counted evidence, and it is slow by design. An agent needs thirty held-back cases in a kind of task before it may act alone there, so in a small firm a few high-volume kinds are expected to get that far. Everything else stays at draft and approve, with a person deciding. That is how it is meant to work. In the worked example the first seat does not pay for itself in two years: it pays for the method, and the return comes from the seats that follow.
+Autonomy is earned one kind of task at a time, on counted evidence, and it is slow by design. An agent needs thirty held-back cases in a kind of task before it may act alone there, so in a small firm a few high-volume kinds are expected to get that far. Everything else stays at draft and approve, with a person deciding. That is how it is meant to work. The first seat builds the method every later seat reuses, and the return comes from the seats that follow. The [worked example](examples/services-firm.md) gives the first seat's own figures.
 
 Most firms will adopt agents to lower cost. The framework assumes so, and requires a business to tell its people, before it starts, what happens to the roles that change and how people early in a career will still learn judgment work.
 

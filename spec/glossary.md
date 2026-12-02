@@ -72,7 +72,7 @@ Definitions of the terms the core documents use. Terms used only in a guide or a
 | **Selling chain** | The stages a sale passes through, each with a lever, a capacity and the share that passes on. |
 | **Constraint** | The stage of the chain whose required volume is highest against its capacity. It is binding when that volume is more than the stage can handle. |
 | **Cost of delay** | What each week of waiting loses, counted over the weeks an item would wait if not started now. |
-| **Calibration** | The ratio of what a proposer's past forecasts realized to what they promised. It corrects a forecast for that habit. |
+| **Calibration** | The ratio of what past forecasts on a lever realized to what they promised. Kept by kind of work and never by person, and reported beside an item without moving its score. |
 | **Lever** | A kind of effort the business can direct: product, service, marketing, sales, delivery, operations or research. |
 | **Portfolio** | One of four shares of effort set before ranking: run, grow, research and reserve. A share is a budget, and each portfolio has its own ranking. |
 | **Goal** | An outcome at a horizon of a year, quarter, month or week, with an owner, a measure and a parent. |

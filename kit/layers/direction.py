@@ -43,6 +43,13 @@ def load_plan(core, d):
     return core.load(plan_path(d)) if os.path.exists(plan_path(d)) else None
 
 
+def signed_plan(core, d):
+    """The plan as a person approved it. A plan not yet approved, or edited since, does not weigh on the list."""
+    plan = load_plan(core, d)
+    approved = plan and (plan.get("approval") or {}).get("approved_by")
+    return plan if approved and core.unchanged_since(d, plan_path(d), "document_approved", "plan") else None
+
+
 def ancestors(goals, gid):
     """The chain from a goal up to its year goal."""
     by = {g["id"]: g for g in goals}
@@ -73,6 +80,8 @@ def validate(core, d, errs):
     checked("VOICE.json", "voice")
     pos_doc = checked("POSITION.json", "position")
     names = set(core.people(d))
+    for name, doc_name, doc in (("PLAN.json", "plan", plan), ("POSITION.json", "position", pos_doc)):
+        core.changed_since_signed(d, name, doc_name, doc, errs)
     econ = (pos_doc or {}).get("economics") or {}
     if econ.get("recurring_revenue", 0) > econ.get("revenue_run_rate", 0):
         errs.append(
@@ -161,10 +170,17 @@ def as_approved(core, d, pos):
     """Approved by a person, and unchanged since: the file's hash is the one recorded when it was signed."""
     if not (pos.get("approval") or {}).get("approved_by"):
         return False
-    signed = [
-        e for e in core.read_record(d) if e["type"] == "document_approved" and e.get("doc") == "position"
-    ]
-    return bool(signed) and signed[-1].get("file_hash") == core.file_hash(os.path.join(d, "POSITION.json"))
+    return core.unchanged_since(d, os.path.join(d, "POSITION.json"), "document_approved", "position")
+
+
+def consumes(core, d, item):
+    """Whether an item consumes the binding constraint. Only such items are compared by their yield."""
+    try:
+        pos = position(core, d)
+    except (KeyError, TypeError, ValueError):
+        return False
+    c = pos and pos["approved"] and pos["constraint"]
+    return bool(c and c["binding"] and item.get("lever") == c["lever"])
 
 
 def check_constraint(core, d, errs):
@@ -182,6 +198,11 @@ def check_constraint(core, d, errs):
         return
     for it in pri["items"]:
         on_it = it.get("lever") == c["lever"] and not it.get("obligation")
+        if not it.get("obligation") and it.get("lever") not in LEVERS:
+            errs.append(
+                f"PRIORITIES: '{it['id']}' does not say which lever it works on. With a constraint binding "
+                f"({c['stage']}), every item must, so that leaving it out cannot outrank an honest label"
+            )
         if it.get("constraint_units") and not on_it:
             errs.append(
                 f"PRIORITIES: '{it['id']}' states units of the constraint and is not on its lever "
@@ -363,7 +384,7 @@ def position_flags(core, d):
         live = bool(em and em.get("until") and core.ts(em["until"]) > core.now())
         if not live:
             out.append(
-                f"SUSTAIN: {pos['why']}. The plan still funds growth and research as if it were not. A listed person "
+                f"SURVIVE: {pos['why']}. The plan still funds growth and research as if it were not. A listed person "
                 f"declares an emergency in the plan with an end date, or records why the shares stand"
             )
     if pos["share_now"] is not None and pos["share_now"] > 1:
@@ -453,15 +474,16 @@ def derived_inputs(core, d, item):
     advantage       the item's goal builds an advantage the approved position lists
     focus           the item adds capacity at the constraint, or adds work upstream of it
     entropy tax     the share of the owner's decision cap already waiting, halved
-    calibration     realized value over forecast value on the item's lever, once ten forecasts
-                    have closed there; shrunk toward 1 and never above it
+    calibration     realized value over forecast value on the item's lever; reported beside the
+                    item and not applied
     """
-    sigs = answered_signals(core, d, item)
     pos = position(core, d)
     approved = bool(pos and pos["approved"])
     # A figure a person states counts only with a second listed person behind it (core §5).
     ok = core.confirmed(set(core.people(d)), item)
     by = f"stated, confirmed by {item.get('scored_by')}"
+    # The signals an item answers are its proposer's choice, so they count under the same rule.
+    sigs = answered_signals(core, d, item) if ok else []
     out = {}
     if "customer_voice" in item and ok:
         out["customer_voice"] = (item["customer_voice"], by)
@@ -514,7 +536,7 @@ def from_signals(sigs, moves, default, least, most):
 
 def advantage_of(core, d, item):
     """Work that builds something a competitor cannot copy quickly is worth more than its first return."""
-    plan = load_plan(core, d)
+    plan = signed_plan(core, d)
     if not plan:
         return 1.0, "neutral"
     built = next((g["builds"] for g in ancestors(plan["goals"], item.get("serves")) if g.get("builds")), None)
@@ -554,13 +576,10 @@ def owner_load(core, d, item):
     return tax, f"{waiting} of {cap} decisions already waiting on {owner}"
 
 
-ENOUGH_FORECASTS = 10
-
-
 def track_record(core, d, item):
-    """How forecasts on this lever have turned out. Kept by kind of work and never by person (core
-    R-PPL-3). It discounts a forecast only once ten have closed on the lever, is shrunk toward one,
-    and never raises a score, so chance and a few closures cannot move the list."""
+    """How forecasts on this lever have turned out, for the people reviewing the list. Kept by kind
+    of work and never by person (core R-PPL-3). It is shown beside the item and does not move the
+    score: what a forecast realized is entered by hand, and that is not yet evidence to rank on."""
     lever = item.get("lever")
     pairs = [
         (e["forecast"], e["realized"])
@@ -572,11 +591,7 @@ def track_record(core, d, item):
         return 1.0, "neutral: no closed forecasts on this lever yet"
     count = f"{n} closed forecast{'s' if n != 1 else ''}"
     said = f"{count} on {lever} realized {realized / forecast:.0%} of what was forecast"
-    if n < ENOUGH_FORECASTS:
-        return 1.0, f"neutral: {said}, and fewer than {ENOUGH_FORECASTS} cannot tell bias from chance"
-    # Shrunk toward one by as many forecasts again at par, and never above one.
-    prior = ENOUGH_FORECASTS * forecast / n
-    return round(min(1.0, (realized + prior) / (forecast + prior)), 3), said
+    return 1.0, f"reported, not applied: {said}"
 
 
 def cmd_close_forecast(core, a):
@@ -587,8 +602,10 @@ def cmd_close_forecast(core, a):
     core.person(d, a.by, "close a forecast")
     pri = core.load(os.path.join(d, "PRIORITIES.json"))
     it = next((x for x in pri["items"] if x["id"] == a.item), None)
-    if not it or not it.get("proposed_by") or not (it.get("contribution") or 0) > 0:
-        core.fail(f"'{a.item}' must be on the priority list with a proposer and a forecast of its value")
+    if not it or it.get("proposed_by") not in core.people(d) or not (it.get("contribution") or 0) > 0:
+        core.fail(
+            f"'{a.item}' must be on the priority list with a listed proposer and a forecast of its value"
+        )
     if it["proposed_by"] == a.by:
         core.fail("a forecast is closed by someone other than the person who made it")
     if not 0 <= a.realized < float("inf"):
@@ -644,7 +661,7 @@ def order(core, d, first, ranked, parked):
     interleaves the portfolios in proportion to their shares, so that at any point down the
     list each portfolio holds about its share of the places. An item that serves no goal is
     run work if it keeps the business operating and reserve work if it was unplanned."""
-    plan = load_plan(core, d)
+    plan = signed_plan(core, d)
     if not plan:
         return first, ranked, parked
     goals, shares = plan["goals"], plan["portfolios"]
@@ -668,10 +685,15 @@ def order(core, d, first, ranked, parked):
         # The next place goes to the portfolio that has had least for its share (Sainte-Lague). Only
         # portfolios with work waiting take part, so an empty one does not distort the rest. A share
         # is a ceiling: a portfolio passes its turn while its best item is worth less than a stated
-        # fraction of the best item waiting anywhere, so a label cannot buy a place.
+        # fraction of the best item waiting anywhere, so a label cannot buy a place. Research keeps
+        # its turn: its return falls outside the period, so its figures are small by definition.
         best = max(queues[p][0].get("priority") or 0 for p in funded if queues[p])
         behind = min(
-            (p for p in funded if queues[p] and (queues[p][0].get("priority") or 0) >= passes * best),
+            (
+                p
+                for p in funded
+                if queues[p] and (p == "research" or (queues[p][0].get("priority") or 0) >= passes * best)
+            ),
             key=lambda p: ((taken[p] + 0.5) / shares[p], -shares[p]),
         )
         out.append(queues[behind].pop(0))

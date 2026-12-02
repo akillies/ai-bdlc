@@ -10,7 +10,7 @@ from .base import KIT, SPEC_VERSION, load, now, person, policy, save, seats, tod
 from .checks import validate
 from .documents import ATTESTATIONS
 from .metering import compute
-from .record import append, of, read_record, record_types, verify_chain
+from .record import append, of, read_record, record_types, unchanged_since, verify_chain
 
 
 def conformance(d):
@@ -27,7 +27,8 @@ def conformance(d):
         return 0, {1: [f"a core file is missing or not valid JSON: {e}"], 2: [], 3: [], 4: []}
     pol, rec = policy(d), read_record(d)
     names = {p["name"] for p in rm["people"]}
-    missing[1] += directed(comp, pri, rm, names, pol)
+    changed = not unchanged_since(d, os.path.join(d, "PRIORITIES.json"), "priorities_reviewed")
+    missing[1] += directed(comp, pri, rm, names, pol, changed)
     missing[2] += recorded(d, rec, pri, bnd)
     missing[3] += enforced(d, rec, bnd, names, pol)
     missing[4] += measured(d, rec, pol)
@@ -39,7 +40,7 @@ def conformance(d):
     return level, missing
 
 
-def directed(comp, pri, rm, names, pol):
+def directed(comp, pri, rm, names, pol, changed):
     """Level 1: a named person has set the direction and reviews the priorities each week."""
     out = []
     approver = comp["approval"].get("approved_by")
@@ -50,6 +51,8 @@ def directed(comp, pri, rm, names, pol):
     reviewed = pri.get("reviewed_on")
     if not reviewed or (today() - dt.date.fromisoformat(reviewed)).days > pol["review_max_age_days"]:
         out.append("priority list has not been reviewed in the last week")
+    elif changed:
+        out.append("priority list has changed since it was last reviewed and signed")
     if not rm.get("decider"):
         out.append("no named person decides when the weekly review cannot agree")
     return out

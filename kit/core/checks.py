@@ -8,7 +8,7 @@ import sys
 from .base import SPEC_VERSION, load, people, policy, seat_path
 from .extend import core, each
 from .ranking import WEIGHTS, confirmed
-from .record import read_record, recorded_levels, verify_chain
+from .record import read_record, recorded_levels, unchanged_since, verify_chain
 from .schemas import validate_file
 
 
@@ -44,8 +44,11 @@ def waiting_fields(d):
 def validate(d):
     """Every file against its schema, then the rules that span files. Returns a list of problems."""
     errs = []
-    validate_file(os.path.join(d, "COMPASS.json"), "compass", errs)
-    validate_file(os.path.join(d, "BOUNDARIES.json"), "boundaries", errs)
+    for name, schema in (("COMPASS.json", "compass"), ("BOUNDARIES.json", "boundaries")):
+        doc = validate_file(os.path.join(d, name), schema, errs)
+        changed_since_signed(d, name, schema, doc, errs)
+    if os.path.exists(os.path.join(d, "policy.json")):
+        validate_file(os.path.join(d, "policy.json"), "policy", errs)
     pri = validate_file(os.path.join(d, "PRIORITIES.json"), "priorities", errs)
     rm = validate_file(os.path.join(d, "roles", "role-map.json"), "role-map", errs)
     if not rm:
@@ -204,6 +207,16 @@ def check_actions(d, errs):
                 )
 
 
+def changed_since_signed(d, name, doc_name, doc, errs):
+    """An approval binds what was signed. A file edited afterwards is reported until it is signed again."""
+    approved = isinstance(doc, dict) and (doc.get("approval") or {}).get("approved_by")
+    if approved and not unchanged_since(d, os.path.join(d, name), "document_approved", doc_name):
+        errs.append(
+            f"{name} was changed after {approved} approved it. Approve it again with `sign`, or restore "
+            "what was signed"
+        )
+
+
 def check_priorities(d, pri, errs):
     if not pri:
         return
@@ -218,7 +231,7 @@ def check_priorities(d, pri, errs):
             errs.append(
                 f"PRIORITIES: '{it['id']}' carries a team judgment and does not say who gave it (spec §5)"
             )
-        moved = [k for k in WEIGHTS if it.get(k) and k != "team_judgment"]
+        moved = [k for k in WEIGHTS if it.get(k)]
         if moved and not confirmed(names, it):
             errs.append(
                 f"PRIORITIES: '{it['id']}' states {', '.join(moved)}. A figure that moves an item's place "

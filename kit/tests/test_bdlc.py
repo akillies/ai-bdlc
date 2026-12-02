@@ -160,12 +160,20 @@ class Flow(Base):
         self.assertEqual(self.level(), 0)
 
         # 2. A person fills in and approves the Compass and reviews the list: Level 1.
-        def compass(c):
-            c["why_we_exist"]["text"] = "Help owner-run firms keep their books true."
-            c["what_we_will_not_do"]["items"] = ["Tax avoidance schemes"]
-            c["approval"] = {"approved_by": OWNER, "approved_on": "2027-01-04"}
-
-        self.edit("COMPASS.json", compass)
+        self.run_tool(
+            "compass", d, "--by", OWNER,
+            "--why", "Help owner-run firms keep their books true.",
+            "--who", "Owner-run firms of five to fifty people",
+            "--offer", "Bookkeeping and a monthly close",
+            "--wont", "Tax avoidance schemes",
+            "--bet", "Retainers over projects | Fewer than five by June",
+            "--money-measure", "Cash collected in the month",
+            "--trust-measure", "Clients who renew",
+            ok=0,
+        )  # fmt: skip
+        comp = self.run_tool("conformance", d).stdout
+        if "Compass is not filled in" in comp:
+            self.run_tool("sign", d, "compass", "--by", OWNER, ok=0)
 
         def pri(p):
             p.update(reviewed_by=OWNER, reviewed_on="2027-01-04", mode="calculated")
@@ -210,6 +218,9 @@ class Flow(Base):
             ]
 
         self.edit("PRIORITIES.json", pri)
+        self.run_tool(
+            "sign", d, "priorities", "--by", OWNER, ok=0
+        )  # a review date typed into the file does not count
         self.assertIn("level 1", self.run_tool("conformance", d).stdout)
 
         # 3. The priority method: obligations first; zero fit parks an item whatever its value.
@@ -218,7 +229,7 @@ class Flow(Base):
         self.assertEqual([i["id"] for i in r["ranked"]], ["portal", "audit-prep"])
         self.assertEqual(r["ranked"][0]["priority"], round(0.75 * 40000 * 0.5 * 1.25 * 1.1, 2))
         self.assertEqual([i["id"] for i in r["parked"]], ["crypto"])
-        # Ranked by yield per unit of the binding constraint, a small quick job beats a large slow one.
+        # With no binding constraint named, units stated on an item change nothing.
         self.edit(
             "PRIORITIES.json",
             lambda p: [
@@ -227,7 +238,7 @@ class Flow(Base):
             ],
         )
         r = json.loads(self.run_tool("rank", d, "--json", ok=0).stdout)
-        self.assertEqual([i["id"] for i in r["ranked"]], ["audit-prep", "portal"])
+        self.assertEqual([i["id"] for i in r["ranked"]], ["portal", "audit-prep"])
 
         # 4. The evaluation set: a boundary case, a must-never-fail case and held-back cases.
         self.build_set()
@@ -368,22 +379,10 @@ class Flow(Base):
         self.assertNotEqual(self.run_tool("stop", d, "--by", OWNER).returncode, 0)
         self.run_tool("stop-test", d, "--by", OWNER, ok=0)
 
-        def bnd(b):
-            b["approval"] = {"approved_by": OWNER, "approved_on": "2027-01-04"}
-            b["enforced_outside_agent"] = {
-                "enforced": True,
-                "mechanism": "file permissions per seat account",
-                "attested_by": OWNER,
-            }
-
-        self.edit("BOUNDARIES.json", bnd)
-        self.edit(
-            "PRIORITIES.json",
-            lambda p: (
-                p.update(reviewed_on=self.clock.date().isoformat()),
-                p["scoreboard"].update(money=18400, trust=0.94),
-            ),
+        self.run_tool(
+            "sign", d, "boundaries", "--by", OWNER, "--mechanism", "file permissions per seat account", ok=0
         )
+        self.run_tool("sign", d, "priorities", "--by", OWNER, "--money", "18400", "--trust", "0.94", ok=0)
         for what in (
             "staff-told",
             "roles-statement",

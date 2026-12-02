@@ -16,6 +16,7 @@ WEIGHTS = (
     "entropy_tax",
     "constraint_units",
     "relieves_constraint",
+    "responds_to",
 )
 
 
@@ -41,12 +42,19 @@ def rank(d):
     names = set(people(d))
     # Items that consume the binding constraint are compared by yield per unit. The yield is taken
     # against the median of such items, so the unit it is counted in does not change the list.
+    # Only work that will be ranked, and that a layer says consumes a binding constraint, takes part.
     yields = {
         i["id"]: worth(i, pol) / i["constraint_units"]
         for i in rest
-        if (i.get("constraint_units") or 0) > 0 and confirmed(names, i)
+        if (i.get("constraint_units") or 0) > 0
+        and confirmed(names, i)
+        and i.get("compass_fit", 0) > 0
+        and i.get("capacity", 0) > 0
+        and i.get("contribution", 0) >= 0
+        and worth(i, pol) > 0
+        and any(fn(core(), d, i) for fn in each("consumes"))
     }
-    middle = statistics.median(yields.values()) if yields else 0
+    middle = statistics.median(yields.values()) if len(yields) >= 3 else 0
     if pri["mode"] == "tiered":  # spec §5
         size = {"large": 0, "medium": 1, "small": 2}
         first += sorted([i for i in rest if i.get("tier") == 1], key=lambda i: i.get("due", "9999"))
@@ -59,11 +67,13 @@ def rank(d):
         for i in rest:
             fit, cap = i.get("compass_fit", 0), i.get("capacity", 0)
             value, ok = worth(i, pol), confirmed(names, i)
-            stated_tj = i.get("team_judgment", 0) if ok else 0
+            stated_tj = i.get("team_judgment", 0)
+            if not ok:  # a figure nobody else stands behind cannot raise an item; a markdown still holds
+                stated_tj = min(0, stated_tj)
             tj = max(-pol["team_judgment_bound"], min(pol["team_judgment_bound"], stated_tj))
             relative = None
             if i["id"] in yields and middle > 0:  # spec §5: the better use of the scarce unit ranks higher
-                relative = round(max(0.5, min(2.0, yields[i["id"]] / middle)), 3)
+                relative = round(max(0.75, min(1.33, yields[i["id"]] / middle)), 3)
                 value = value * relative
             # The business priority score. Customer voice and entropy tax are neutral unless stated.
             # Layers may each contribute one multiplier and say which inputs it covers.
@@ -112,6 +122,18 @@ def cmd_rank(a):
     def line(n, i):
         score = str(i.get("priority", i.get("size", "")))
         print(f"  {n:>2}. {i['id']:<14} {score:<12} {i['lane']:<19} {i['title']}")
+        # What the person signing the list is asked to stand behind: whose figures, and what moved them.
+        who = [f"proposed by {i['proposed_by']}"] if i.get("proposed_by") else []
+        who += [f"figures confirmed by {i['scored_by']}"] if i.get("scored_by") else []
+        who += [f"lever {i['lever']}"] if i.get("lever") else []
+        moved = [
+            f"{k.replace('_', ' ')} {v['value']} ({v['from']})"
+            for k, v in (i.get("inputs") or {}).items()
+            if v["value"] not in (1.0, 0.0) or str(v["from"]).startswith("reported")
+        ]
+        for part in ("; ".join(who), *moved):
+            if part:
+                print(f"        {part}")
 
     if any("portfolio" in i for i in ranked):
         # Shares of effort are budgets. Each portfolio has its own ranking, and a place in one says
