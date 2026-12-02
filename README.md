@@ -9,7 +9,7 @@
 |:--|:--|:--|:--|:--|
 | First release | 0.6 | 1 December 2026 | [Apache 2.0](LICENSE) | [![tests](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml/badge.svg)](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml) |
 
-AI-BDLC (AI Business Development Lifecycle) gives every function of a business what software teams already have: tests for the work, autonomy that agents earn, and a named person who answers for each decision. Sales, finance, marketing, delivery and operations mostly have no test suite. This is one.
+AI-BDLC (AI Business Development Lifecycle) gives every function of a business what software teams already have: tests for the work, autonomy that agents earn, and a named person who answers for each decision. Sales, finance, marketing, delivery and operations mostly have no test suite. This is a way to build one.
 
 It turns on one rule. No agent acts alone in a kind of task until it has passed that task's held-back cases and a shadow run, and a named person has approved the step. A reference kit applies the rule to a folder of plain files, from a command line or through an MCP server.
 
@@ -125,7 +125,7 @@ It works for a services firm, a product company, or a business that is both. The
 
 ## What to expect
 
-Autonomy is earned one kind of task at a time, on counted evidence, and it is slow by design. An agent needs thirty held-back cases in a kind of task before it may act alone there, so in a small firm a few high-volume kinds are expected to get that far. Everything else stays at draft and approve, with a person deciding. That is how it is meant to work. The worked example shows a first year that roughly breaks even.
+Autonomy is earned one kind of task at a time, on counted evidence, and it is slow by design. An agent needs thirty held-back cases in a kind of task before it may act alone there, so in a small firm a few high-volume kinds are expected to get that far. Everything else stays at draft and approve, with a person deciding. That is how it is meant to work. In the worked example the first seat does not pay for itself in two years: it pays for the method, and the return comes from the seats that follow.
 
 Most firms will adopt agents to lower cost. The framework assumes so, and requires a business to tell its people, before it starts, what happens to the roles that change and how people early in a career will still learn judgment work.
 
@@ -155,7 +155,7 @@ AI-BDLC is an independent project. AI-SDLC has not reviewed or adopted any of it
 | [spec/direction.md](spec/direction.md) | The Business Priority Algorithm. 20 tested requirements | Normative, optional |
 | [spec/ai-sdlc-bridge.md](spec/ai-sdlc-bridge.md) | How it works alongside AI-SDLC | Informative |
 | [spec/primer.md](spec/primer.md), [spec/glossary.md](spec/glossary.md) | The ten-minute version, and the terms | Informative |
-| [kit/](kit/README.md) | A rules engine and an MCP server. Extends by packs, adapters and layers ([how](kit/EXTENDING.md)) | Reference implementation |
+| [kit/](kit/README.md) | A rules engine and an MCP server. Built as small modules ([architecture](kit/ARCHITECTURE.md)). Extends by packs, adapters and layers ([how](kit/EXTENDING.md)) | Reference implementation |
 | [conformance/](conformance/README.md) | Fixtures, and the test or attestation behind every requirement | Normative |
 | [templates/](templates/README.md), [examples/](examples/README.md) | Paper forms for the first steps, and two worked examples | Informative |
 | [docs/](docs/guides/README.md) | Guides, [implementation paths](docs/implementation-paths.md), [references](docs/references.md), [research agenda](docs/research-agenda.md) | Informative |
@@ -168,6 +168,7 @@ The kit is standard-library Python and needs Linux, macOS or WSL. It applies the
 Stated plainly, so nobody has to find them.
 
 - **One team, one machine.** The kit keeps a folder and a record on one computer. It does not yet serve a department working from many devices ([RFC-0015](rfcs/README.md)).
+- **One business unit.** One list, one weekly review and one person who settles a dispute fit a firm, or one unit of a larger company, which runs it unit by unit. The direction layer sits beside a budget and a goals system and replaces neither as the system of record (RFC-0002, RFC-0015).
 - **It trusts the name it is given.** The kit applies rules. It does not sign anyone in or isolate an agent. Identity and isolation come from the platform it runs on ([kit trust model](kit/README.md), RFC-0005).
 - **No connections to your systems.** It does not read your accounting, client or support software. Figures are entered by a person or a program you write (RFC-0002).
 - **It does not supply the agent.** Any assistant or agent that speaks MCP, or can run a command, can sit in a seat.

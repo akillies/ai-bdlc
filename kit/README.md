@@ -8,12 +8,14 @@ The specification in a form that runs. Standard-library Python with no dependenc
 
 ```
 kit/
-  bdlc.py        the rules engine, as a command-line tool
+  bdlc.py        the command-line tool. Every rule is reached through it
+  core/          the rules engine: one small module per concern (see ARCHITECTURE.md)
   bdlc_mcp.py    the same tool as a Model Context Protocol server, for agents and for people
   schemas/       JSON Schema for every file in a business folder, and for packs
   domains/       the root ontology, the roles every business has, and one line pack per kind of business
   adapters/      a pre-tool hook, MCP client examples, an AI-SDLC adapter, a policy export
   layers/        optional layers, each one file. The direction layer lives here (see EXTENDING.md)
+  ruff.toml      the style the code is held to
   tests/         the test suite: most tests are refusals, and one fails if a requirement has no test
 ```
 
@@ -136,14 +138,14 @@ python3 kit/bdlc.py put acme position --by "Your Name" < position.json   # marke
 python3 kit/bdlc.py put acme plan --by "Your Name" < plan.json           # goals from year to week, shares for run, grow, research and reserve
 python3 kit/bdlc.py position acme        # mode, target, what each month and week must produce, the constraint, each lever's return
 python3 kit/bdlc.py plan acme            # every goal with its measure, and effort spent against effort intended
-python3 kit/bdlc.py rank acme            # the list, ordered by portfolio, with where each weight came from
+python3 kit/bdlc.py rank acme            # the list, ranked within each portfolio, with where each weight came from
 ```
 
 Templates for both files are in [templates/](../templates/README.md). People state the judgments in them. The kit computes the rest:
 
 | Command | What it does |
 |---|---|
-| `position` | Derives the target (the cost to run, or the chosen share of the market if that is larger), reports survive, sustain or grow, walks the target back through the selling chain, and names the constraint |
+| `position` | Derives the target (what the business needs to sustain itself, or the chosen share of the market if that is larger), reports survive, sustain or grow, walks the part of the target that must be sold anew back through the selling chain, and names the constraint |
 | `plan` | Shows the cascade and the drift between intended and actual effort |
 | `log <folder> effort --item ITEM --hours N` | Records a person's hours on an item. Agent runs carry `--item` the same way |
 | `checkpoint --goal G --decision continue\|change\|stop\|pivot` | A named person answers a drift flag. A pivot moves the intended effort to another goal with `--to` |
@@ -152,6 +154,8 @@ Templates for both files are in [templates/](../templates/README.md). People sta
 | `experiment list\|result\|decide` | Split tests, campaigns and research bets in one shape |
 | `close-forecast --item I --realized N` | Records what an item brought against what was forecast. Calibration is computed from these |
 | `owns list\|add\|remove` | The register of clients, commitments, systems, suppliers and obligations, each with one owner |
+
+`rank` treats a share of effort as a budget: each portfolio has its own ranking, and the `--json` list interleaves them in proportion to their shares. An item that consumes a binding constraint states `constraint_units` and is ranked by its yield per unit; one that adds capacity there states `relieves_constraint`. The role map may name who approves each governed document, under `approvers`.
 
 `watch` reports drift, signals outside their bands or gone silent, experiments past their end date, levers that cost more than they returned, and a plan that funds growth while the runway is below its floor.
 
@@ -188,7 +192,7 @@ Within those limits the tool refuses what its tests show it refusing, and no mor
 
 ## Extending
 
-Packs, adapters and layers add to the kit without a change to its core. A layer is one Python file in `kit/layers/`; the direction layer is built that way. See [EXTENDING.md](EXTENDING.md), and `bdlc.py layers` for what is loaded.
+Packs, adapters and layers add to the kit without a change to its core. A layer is one Python file in `kit/layers/`; the direction layer is built that way. See [EXTENDING.md](EXTENDING.md), and `bdlc.py layers` for what is loaded. How the core is put together, with diagrams of its modules, the gate and the data model, is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Commands
 

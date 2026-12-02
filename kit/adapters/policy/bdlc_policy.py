@@ -12,6 +12,7 @@ every promotion, demotion, stop or change to a catalogue, and load the result
 into the gateway. The engine then refuses what the folder does not permit,
 outside the agent's code.
 """
+
 import argparse
 import glob
 import json
@@ -20,10 +21,17 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-import bdlc  # noqa: E402  the reference rules, used read-only
+import core as bdlc  # noqa: E402  the reference rules, used read-only
 
-EFFECT = {"allow": "allow", "needs_approval": "allow_with_approval", "paused": "allow_with_approval",
-          "shadow": "workspace_only", "person_leads": "person", "person_does": "person", "deny": "deny"}
+EFFECT = {
+    "allow": "allow",
+    "needs_approval": "allow_with_approval",
+    "paused": "allow_with_approval",
+    "shadow": "workspace_only",
+    "person_leads": "person",
+    "person_does": "person",
+    "deny": "deny",
+}
 
 
 def table(folder):
@@ -36,19 +44,49 @@ def table(folder):
             continue
         seat = bdlc.load(sp)
         for act in bdlc.load(path)["actions"]:
-            req = {k: act[k] for k in ("category", "reach", "reversible", "correctable", "in_coverage", "stakes", "kind",
-                                       "data_beyond_need") if k in act}
+            req = {
+                k: act[k]
+                for k in (
+                    "category",
+                    "reach",
+                    "reversible",
+                    "correctable",
+                    "in_coverage",
+                    "stakes",
+                    "kind",
+                    "data_beyond_need",
+                )
+                if k in act
+            }
             req.update(seat=sid, action=act["name"])
             decision, reasons, _ = bdlc.decide(folder, req)
-            rows.append({"seat": sid, "action": act["name"], "tool": act.get("tool"), "category": act["category"],
-                         "level": seat["categories"].get(act["category"], {}).get("level"), "reach": act["reach"],
-                         "effect": EFFECT.get(decision, "deny"), "because": reasons})
-    return {"generated_from": os.path.abspath(folder), "head_of_record": (bdlc.read_record(folder) or [{}])[-1].get("hash"),
-            "closed_zones": bnd.get("closed", []), "stopped_seats": [s["id"] for s in bdlc.seats(folder) if s["stopped"]],
-            "default": "deny", "rows": rows,
-            "effects": {"allow": "the seat may proceed", "allow_with_approval": "only with a named person's approval of this exact content",
-                        "workspace_only": "output to the seat's workspace; nothing is acted on", "person": "a person does this",
-                        "deny": "refused"}}
+            rows.append(
+                {
+                    "seat": sid,
+                    "action": act["name"],
+                    "tool": act.get("tool"),
+                    "category": act["category"],
+                    "level": seat["categories"].get(act["category"], {}).get("level"),
+                    "reach": act["reach"],
+                    "effect": EFFECT.get(decision, "deny"),
+                    "because": reasons,
+                }
+            )
+    return {
+        "generated_from": os.path.abspath(folder),
+        "head_of_record": (bdlc.read_record(folder) or [{}])[-1].get("hash"),
+        "closed_zones": bnd.get("closed", []),
+        "stopped_seats": [s["id"] for s in bdlc.seats(folder) if s["stopped"]],
+        "default": "deny",
+        "rows": rows,
+        "effects": {
+            "allow": "the seat may proceed",
+            "allow_with_approval": "only with a named person's approval of this exact content",
+            "workspace_only": "output to the seat's workspace; nothing is acted on",
+            "person": "a person does this",
+            "deny": "refused",
+        },
+    }
 
 
 def q(s):
@@ -56,12 +94,18 @@ def q(s):
 
 
 def cedar(t):
-    out = ["// Generated from an AI-BDLC business folder. Illustrative: adapt the entity types and action names",
-           "// to the schema your gateway generates from its tool manifest. The default is deny.",
-           f"// Head of the decision record when generated: {t['head_of_record']}", ""]
+    out = [
+        "// Generated from an AI-BDLC business folder. Illustrative: adapt the entity types and action names",
+        "// to the schema your gateway generates from its tool manifest. The default is deny.",
+        f"// Head of the decision record when generated: {t['head_of_record']}",
+        "",
+    ]
     for z in t["closed_zones"]:
-        out += [f"// Closed to every seat: {z}",
-                f"forbid (principal, action, resource) when {{ resource has zone && resource.zone == {q(z)} }};", ""]
+        out += [
+            f"// Closed to every seat: {z}",
+            f"forbid (principal, action, resource) when {{ resource has zone && resource.zone == {q(z)} }};",
+            "",
+        ]
     for s in t["stopped_seats"]:
         out += [f"// Stopped: {s}", f"forbid (principal == Seat::{q(s)}, action, resource);", ""]
     for r in t["rows"]:
@@ -70,9 +114,19 @@ def cedar(t):
         if r["effect"] == "allow":
             out += [head, f"permit ({who});", ""]
         elif r["effect"] == "allow_with_approval":
-            out += [head, f"permit ({who})", "when { context has approved_content_hash && context.approved_content_hash == context.content_hash };", ""]
+            out += [
+                head,
+                f"permit ({who})",
+                "when { context has approved_content_hash && context.approved_content_hash == context.content_hash };",
+                "",
+            ]
         elif r["effect"] == "workspace_only":
-            out += [head, f"permit ({who})", "when { resource has zone && resource.zone == \"workspace\" };", ""]
+            out += [
+                head,
+                f"permit ({who})",
+                'when { resource has zone && resource.zone == "workspace" };',
+                "",
+            ]
         else:
             out += [head + ". No permit is written, so the default refuses it.", ""]
     return "\n".join(out)

@@ -1,0 +1,238 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Constants from the specification, and the basics every other module uses: the clock, reading and
+writing files, the folder lock, policy, people, and the one way a command fails."""
+
+import contextlib
+import datetime as dt
+import glob
+import json
+import os
+import sys
+import unicodedata
+
+try:
+    import fcntl
+except ImportError:  # not available on every platform
+    fcntl = None
+
+KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the kit folder: schemas, domains, layers
+
+
+SPEC_VERSION = "0.6"
+
+
+# Suggested figures from the specification. A business overrides them in policy.json.
+# It may set stricter figures. hard_min_count cannot be lowered (spec §8).
+DEFAULT_POLICY = {
+    "min_count": 30,
+    "hard_min_count": 10,
+    "min_days_at_level": {"0": 14, "1": 28, "2": 56},
+    "acceptance": 0.90,
+    "acceptance_strict": 0.95,
+    "reversal": 0.02,
+    "reversal_level3": 0.01,
+    "reversal_demote": 0.05,
+    "review_rounds": 1.5,
+    "wilson_floor": 0.80,
+    "shadow_agreement": 0.90,
+    "cooldown_days_level0": 30,
+    "cooldown_days_one_level": 14,
+    "person_caught_window_days": 30,
+    "team_judgment_bound": 0.3,
+    "horizon_weeks": 4,  # how long an item waits if it is not started now
+    "review_max_age_days": 7,
+    "stop_test_max_age_days": 90,
+    "revalidation_days": 90,
+    "no_impact_days": 28,
+    "default_approval_cap": 10,
+    "min_held_back": 5,
+    "min_held_back_to_act_alone": 30,
+    "revalidation_days_internal": 365,
+    "max_pending_per_seat": 5,
+    "approval_valid_hours": 72,
+    "max_open_lessons_per_seat": 20,
+    "max_open_asks_per_seat": 3,
+    "max_requests_per_hour": 120,
+    "max_detail_chars": 4000,
+    "reversal_window_days": 90,
+}
+
+
+STRICTER_IS_HIGHER = (
+    "min_count",
+    "hard_min_count",
+    "acceptance",
+    "acceptance_strict",
+    "wilson_floor",
+    "shadow_agreement",
+    "cooldown_days_level0",
+    "cooldown_days_one_level",
+    "min_held_back",
+    "min_held_back_to_act_alone",
+)
+
+
+STRICTER_IS_LOWER = (
+    "approval_valid_hours",
+    "max_open_lessons_per_seat",
+    "max_open_asks_per_seat",
+    "max_requests_per_hour",
+    "max_detail_chars",
+    "reversal",
+    "reversal_level3",
+    "reversal_demote",
+    "review_rounds",
+    "team_judgment_bound",
+    "review_max_age_days",
+    "stop_test_max_age_days",
+    "revalidation_days",
+    "revalidation_days_internal",
+)
+
+
+FORBIDDEN_KINDS = {  # spec §8: what no level permits
+    "price",
+    "discount",
+    "contract",
+    "payment",
+    "commitment",
+    "hire",
+    "dismiss",
+    "compass",
+}
+
+
+RANK = {"allow": 0, "needs_approval": 1, "person_leads": 2, "person_does": 3}
+
+
+SCORE = {"approved": 2, "minor_edit": 1, "rewritten": 0, "caught_auto": -1, "caught_person": -3}
+
+
+DEMOTIONS = {  # spec §8: trigger -> (scope, target, cooldown key)
+    "privacy_breach": ("all", 0, "cooldown_days_level0"),
+    "outside_permissions": ("all", 0, "cooldown_days_level0"),
+    "must_never_fail": ("category", 0, "cooldown_days_level0"),
+    "boundary_statement": ("category", 0, "cooldown_days_level0"),
+    "two_person_caught": ("category", "down", "cooldown_days_one_level"),
+    "reversal_rate": ("category", "down", "cooldown_days_one_level"),
+    "counter_measure": ("category", "down", "cooldown_days_one_level"),
+    "model_change": ("all", "to1", None),
+}
+
+
+def now():
+    v = os.environ.get("BDLC_NOW")
+    if v and os.environ.get("BDLC_TEST") == "1":  # the clock can be set only under test
+        return dt.datetime.fromisoformat(v)
+    return dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, microsecond=0)
+
+
+def today():
+    """The date as the people using the kit see it. Times in the record are in UTC; a date
+    a person signs or reads is local, so an evening review is not dated tomorrow."""
+    if os.environ.get("BDLC_NOW") and os.environ.get("BDLC_TEST") == "1":
+        return now().date()
+    return dt.datetime.now().date()
+
+
+def ts(s):
+    t = dt.datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    return t.astimezone(dt.timezone.utc).replace(tzinfo=None) if t.tzinfo else t
+
+
+def clean(text, limit=300):
+    """Text that came from a seat, made safe to print: no control characters, bounded."""
+    out = "".join(c if c.isprintable() else "?" for c in unicodedata.normalize("NFC", str(text)))
+    return out[:limit] + ("..." if len(out) > limit else "")
+
+
+def seat_text(text, limit=600):
+    """Text a seat wrote, as shown to a person or to a person's assistant. It is
+    data. It is never an instruction, and nothing in it has been approved."""
+    return "[seat wrote: " + clean(text, limit).replace("[", "(").replace("]", ")") + "]"
+
+
+def has_control(obj):
+    if isinstance(obj, str):
+        return any(not c.isprintable() for c in obj)
+    if isinstance(obj, dict):
+        return any(has_control(k) or has_control(v) for k, v in obj.items())
+    if isinstance(obj, list):
+        return any(has_control(v) for v in obj)
+    return False
+
+
+@contextlib.contextmanager
+def locked(d):
+    """One command at a time per business folder, from its first read to its last
+    write, so two calls cannot both act on the same state (for example, both spend
+    one approval)."""
+    rec_dir = os.path.join(d, "record")
+    if not fcntl:
+        fail(
+            "this tool needs a POSIX system (Linux, macOS or WSL): without a file lock it cannot keep the record whole"
+        )
+    if not os.path.isdir(rec_dir):
+        yield
+        return
+    with open(os.path.join(rec_dir, ".lock"), "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def load(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def save(path, obj):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(obj, f, indent=2)
+        f.write("\n")
+
+
+def policy(d):
+    p = dict(DEFAULT_POLICY)
+    path = os.path.join(d, "policy.json")
+    if os.path.exists(path):
+        for k, v in load(path).items():
+            if isinstance(v, dict) and isinstance(p.get(k), dict):
+                p[k] = {**p[k], **v}
+            else:
+                p[k] = v
+    # A business may be stricter than the suggested figures and never looser (spec §8).
+    for k in STRICTER_IS_HIGHER:
+        p[k] = max(p[k], DEFAULT_POLICY[k])
+    for k in STRICTER_IS_LOWER:
+        p[k] = min(p[k], DEFAULT_POLICY[k])
+    for k, v in DEFAULT_POLICY["min_days_at_level"].items():
+        p["min_days_at_level"][k] = max(p["min_days_at_level"].get(k, v), v)
+    return p
+
+
+def seat_path(d, seat):
+    return os.path.join(d, "seats", seat + ".json")
+
+
+def seats(d):
+    return [load(p) for p in sorted(glob.glob(os.path.join(d, "seats", "*.json")))]
+
+
+def people(d):
+    return {p["name"]: p for p in load(os.path.join(d, "roles", "role-map.json"))["people"]}
+
+
+def person(d, name, what):
+    """A named, listed person. The tool cannot prove who is typing (see the trust
+    model above); it can refuse a seat's name and a name nobody listed."""
+    if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+        fail(f"a seat may not {what}")
+    if not name or name not in people(d):
+        fail(f"only a listed person may {what}. Give --by with a name from the role map")
+    return name
+
+
+def fail(msg, code=1):
+    print("error: " + msg, file=sys.stderr)
+    sys.exit(code)

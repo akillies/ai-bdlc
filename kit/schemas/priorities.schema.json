@@ -181,7 +181,7 @@
           },
           "calibration": {
             "type": "number",
-            "minimum": 0.7,
+            "minimum": 0.05,
             "maximum": 1.3
           },
           "responds_to": {
@@ -200,6 +200,9 @@
               "operations",
               "research"
             ]
+          },
+          "relieves_constraint": {
+            "type": "boolean"
           }
         }
       }

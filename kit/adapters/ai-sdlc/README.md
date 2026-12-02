@@ -31,7 +31,7 @@ The business fields are context for a reader. Compass fit and contribution are n
 
 `audit-export` writes the business decision record as an AI-SDLC audit chain: schemaVersion "2", SHA-256 over the RFC 8785 form of each entry, the first entry carrying no `previousHash`. The implementation reproduces the expected hashes in AI-SDLC's `conformance/audit-chain/fixture.json` and verifies that project's sample chains. Set `AI_SDLC_AUDIT_FIXTURE` to that file's path and the kit's tests check it.
 
-Only final outcomes are exported, because the audit format's decision takes three values: an allowed or refused action, a person's review (an edit is `overridden`), a promotion, a demotion, a stop, an approved document, a moved lever. Holds and questions stay in the business record. Each exported entry carries the id and hash of the entry it came from, so the two can be reconciled. The export is a second file. The business record remains the source.
+Only final outcomes are exported, because the audit format records decisions that were made: an allowed or refused action, a person's review (an edit is `overridden`), a promotion, a demotion, a stop, an approved document, a moved lever. Holds and questions stay in the business record. Each exported entry carries the id and hash of the entry it came from, so the two can be reconciled. The export is a second file. The business record remains the source.
 
 ## A seat's question as a Decision
 

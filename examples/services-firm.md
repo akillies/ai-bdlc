@@ -23,10 +23,12 @@ Quillhaven Advisory is a ten-person accounting and advisory practice. Its Compas
 | E. One-off tax return for a walk-in | 0 | $900 | 1 | 1 | 0 | 0 |
 
 How the values were calculated:
-- **A:** an expected write-off avoided of 5 percent of $38,000 ($1,900), plus a cost of delay of $600 a week over four weeks ($2,400).
+- **A:** an expected write-off avoided of 5 percent of $38,000 ($1,900), plus a cost of delay of $600 a week over four weeks ($2,400). The $600 is the firm's own estimate of what each further week adds to the risk of a write-off and to partner time spent chasing.
 - **B:** a $24,000 engagement at a 50 percent margin, multiplied by the firm's 40 percent win rate with clients of this kind. A new reporting rule for contractors is the tailwind.
 - **C:** a $60,000 engagement at a 35 percent margin, multiplied by a 25 percent win rate. It has the highest value on the list and ranks fourth, because it fits the Compass poorly and the firm lacks half the capacity it needs.
 - **E:** sits in the "what we will not do" box, so its Compass fit is zero. It is parked with that reason.
+
+No item states the units of a constraint it consumes, because the firm has not yet named its constraint. Once it has, each item's value is divided by those units, and a day of webinar preparation is weighed against an hour of chasing on the same scale ([direction](../spec/direction.md) §8).
 
 The quarterly payroll filing due on Friday does not appear in the ranking. It is an obligation, scheduled ahead of everything above.
 
@@ -51,7 +53,7 @@ The firm decides to hand item A's routine part to an agent seat. The practice ma
 
 | Period | Level | What the seat did | Result |
 |---|---|---|---|
-| Month 1 | 0, Observer | Drafted every chase on live invoices without sending. People sent their own | 52 items. Its draft matched what the person sent in 50 (96 percent). One would have needed reversing (1.9 percent, inside the 5 percent limit for handing a process off) |
+| Month 1 | 0, Observer | Drafted every chase on live invoices without sending. People sent their own | 52 items. Its draft matched what the person sent in 50 (96 percent). One would have needed reversing (1.9 percent, inside the 2 percent limit for promotion) |
 | Month 2 | 1, Junior | Drafted every chase. The practice manager approved each one before it went | 61 drafts. 58 accepted with no change or a minor edit (95 percent). No reversals |
 | Months 3 and 4 | 2, Senior | Kept the receivables list current and prepared each week's chases on its own. Every message still approved before sending | 118 drafts. 114 accepted (97 percent). One reversal (under 1 percent) |
 | Month 5 onward | 3, Principal, in one category | Sends first reminders itself and reports them | See below |
@@ -60,7 +62,7 @@ Fifteen held-back cases supported the move to drafting. Before the seat acted al
 
 **The category it holds at Level 3:** first reminders, on invoices under 30 days overdue, to existing clients, on the thread the invoice was sent on.
 
-**The edge, kept by people:** invoices over $5,000, anything 30 days or more overdue, any client marked sensitive, and any reply that is more than a payment confirmation. In its first month as a Principal the seat hands over 9 cases. Three of the decisions are added to the evaluation set. One reversal in 118 actions is under one percent as counted, and 118 actions cannot establish a one percent rate, so the firm goes on sampling one reminder in five.
+**The edge, kept by people:** invoices over $5,000, anything 30 days or more overdue, any client marked sensitive, and any reply that is more than a payment confirmation. In its first month as a Principal the seat hands over 9 cases. Three of the decisions are added to the evaluation set. The one reversal in the 118 drafts at Level 2 is under one percent as counted, and 118 items cannot establish a one percent rate, so the firm goes on sampling one reminder in five.
 
 ## What it returns (illustrative)
 
@@ -71,9 +73,9 @@ The benefit follows the ramp. The seat earns nothing while it observes, about ha
 | Hours freed | Month 1: none. Months 2 to 4: 2.5 hours a week for 13 weeks. Months 5 to 12: 5 hours a week for 31 weeks. Total 187 hours | 5 hours a week for 48 weeks: 240 hours |
 | Benefit, at a 0.5 redeployment factor and a $95 shadow price | $8,900 | $11,400 |
 | Setup | Three days of technical work and seven hours of the owner's time, at $95: $2,950 | None |
-| Running cost | $1,800 tools, plus 50 hours of evaluation upkeep, review and re-validation at $95: $6,550 | $6,550 |
-| Net | About minus $600 | About $4,850 |
+| Running cost | $1,800 tools, plus the time to hold the system (reading the brief, approving, scoring cases, re-validation): 9 hours a week for the 17 weeks of the ramp and 2.5 hours a week for the other 31, 230 hours at $95. Total $23,650 | $1,800 tools, plus 2.5 hours a week for 48 weeks at $95: $13,200 |
+| Net | About minus $17,700 | About minus $1,800 |
 
-Year one roughly breaks even. The case rests on year two, and on the next seat, which reuses the Compass, the harness and the habit of review and so starts with most of the setup already paid. Under the sensitivity run the specification asks for (tools up 50 percent, redeployment factor halved) year two also turns negative, which is why the firm names who will use the freed hours before it starts. Half the freed hours are not counted at all, because the firm has not yet measured where they went. The upkeep line is the figure most likely to be wrong. It assumes about an hour a week of review, scoring and re-validation. A firm running its first seat should plan on two to three hours a week at steady state, and eight to ten during the ramp, and at two and a half hours a week year two nets close to zero. On that count the first seat pays for the method, and the return comes from the second and third, which reuse it. The cost lines include the approvers' time at each promotion. They leave out the weekly meeting, which the firm held before the seat existed.
+The first seat does not pay for itself in its first two years. Most of the time it costs is fixed: the brief, the approval routine and the habit of scoring cases are built once and serve every later seat, which also reuses the Compass and the harness. The first seat pays for the method, and the return comes from the seats that follow. A firm that expects to run one seat and no more should stay with the paper version. Half the freed hours are not counted at all, because the firm has not yet measured where they went, and the firm names who will use them before it starts. The hours to hold the system are the figure most likely to be wrong, in either direction, and are the first thing the firm measures. The cost lines include the approvers' time at each promotion. They leave out the weekly meeting, which the firm held before the seat existed.
 
 Complaints and reversals in the category are reported beside the cash figure every week. If cash collected rises while complaints rise with it, the seat goes back to drafting.

@@ -7,7 +7,7 @@
 
 ## Problem
 
-The algorithm's weights were chosen by reasoning and have not been measured. Customer voice is 1.5 outside a band, focus is 1.5 at the constraint and 0.75 upstream of it, a structural advantage is 1.3, and calibration is held between 0.7 and 1.3. The shares for run, grow, research and reserve are a person's judgment with no guidance on what they should be in each mode. A firm that adopts the layer today cannot tell whether a ranking it disagrees with reflects its business or these constants.
+The algorithm's weights were chosen by reasoning and have not been measured. Customer voice is 1.5 outside a band, focus is 1.5 for work that adds capacity at the constraint and 0.75 upstream of it, a structural advantage is 1.3, calibration is held at 1.3 above one, and cost of delay runs over four weeks. The shares for run, grow, research and reserve are a person's judgment with no guidance on what they should be in each mode. A firm that adopts the layer today cannot tell whether a ranking it disagrees with reflects its business or these constants.
 
 ## Proposal
 
@@ -19,6 +19,18 @@ The algorithm's weights were chosen by reasoning and have not been measured. Cus
 ## Alternatives considered
 
 Leave the constants fixed until evidence arrives. This keeps the layer simple and risks firms rejecting it over a number nobody defends. Learn weights automatically from outcomes. Set aside: a small firm has too few outcomes, and a weight no person chose is a judgment made by the tool.
+
+## Raised in review and not yet resolved
+
+An adversarial review on 1 December 2026 led to corrections in version 0.6: shares treated as budgets, urgency counted once, calibration applied in full, and focus aligned with the theory of constraints. These points from the same review remain open.
+
+1. **The entropy tax follows the owner, whatever the item needs.** It lowers an item when its owner has decisions waiting, even if the item needs no decision from that person, and it can be avoided by naming a different owner. It should apply only to items that need the owner's decision.
+2. **Drift changes currency on one logged hour.** Once any hours are logged, effort counted only in tokens leaves the shares. Drift should be computed per currency, or the plan should state which one it uses.
+3. **The chain is a simple picture.** It has no notion of how long a sale or a job runs, of seasons, or of the difference between demand and capacity.
+4. **Items are ranked as if independent.** A bid that needs a hire first is not visible as such.
+5. **Value is not adjusted for risk.** Contribution is weighted by likelihood, and neither the spread of outcomes nor irreversibility reaches the score. Irreversibility is weighed only at the gate.
+6. **The position knows cash and runway only.** Receivables, payables and credit lines are not modelled.
+7. **Sensitivity.** Stated value varies far more than the adjustments, so a published sensitivity test should show how often an adjustment changes the order.
 
 ## Effect on conformance
 

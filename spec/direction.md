@@ -55,28 +55,30 @@ The position states where the business stands and where it could win.
 - **Value proposition.** For whom, what the business does for them, unlike which alternative, and because of what.
 - **Advantages.** Each is structural or temporary, with its evidence and, where known, the date it is expected to erode. A structural advantage is one a competitor cannot copy quickly: a body of marked cases, a cost position, a relationship that took years.
 - **Market.** The part of the market the business can serve, its source, and the share the business has chosen to win by a date.
-- **Economics.** Revenue at the current rate, the cost to run, cash, the runway floor and the average sale.
+- **Economics.** Revenue at the current rate, the cost to run, cash, the runway floor and the average sale. Where they apply: the profit the business needs, what it pays its lenders each year, and the part of its revenue that repeats without being sold again.
 - **The chain.** The stages a sale passes through, for example attention, proposals and delivery. Each has a lever, a monthly capacity and the share that passes to the next stage.
 
 - **R-DIR-1 (T).** The position MUST be a governed document, changed and approved only by a listed person. A goal MAY name the advantage it builds, and that advantage MUST be listed in the position.
 
 ## 5. Targets
 
-- **R-DIR-2 (T).** The implementation MUST derive the target as the larger of the cost to run and the chosen share of the serviceable market, and MUST report one of three modes:
+- **R-DIR-2 (T).** The implementation MUST derive the target as the larger of what the business needs to sustain itself and the chosen share of the serviceable market, and MUST report one of three modes. To sustain itself a business covers its cost to run, what it pays its lenders, and the profit it has said it needs. A share of a market is one way to state a larger ambition, and a business that states none is not asked for one.
 
 **Table 2.** Modes
 
 | Mode | When | What it means |
 |---|---|---|
 | Survive | Runway is below its floor | Cash comes first. Funding growth and research as planned needs a declared emergency or a recorded reason |
-| Sustain | Revenue does not cover the cost to run, or no larger target is stated | Close the gap, hold what works |
-| Grow | The business covers its costs and has chosen a larger share | Effort goes to the gap between the present share and the target |
+| Sustain | Revenue does not cover what the business needs to sustain itself, or no larger target is stated | Close the gap, hold what works |
+| Grow | The business sustains itself and has chosen a larger share | Effort goes to the gap between the present share and the target |
 
 In survive mode a plan that still funds growth and research MUST be flagged until a listed person declares an emergency with an end date.
 
-- **R-DIR-3 (T).** The implementation MUST work the target backward through the chain into what each stage must produce each month and each week, and MUST name the constraint: the stage whose required volume is highest against its capacity.
+- **R-DIR-3 (T).** The implementation MUST work the target backward through the chain into what each stage must produce each month and each week, and MUST name the constraint: the stage whose required volume is highest against its capacity. Revenue that repeats without being sold again MUST be taken off the target first, so that the chain carries only what has to be sold anew.
 
-Example. A target of 1,200,000 at 12,000 a sale is 8.3 sales a month. At one proposal in two, that is 16.7 proposals. At one enquiry in four, 66.7 enquiries. If the firm can write twelve proposals a month, proposals are the constraint.
+Example, for a firm with no repeating revenue. A target of 1,200,000 at 12,000 a sale is 8.3 sales a month. At one proposal in two, that is 16.7 proposals. At one enquiry in four, 66.7 enquiries. If the firm can write twelve proposals a month, proposals are the constraint.
+
+The chain is a deliberately simple picture. It treats each stage's capacity as steady, takes no account of how long a sale or a job runs, and reads demand for the business's attention as a capacity like any other. It shows where to look first. A business with long engagements or strong seasons keeps its own forecast beside it ([RFC-0001](../rfcs/RFC-0001-calibrating-the-algorithm.md)).
 
 ## 6. Goals
 
@@ -104,9 +106,9 @@ Effort is divided among four portfolios before anything is ranked.
 
 - **R-DIR-8 (T).** The shares MUST add up to one.
 - **R-DIR-9 (T).** The plan MUST state a floor for research. The research share MUST NOT fall below it unless a listed person has declared an emergency with a reason and an end date.
-- **R-DIR-10 (T).** The list MUST be ordered by portfolio, largest share first, and by priority within each.
+- **R-DIR-10 (T).** A share of effort is a budget. Items MUST be ranked by priority within their portfolio, and the list MUST be shown by portfolio, each with its share. Where one list is needed, the portfolios MUST be interleaved in proportion to their shares, so that at any point down the list each portfolio holds about its share of the places. A place in one portfolio's ranking says nothing about a place in another's. An item that serves no goal belongs to Run if it keeps the business operating and to Reserve if it was not planned.
 
-The shares are set by a person. The specification does not say what they should be.
+The shares are set by a person. The specification does not say what they should be, and the research floor may be zero: a business that does no research states that and is held to nothing more.
 
 ## 8. The score
 
@@ -134,31 +136,33 @@ Six inputs are computed from the record.
 | Customer voice | A customer signal the item responds to, when it is outside its band | 1.0 to 1.5 |
 | Market force | A market or competitor signal the item responds to, when it is outside its band | 0.5 to 1.5 |
 | Advantage | The advantage the item's goal builds: structural 1.3, temporary 1.1, none or eroded 1.0 | 1.0 to 1.3 |
-| Focus | The item's lever against the constraint: at it 1.5, upstream of it 0.75, elsewhere 1.0 | 0.75 to 1.5 |
+| Focus | The item against the constraint: adds capacity at it 1.5, adds work upstream of it 0.75, otherwise 1.0 | 0.75 to 1.5 |
 | Entropy tax | The share of the owner's decision cap already waiting on them, halved | 0 to 0.5 |
-| Calibration | The proposer's realized value over forecast value across at least three closed forecasts | 0.7 to 1.3 |
+| Calibration | The proposer's realized value over forecast value across at least three closed forecasts | 0.05 to 1.3 |
 
-The factors multiply, so each answers one question from one source.
+The factors multiply for two reasons: a zero on purpose or capacity stops an item whatever else is true of it, and every other adjustment is a proportion a reader can see and question. Two consequences follow. Stated value varies far more than the adjustments do, so the quality of the forecast matters most, and the adjustments decide between items of similar value. And the factors are not independent by nature: demand, urgency and advantage can each be priced into a forecast. The rule is therefore that a fact is counted once. Where an item's value already carries a factor, that factor is neutral for the item (R-DIR-11).
 
-**Table 5.** The ten dimensions, each with one question and one source
+Calibration here means the ratio of what a proposer's past forecasts realized to what they promised. It corrects a habit of forecasting high or low. It is applied in full below one, so that a forecast inflated by the same habit gains nothing, and is held at 1.3 above it.
 
-| Dimension | The one question it answers | Its only source |
+**Table 5.** The ten dimensions, each with one question and its main source
+
+| Dimension | The one question it answers | Its main source |
 |---|---|---|
 | Purpose fit | Is this ours to do? | The Compass, judged by a person |
 | Value | What is it worth, per unit of what is scarce? | The proposer's forecast |
 | Customer voice | Are customers asking for it now? | Customer signals |
 | Market force | Is the market or a competitor making it urgent? | Market and competitor signals |
 | Advantage | Does it leave us harder to copy? | The position's advantages, through the goal |
-| Focus | Is it where the business is constrained? | The selling chain |
+| Focus | Does it add capacity where the business is constrained? | The selling chain |
 | Capacity | Can the work be done? | People, skills and tools, judged by a person |
 | Entropy tax | Can it be decided? | The owner's waiting decisions |
 | Team judgment | What do we know that the numbers do not? | People other than the proposer, bounded |
 | Calibration | How far should the forecast be believed? | The proposer's closed forecasts |
 
-- **R-DIR-11 (T).** A source MUST NOT move more than one dimension. A signal moves customer voice or market force, never both. An item that states the units of the constraint it consumes has the constraint counted in its value, and focus MUST then be neutral.
+- **R-DIR-11 (T).** A fact MUST be counted once. A signal moves customer voice or market force, never both. An item that states the units of the constraint it consumes has the constraint counted in its value, and focus MUST then be neutral. An item that states what each week of waiting costs has urgency counted in its value, and market force MUST then be neutral unless a person states it.
 
-- **R-DIR-12 (T).** These inputs MUST be computed from the record where the record supports it. A person MAY state customer voice, market force, entropy tax or calibration for an item. The ranked output MUST show, for each input, its value and where it came from.
-- **R-DIR-13 (T).** Where a constraint is binding, an item on the constraint's lever MUST be weighted above, and an item on a lever upstream of it below, an otherwise equal item elsewhere. An item whose goal builds a listed, unexpired advantage MUST be weighted above an otherwise equal item that builds none.
+- **R-DIR-12 (T).** These inputs MUST be computed from the record where the record supports it. A person MAY state customer voice, market force, entropy tax or calibration for an item. The ranked output MUST show, for each input, its value and where it came from. The links an input is computed from (the signal an item responds to, the goal it serves, its lever, its owner) are chosen by whoever proposes the item and are open to the same bias as a forecast. They are part of what the weekly review signs ([specification](spec.md) R-PRI-7).
+- **R-DIR-13 (T).** Where a constraint is binding, an item that adds capacity at the constraint MUST be weighted above, and an item on a lever upstream of it below, an otherwise equal item elsewhere. An item that consumes the constraint MUST state the units of it that it consumes, so that such items are ranked by their yield per unit and silence cannot outrank an estimate. An item whose goal builds a listed, unexpired advantage MUST be weighted above an otherwise equal item that builds none.
 
 The levers are product, service, marketing, sales, delivery, operations and research.
 
@@ -188,7 +192,7 @@ A pivot is drift chosen on purpose, for example towards a market that is more de
 
 ## 12. Signals
 
-A signal is a reading with a source and a safe band: cash, trust, brand impression, quality and defects, complaints, customer voice, pipeline, market, competition.
+A signal is a reading with a source and a safe band: cash, trust, brand impression, quality and defects, complaints, customer voice, pipeline, the share of revenue that comes from the largest client, market, competition.
 
 - **R-DIR-17 (T).** A reading MUST be recorded by a listed person or a named source, never by a seat. A reading outside its band MUST be flagged. A signal with no reading for longer than its stated period MUST be flagged as silent.
 
@@ -214,7 +218,7 @@ AI-SDLC ranks product work with a multiplicative score of its own. This layer fo
 
 ## 17. Lineage
 
-Each part has a known ancestor. Value per unit of the constraint, and subordinating other work to it, is the theory of constraints. A protected share for research is the explore and exploit trade-off stated as a rule. A bet with a kill criterion is a real option. Goals that name their parents are strategy deployment. Bands on vital signs are statistical process control. Structural advantage is the oldest idea in strategy.
+Each part has a known ancestor, and the layer claims none of them as new. Value per unit of the constraint, rewarding what adds capacity there and discounting work upstream of it, is the theory of constraints (Goldratt & Cox, 1984). Value with the cost of waiting, divided by what the work consumes, is cost of delay and weighted shortest job first (Reinertsen, 2009). Scoring by reach, impact and confidence over effort is the family that RICE belongs to, and calibration does the work of its confidence term from the record. Shares of effort across run, grow and research follow the three horizons (Baghai et al., 1999) and the run, grow and transform split used in budgeting. Goals that name their parents, each with one measure, are strategy deployment and objectives and key results (Grove, 1983). A measure paired with a counter-measure, and money beside trust, follow the balanced scorecard (Kaplan & Norton, 1992). Working a target back through the stages of a sale is funnel capacity planning. A protected share for research is the explore and exploit trade-off stated as a rule. A bet with a kill criterion is a real option. Goals that name their parents are strategy deployment. Bands on vital signs are statistical process control. Structural advantage is the oldest idea in strategy.
 
 ## 18. What would show this layer is wrong
 

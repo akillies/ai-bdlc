@@ -1,0 +1,18 @@
+# Style for the kit. The formatter wraps code at 110 columns; a message that reads better
+# on one line may run to 120. Run `ruff format kit && ruff check kit` before proposing a change.
+line-length = 110
+target-version = "py310"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C90"]
+
+[lint.pycodestyle]
+max-line-length = 120
+
+[lint.mccabe]
+max-complexity = 18
+
+[lint.per-file-ignores]
+"tests/*" = ["E731", "B905", "B007", "E501"]
+"core/levers.py" = ["E501"]  # holds the page template
+"core/entry.py" = ["E501"]  # holds the entry file template

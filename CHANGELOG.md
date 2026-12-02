@@ -9,7 +9,7 @@ First public release.
 - One core specification, [spec/spec.md](spec/spec.md): 68 requirements, each tested or attested in the record by a named person. Compass, priority list, roles, seats and action catalogues, evaluation sets, four autonomy levels with a gate, approvals, promotion and demotion, the decision record, context and learning, rhythm and metabolism, duties to people, interfaces, conformance.
 - The Business Priority Algorithm, [spec/direction.md](spec/direction.md): 20 tested requirements. Position, targets, goals from year to week, shares of effort with a research floor, a score with six computed inputs, allocation, each lever's return, drift and pivots, signals, experiments, voice, ownership. Optional.
 - The bridge to AI-SDLC: a ladder modelled on its own, an audit export in its format, an adapter for work that crosses.
-- A reference kit in standard-library Python: a rules engine, an MCP server for agent seats and for people, a Claude Code hook, policy and AI-SDLC adapters, and packs for common roles and four lines of business.
+- A reference kit in standard-library Python: a rules engine in small modules (`kit/ARCHITECTURE.md`), an MCP server for agent seats and for people, a Claude Code hook, policy and AI-SDLC adapters, and packs for common roles and four lines of business.
 - Three ways to extend the kit without changing its core: packs, adapters and layers (`kit/EXTENDING.md`). Each business folder states its specification version and can be migrated.
 - Conformance fixtures and a requirement-to-test mapping, with a check that the specification and the mapping agree.
 - A thesis with six dated ways to be shown wrong, a primer, templates, two worked examples, five practical guides and 18 draft RFCs.

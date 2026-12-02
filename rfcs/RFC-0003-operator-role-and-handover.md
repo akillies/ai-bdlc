@@ -14,11 +14,11 @@ Every seat has an accountable person, and nobody is named as holding the system 
 1. Add an Operator to the role map: one listed person, with a stated weekly time budget and a deputy.
 2. Add a handover runbook to the kit: what to check, what to rotate, how to confirm the record is whole.
 3. Add a `recover` command that rebuilds every derived state from the folder and the record alone, and reports what cannot be rebuilt.
-4. Make conformance level 3 depend on a named operator and a handover that has been rehearsed once.
+4. Make conformance level 3 depend on a named Operator and a handover that has been rehearsed once.
 
 ## Alternatives considered
 
-Treat the operator as the owner by default. True in the smallest firms, and it hides the load. Leave it to the adopter. Set aside: the review found this to be the most likely way an adoption stalls.
+Treat the Operator as the owner by default. True in the smallest firms, and it hides the load. Leave it to the adopter. Set aside: the review found this to be the most likely way an adoption stalls.
 
 ## Effect on conformance
 

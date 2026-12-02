@@ -47,7 +47,7 @@ The Compass, the priority list, the weekly meeting and the staff statement, in a
 | Schedule | The harness's scheduled tasks, or the operating system's |
 | Metering | The model provider's usage console, with a spending cap set there |
 
-Honest effort: several days of setup by someone technical, then an hour or two a week. The weak point is that everything runs under one account on one machine. This path is what the kit supports today, and it is enough to run a first seat.
+Honest effort: several days of setup by someone technical, then an hour or two a week of technical upkeep, beside the operating time set out in the [primer](../spec/primer.md). The weak point is that everything runs under one account on one machine. This path is what the kit supports today, and it is enough to run a first seat.
 
 ### Path 2. A small cloud (about ten to two hundred)
 
@@ -122,7 +122,7 @@ An enterprise already has an authoritative system for most of what this framewor
 - Cloudflare, Agents Week 2026 recap and Agents documentation: https://blog.cloudflare.com/agents-week-in-review and https://developers.cloudflare.com/agents/
 - Amazon Bedrock AgentCore developer guide and release notes: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/release-notes.html
 - AWS Security Blog on Cedar in AgentCore Policy: https://aws.amazon.com/blogs/security/why-policy-in-amazon-bedrock-agentcore-chose-cedar-for-securing-agentic-workflows/
-- Databricks, MCPs and agent tools: https://docs.databricks.com/agents/mcp-tools/
+- Databricks, MCPs and agent tools: https://docs.databricks.com/aws/en/agents/mcp-tools
 - Google Workspace, configuring the Workspace MCP servers: https://developers.google.com/workspace/guides/configure-mcp-servers
 - Microsoft Entra Agent ID, what's new: https://learn.microsoft.com/en-us/entra/agent-id/whats-new-agent-id
 - Claude Agent SDK, hooks and permissions: https://code.claude.com/docs/en/agent-sdk/hooks

@@ -11,6 +11,7 @@ BDLC_SEAT (the seat), BDLC_HOOK_MAP (path to the map; defaults to
 The hook governs what the seat does through its tools. A harness that also gives
 the seat an ungoverned route to the file system is outside what the hook can do.
 """
+
 import hashlib
 import json
 import os
@@ -20,9 +21,33 @@ import sys
 import unicodedata
 
 KIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "bdlc.py")
-RULE_KEYS = {"tool", "path_prefix", "command", "skip", "arg_match", "category", "reach", "reversible", "correctable",
-             "stakes", "kind", "in_coverage", "data_beyond_need", "tokens"}
-PASS_ON = ("category", "reach", "reversible", "correctable", "stakes", "kind", "in_coverage", "data_beyond_need", "tokens")
+RULE_KEYS = {
+    "tool",
+    "path_prefix",
+    "command",
+    "skip",
+    "arg_match",
+    "category",
+    "reach",
+    "reversible",
+    "correctable",
+    "stakes",
+    "kind",
+    "in_coverage",
+    "data_beyond_need",
+    "tokens",
+}
+PASS_ON = (
+    "category",
+    "reach",
+    "reversible",
+    "correctable",
+    "stakes",
+    "kind",
+    "in_coverage",
+    "data_beyond_need",
+    "tokens",
+)
 
 
 def inside(path, root, fold=False):
@@ -42,7 +67,9 @@ def decide(payload, folder, seat, rules):
     tool, tin = payload.get("tool_name", ""), payload.get("tool_input") or {}
     if not isinstance(tool, str) or not isinstance(tin, dict):
         return 2, "malformed payload"
-    paths = [v for k, v in tin.items() if k in ("file_path", "path") or k.endswith("_path") or k.endswith("Path")]
+    paths = [
+        v for k, v in tin.items() if k in ("file_path", "path") or k.endswith("_path") or k.endswith("Path")
+    ]
     command = tin.get("command", "")
     if any(not isinstance(v, str) for v in paths) or not isinstance(command, str):
         return 2, "malformed path or command"
@@ -55,6 +82,7 @@ def decide(payload, folder, seat, rules):
     with open(os.path.join(folder, "seats", seat + ".json")) as f:
         if json.load(f).get("stopped"):
             return 2, "this seat is stopped."
+
     def absolute(x):
         return os.path.join(folder, x) if x and not os.path.isabs(x) else x
 
@@ -64,43 +92,69 @@ def decide(payload, folder, seat, rules):
     for x in paths:  # every path the call names is checked, whatever its argument is called
         if bad_text(x, 1024):
             return 2, "a path is too long or contains control characters"
-        if x and any(inside(absolute(x), z if os.path.isabs(z) else os.path.join(folder, z), fold=True) for z in closed):
+        if x and any(
+            inside(absolute(x), z if os.path.isabs(z) else os.path.join(folder, z), fold=True) for z in closed
+        ):
             return 2, "that location is closed to every seat."
     for r in rules:
-        if not re.fullmatch(r["tool"], tool):
+        if not matches(r, tool, tin, command, target, folder):
             continue
-        if "path_prefix" in r:
-            # Resolve links and ".." before comparing, so a path cannot climb out.
-            if not target or not inside(target, os.path.join(folder, r["path_prefix"])):
-                continue
-        if "command" in r and not re.fullmatch(r["command"], command):  # the exact string the shell would run
-            continue
-        if "arg_match" in r:  # for connector tools: match on an argument, such as a channel or a folder id
-            if not isinstance(r["arg_match"], dict) or any(
-                    not isinstance(tin.get(k), str) or not re.fullmatch(str(v), tin[k]) for k, v in r["arg_match"].items()):
-                continue
         if r.get("skip"):
             return 0, ""
-        req = {k: r[k] for k in PASS_ON if k in r}
-        # The approval a person gives is for this content and no other.
-        digest = hashlib.sha256(json.dumps(tin, sort_keys=True).encode()).hexdigest()
-        shown = json.dumps(tin, sort_keys=True, ensure_ascii=False)
-        if len(shown) > 4000:
-            return 2, "the call is too long to show a person in full. Shorten it, or write the content to a workspace file first."
-        req.update(seat=seat, action=tool, summary=f"{tool}: {raw or command}"[:200], action_hash=digest,
-                   detail="".join(c if c.isprintable() else " " for c in shown))
-        p = subprocess.run([sys.executable, KIT, "gate", folder, "--request", json.dumps(req)],
-                           capture_output=True, text=True, timeout=30)
-        if p.returncode == 0:
-            return 0, ""
-        try:
-            shadow = json.loads(p.stdout).get("decision") == "shadow"
-        except ValueError:
-            shadow = False
-        if shadow and r.get("path_prefix", "").startswith("workspace/"):
-            return 0, ""  # an Observer may write shadow output to its own workspace, and nowhere else
-        return 2, "this action may not proceed now.\n" + p.stdout
+        return ask_gate(r, folder, seat, tool, tin, raw or command)
     return 2, f"no rule covers this use of '{tool}' for this seat."
+
+
+def matches(r, tool, tin, command, target, folder):
+    """Whether one rule of the hook map covers this call."""
+    if not re.fullmatch(r["tool"], tool):
+        return False
+    # Resolve links and ".." before comparing, so a path cannot climb out.
+    if "path_prefix" in r and (not target or not inside(target, os.path.join(folder, r["path_prefix"]))):
+        return False
+    if "command" in r and not re.fullmatch(r["command"], command):  # the exact string the shell would run
+        return False
+    if "arg_match" in r:  # for connector tools: match on an argument, such as a channel or a folder id
+        wanted = r["arg_match"]
+        if not isinstance(wanted, dict):
+            return False
+        return all(isinstance(tin.get(k), str) and re.fullmatch(str(v), tin[k]) for k, v in wanted.items())
+    return True
+
+
+def ask_gate(r, folder, seat, tool, tin, subject):
+    """Put the call to the gate, with the risk figures a person wrote into the rule."""
+    req = {k: r[k] for k in PASS_ON if k in r}
+    # The approval a person gives is for this content and no other.
+    digest = hashlib.sha256(json.dumps(tin, sort_keys=True).encode()).hexdigest()
+    shown = json.dumps(tin, sort_keys=True, ensure_ascii=False)
+    if len(shown) > 4000:
+        return 2, (
+            "the call is too long to show a person in full. Shorten it, or write the content to a "
+            "workspace file first."
+        )
+    req.update(
+        seat=seat,
+        action=tool,
+        summary=f"{tool}: {subject}"[:200],
+        action_hash=digest,
+        detail="".join(c if c.isprintable() else " " for c in shown),
+    )
+    p = subprocess.run(
+        [sys.executable, KIT, "gate", folder, "--request", json.dumps(req)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if p.returncode == 0:
+        return 0, ""
+    try:
+        shadow = json.loads(p.stdout).get("decision") == "shadow"
+    except ValueError:
+        shadow = False
+    if shadow and r.get("path_prefix", "").startswith("workspace/"):
+        return 0, ""  # an Observer may write shadow output to its own workspace, and nowhere else
+    return 2, "this action may not proceed now.\n" + p.stdout
 
 
 def main():

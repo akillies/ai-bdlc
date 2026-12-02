@@ -4,7 +4,7 @@
 |:--|:--|:--|
 | Reference implementation | 0.6 | 1 December 2026 |
 
-There are three ways to add to the kit. None of them needs a change to `bdlc.py`.
+There are three ways to add to the kit. None of them needs a change to the core. How the core itself is put together is in [Architecture](ARCHITECTURE.md).
 
 | To add | Make | Where | Example |
 |---|---|---|---|
@@ -38,6 +38,24 @@ Rules a layer keeps:
 4. Every kind of record entry it writes is declared in its `RECORD_TYPES`, with a one-line description. The kit refuses an undeclared entry.
 5. It has tests, and any requirement it implements is listed in `conformance/requirements.json`.
 6. Layers load from the kit's own folder, and from any folder the operator names in the `BDLC_LAYERS` environment variable. That is how a private layer is kept outside this repository. A business folder cannot add code, and a seat must not be able to set that variable.
+
+## What a layer may call
+
+A layer receives the core as one object and does not import it. These names are kept stable within a major version, and a test fails if one goes missing:
+
+| Name | Use |
+|---|---|
+| `load(path)`, `save(path, obj)` | Read and write a JSON file |
+| `validate_file(path, schema, errs)` | Check a file against a schema in `kit/schemas/` |
+| `append(d, type, **fields)`, `read_record(d)`, `pending(rec)`, `open_asks(rec)` | Write to and read the decision record |
+| `person(d, name, action)`, `people(d)` | Check a named person; list people |
+| `seats(d)`, `seat_path(d, seat)` | List seats; find a seat's file |
+| `policy(d)`, `DEFAULT_POLICY` | The thresholds in force |
+| `now()`, `ts(text)` | The clock, and a time read from a record entry |
+| `clean(text, limit)` | Make text from a file safe to print |
+| `fail(message)` | Refuse, with one sentence a person can act on |
+
+Anything else on the object is internal and may move.
 
 ## What is stable
 

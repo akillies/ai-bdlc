@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The decision record: an append-only, hash-chained file. Everything the kit decides is written here,
+and most of what it knows is read back from here."""
+
+import datetime as dt
+import hashlib
+import json
+import os
+import sys
+
+from .base import KIT, fail, fcntl, load, now, person, ts
+from .extend import LAYERS
+
+
+def record_path(d):
+    return os.path.join(d, "record", "decisions.jsonl")
+
+
+def read_record(d):
+    p = record_path(d)
+    if not os.path.exists(p):
+        return []
+    with open(p) as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def entry_hash(e):
+    body = {k: v for k, v in e.items() if k != "hash"}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+_RECORD_TYPES = None
+
+
+def record_types():
+    """Every kind of entry the record may hold: the core's, and each layer's."""
+    global _RECORD_TYPES
+    if _RECORD_TYPES is None:
+        _RECORD_TYPES = dict(load(os.path.join(KIT, "schemas", "record-types.json"))["types"])
+        for m in LAYERS:
+            _RECORD_TYPES.update(getattr(m, "RECORD_TYPES", {}))
+    return _RECORD_TYPES
+
+
+def append(d, type_, **fields):
+    """Append one entry. Each entry carries the hash of the one before it,
+    so an edit or deletion anywhere in the file is detectable (spec §9)."""
+    if type_ not in record_types():
+        fail(
+            f"'{type_}' is not a declared kind of record entry. Declare it in "
+            "schemas/record-types.json, or in the layer's RECORD_TYPES"
+        )
+    os.makedirs(os.path.dirname(record_path(d)), exist_ok=True)
+    with open(record_path(d), "a+") as f:
+        if fcntl:
+            fcntl.flock(f, fcntl.LOCK_EX)  # one writer at a time; released when the file closes
+        f.seek(0)
+        rec = [json.loads(line) for line in f if line.strip()]
+        stamp = now().isoformat()
+        if rec and stamp < rec[-1]["ts"]:
+            stamp = rec[-1]["ts"]  # the clock stepped back; the record never does
+        e = {"id": f"r{len(rec) + 1:06d}", "ts": stamp, "type": type_}
+        e.update({k: v for k, v in fields.items() if v is not None})
+        e["prev"] = rec[-1]["hash"] if rec else ""
+        e["hash"] = entry_hash(e)
+        f.seek(0, 2)
+        f.write(json.dumps(e, sort_keys=True) + "\n")
+        f.flush()
+        anchor = os.environ.get("BDLC_ANCHOR")
+        if anchor:  # the head of the chain, kept where a seat cannot write
+            tmp = anchor + ".tmp"
+            with open(tmp, "w") as h:
+                h.write(f"{len(rec) + 1} {e['hash']}\n")
+            os.replace(tmp, anchor)
+    return e
+
+
+def verify_chain(d):
+    prev, last, rec = "", "", read_record(d)
+    for i, e in enumerate(rec):
+        if e.get("prev", "") != prev or entry_hash(e) != e.get("hash"):
+            return False, f"entry {i + 1} ({e.get('id')}) does not match the chain"
+        if e.get("id") != f"r{i + 1:06d}" or e["ts"] < last:
+            return False, f"entry {i + 1} is out of order"
+        prev, last = e["hash"], e["ts"]
+    anchor = os.environ.get("BDLC_ANCHOR")
+    if anchor:
+        if not os.path.exists(anchor):
+            return False, "the anchor file is missing"
+        with open(anchor) as h:
+            parts = h.read().split()
+        if len(parts) != 2 or not parts[0].isdigit():
+            return False, "the anchor file is unreadable"
+        n, head = parts
+        if int(n) != len(rec) or head != prev:
+            return False, "the record does not match its anchor: entries were removed or rewritten"
+        return True, "record intact and matches its anchor"
+    return (
+        True,
+        "record chain is consistent (no anchor set: removal of the latest entries would not be detected)",
+    )
+
+
+def of(rec, type_, seat=None, category=None, since=None):
+    out = []
+    for e in rec:
+        if e["type"] != type_:
+            continue
+        if seat and e.get("seat") != seat:
+            continue
+        if category and e.get("category") != category:
+            continue
+        if since and ts(e["ts"]) < since:
+            continue
+        out.append(e)
+    return out
+
+
+def recorded_levels(rec):
+    """Levels come from the record: a seat is registered at 0 or 1 and moves only
+    by a promotion or a demotion entry. The seat file is a copy."""
+    lv = {}
+    for e in rec:
+        if e["type"] == "seat_registered":
+            for c, v in e["levels"].items():
+                lv[(e["seat"], c)] = v
+        elif e["type"] == "promotion":
+            lv[(e["seat"], e["category"])] = e["to_level"]
+        elif e["type"] == "demotion":
+            for ch in e.get("changes", []):
+                lv[(e["seat"], ch["category"])] = ch["to"]
+    return lv
+
+
+def level_since(rec, seat, category):
+    """When the seat reached its current level in this category, and any cooldown,
+    read from the record and not from the seat file."""
+    since, cooldown = None, None
+    for e in rec:
+        if e["type"] == "seat_registered" and e["seat"] == seat and category in e["levels"]:
+            since = e["ts"]
+        elif e["type"] == "promotion" and e["seat"] == seat and e["category"] == category:
+            since, cooldown = e["ts"], None
+        elif e["type"] == "demotion" and e["seat"] == seat and category in e.get("categories", []):
+            since = e["ts"]
+            days = e.get("cooldown_days") or 0
+            cooldown = (ts(e["ts"]) + dt.timedelta(days=days)).isoformat() if days else None
+    return since, cooldown
+
+
+def request_hash(req):
+    return hashlib.sha256(json.dumps(req, sort_keys=True).encode()).hexdigest()
+
+
+def pending(rec):
+    """Gate entries waiting on a person, with whether a demotion has held them."""
+    resolved = {e.get("ref") for e in rec if e["type"] == "review"} | {
+        e.get("ref") for e in rec if e["type"] == "superseded"
+    }
+    out = []
+    for e in rec:
+        if e["type"] == "gate" and e.get("pending") and e["id"] not in resolved:
+            held = any(
+                x["type"] == "demotion"
+                and x["seat"] == e["seat"]
+                and x["ts"] >= e["ts"]
+                and e["category"] in x.get("categories", [])
+                for x in rec
+            )
+            released = any(x["type"] == "release" and x.get("ref") == e["id"] for x in rec)
+            out.append({**e, "held": held and not released})
+    return out
+
+
+def cmd_anchor(a):
+    """Write the head of the record to the anchor file. Use once when an anchor is
+    first set for a business that already has a record."""
+    person(a.dir, a.by, "set the anchor")
+    path = os.environ.get("BDLC_ANCHOR")
+    if not path:
+        fail("set BDLC_ANCHOR to a file path the seat cannot write, then run this again")
+    rec = read_record(a.dir)
+    os.environ.pop("BDLC_ANCHOR")
+    ok, msg = verify_chain(a.dir)
+    os.environ["BDLC_ANCHOR"] = path
+    if not ok or not rec:
+        fail("the record is not consistent, so it is not anchored: " + msg)
+    with open(path, "w") as h:
+        h.write(f"{len(rec)} {rec[-1]['hash']}\n")
+    print(f"anchored {len(rec)} entries at {path}. Every later write keeps it current.")
+
+
+def cmd_verify(a):
+    if not os.path.exists(record_path(a.dir)) or not read_record(a.dir):
+        print(f"no record found at {record_path(a.dir)}")
+        sys.exit(1)
+    ok, msg = verify_chain(a.dir)
+    print(msg)
+    sys.exit(0 if ok else 1)
+
+
+def register(cmd):
+    """This module's commands. `cmd(name, function, help)` returns an argparse parser."""
+    p = cmd("anchor", cmd_anchor, "start anchoring an existing record (set BDLC_ANCHOR first)")
+    p.add_argument("--by", required=True)
+    cmd("verify", cmd_verify, "check the decision record has not been altered")

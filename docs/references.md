@@ -10,12 +10,12 @@ Sources for statements about the outside world. Each was checked on 2026-12-01 u
 
 - AI-SDLC framework. https://github.com/ai-sdlc-framework/ai-sdlc (main branch at commit 1b3bb0d, 2026-11-30; RFC statuses in the bridge document are as of that date)
 - Cloud Security Alliance, Agentic Trust Framework (2026). https://cloudsecurityalliance.org/blog/2026/02/02/the-agentic-trust-framework-zero-trust-governance-for-ai-agents
-- Feng, McDonald and Zhang, "Levels of Autonomy for AI Agents", Knight First Amendment Institute at Columbia University (2025). https://knightcolumbia.org/content/levels-of-autonomy-for-ai-agents-1
+- Feng, McDonald and Zhang, "Levels of Autonomy for AI Agents", Knight First Amendment Institute at Columbia University (2025). https://knightcolumbia.org/research/levels-of-autonomy-for-ai-agents
 - ISO/IEC 42001:2023, Artificial intelligence management system.
 - NIST, AI Risk Management Framework (AI RMF 1.0).
 - W3C, PROV Data Model (2013). https://www.w3.org/TR/prov-dm/
 - Board of Governors of the Federal Reserve System, SR 11-7, Guidance on Model Risk Management (2011).
-- Office of the Superintendent of Financial Institutions (Canada), Guideline E-23, Model Risk Management, effective 2027-05-01. https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/draft-guideline-e-23-model-risk-management
+- Office of the Superintendent of Financial Institutions (Canada), Guideline E-23, Model Risk Management, effective 2027-05-01. https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027
 - Regulation (EU) 2024/1689 (the AI Act), as amended in 2026 by the Digital Omnibus on AI. Application dates for high-risk obligations as summarized in: https://www.orrick.com/en/Insights/2026/07/EU-AI-Act-Update-Digital-Omnibus-Finalizes-8-Compliance-Changes
 
 ## Protocols and formats
@@ -35,7 +35,7 @@ Sources for statements about the outside world. Each was checked on 2026-12-01 u
 - Alvarez & Marsal, "Redesigning operating models for agentic AI at scale" (2026). https://www.alvarezandmarsal.com/thought-leadership/redesigning-operating-models-for-agentic-ai-at-scale
 - Miessler, "The AI-native company" (2026). https://danielmiessler.com/blog/the-ai-native-company
 - Paperclip (open-source software). https://github.com/paperclipai/paperclip
-- Anthropic, Project Vend, phase two (2025). https://www.anthropic.com/news/project-vend-2
+- Anthropic, Project Vend, phase two (2025). https://www.anthropic.com/research/project-vend-2
 - OpenAI, GDPval. https://openai.com/index/gdpval
 - Mercor, APEX. https://www.mercor.com/apex/
 
@@ -54,11 +54,17 @@ Agrawal, A., Gans, J., & Goldfarb, A. (2018). *Prediction machines: The simple e
 
 Ashby, W. R. (1956). *An introduction to cybernetics*. Chapman & Hall.
 
+Baghai, M., Coley, S., & White, D. (1999). *The alchemy of growth: Practical insights for building the enduring enterprise*. Perseus.
+
 Beer, S. (1972). *Brain of the firm*. Allen Lane.
 
 Coase, R. H. (1937). The nature of the firm. *Economica, 4*(16), 386-405.
 
 Goldratt, E. M., & Cox, J. (1984). *The goal: A process of ongoing improvement*. North River Press.
+
+Grove, A. S. (1983). *High output management*. Random House.
+
+Kaplan, R. S., & Norton, D. P. (1992). The balanced scorecard: Measures that drive performance. *Harvard Business Review, 70*(1), 71-79.
 
 Kline, A. (2026, March 10). The company is the model. *The Boundary Layer*. https://alexanderkline.substack.com/p/the-company-is-the-model
 

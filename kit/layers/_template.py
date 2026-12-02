@@ -13,8 +13,10 @@ and never accepts a person's name without core.person.
 def register(core, cmd):
     """Add commands. `cmd(name, function, help)` returns an argparse parser that
     already takes the business folder as its first argument."""
+
     def hello(a):
         print(f"{len(core.people(a.dir))} listed people in {a.dir}")
+
     cmd("hello", hello, "an example command")
 
 

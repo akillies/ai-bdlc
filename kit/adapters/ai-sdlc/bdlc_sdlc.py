@@ -15,6 +15,7 @@ Only final outcomes are exported, because that format's decision field takes
 allowed, denied or overridden. The business record stays the source; the export
 is a second file and never replaces it.
 """
+
 import argparse
 import hashlib
 import json
@@ -29,6 +30,7 @@ TOOL = os.path.join(HERE, "..", "..", "bdlc.py")
 
 
 # ------------------------------------------------------------------ RFC 8785
+
 
 def _number(x):
     if isinstance(x, bool):
@@ -110,6 +112,7 @@ def verify(entries):
 
 # ------------------------------------------------------------------ record -> audit entries
 
+
 def read_record(folder):
     path = os.path.join(folder, "record", "decisions.jsonl")
     with open(path) as f:
@@ -127,28 +130,71 @@ def to_audit(e):
         details["bdlc"].update({k: req[k] for k in ("action", "action_hash", "reach", "stakes") if k in req})
         if e.get("approval"):
             details["bdlc"]["approval"] = e["approval"]
-        return dict(base, actor=f"agent/{seat}", action="execute", resource=f"category/{e.get('category')}",
-                    decision="allowed" if e["decision"] == "allow" else "denied", details=details)
+        return dict(
+            base,
+            actor=f"agent/{seat}",
+            action="execute",
+            resource=f"category/{e.get('category')}",
+            decision="allowed" if e["decision"] == "allow" else "denied",
+            details=details,
+        )
     if t == "review":
         d = {"approved": "allowed", "minor_edit": "overridden"}.get(e.get("outcome"), "denied")
         details["bdlc"].update(outcome=e.get("outcome"), ref=e.get("ref"))
-        return dict(base, actor=f"user/{by}", action="review", resource=f"seat/{seat}", decision=d, details=details)
+        return dict(
+            base, actor=f"user/{by}", action="review", resource=f"seat/{seat}", decision=d, details=details
+        )
     if t == "promotion":
-        details["bdlc"].update(category=e.get("category"), toLevel=e.get("to_level"), approvers=e.get("approvers"))
-        return dict(base, actor=f"user/{(e.get('approvers') or ['unknown'])[0]}", action="promote", resource=f"seat/{seat}",
-                    decision="allowed", details=details)
+        details["bdlc"].update(
+            category=e.get("category"), toLevel=e.get("to_level"), approvers=e.get("approvers")
+        )
+        return dict(
+            base,
+            actor=f"user/{(e.get('approvers') or ['unknown'])[0]}",
+            action="promote",
+            resource=f"seat/{seat}",
+            decision="allowed",
+            details=details,
+        )
     if t == "demotion":
         details["bdlc"].update(trigger=e.get("trigger"), changes=e.get("changes"))
-        return dict(base, actor="system/watch", action="demote", resource=f"seat/{seat}", decision="denied", details=details)
+        return dict(
+            base,
+            actor="system/watch",
+            action="demote",
+            resource=f"seat/{seat}",
+            decision="denied",
+            details=details,
+        )
     if t in ("stop", "resume"):
-        return dict(base, actor=f"user/{by}", action=t, resource=f"seat/{seat}",
-                    decision="denied" if t == "stop" else "allowed", details=details)
+        return dict(
+            base,
+            actor=f"user/{by}",
+            action=t,
+            resource=f"seat/{seat}",
+            decision="denied" if t == "stop" else "allowed",
+            details=details,
+        )
     if t == "document_approved":
         details["bdlc"].update(documentHash=e.get("hash"))
-        return dict(base, actor=f"user/{by}", action="approve", resource=f"document/{e.get('doc')}", decision="allowed", details=details)
+        return dict(
+            base,
+            actor=f"user/{by}",
+            action="approve",
+            resource=f"document/{e.get('doc')}",
+            decision="allowed",
+            details=details,
+        )
     if t == "lever":
         details["bdlc"].update(old=e.get("old"), new=e.get("new"))
-        return dict(base, actor=f"user/{by}", action="set", resource=f"lever/{e.get('lever')}", decision="allowed", details=details)
+        return dict(
+            base,
+            actor=f"user/{by}",
+            action="set",
+            resource=f"lever/{e.get('lever')}",
+            decision="allowed",
+            details=details,
+        )
     return None
 
 
@@ -170,6 +216,7 @@ def cmd_audit_verify(a):
 
 # ------------------------------------------------------------------ work items
 
+
 def yaml_str(s):
     return "'" + str(s).replace("'", "''") + "'"
 
@@ -184,27 +231,53 @@ def cmd_task(a):
         sys.exit("error: --id must look like PREFIX-123")
     title = re.sub(r"\s+", " ", item["title"]).strip()
     priority = "high" if item.get("obligation") or item.get("tier") == 1 else "medium"
-    lines = ["---", f"id: {a.id}", f"title: {yaml_str(title)}", "status: To Do", "assignee: []",
-             f"created_date: {yaml_str(item.get('sent_on', '')[:10])}", "labels:", "  - from-business", f"priority: {priority}",
-             "bdlc:", f"  key: {yaml_str(item['attribution_key'])}", f"  item: {yaml_str(item['business_item'])}"]
+    lines = [
+        "---",
+        f"id: {a.id}",
+        f"title: {yaml_str(title)}",
+        "status: To Do",
+        "assignee: []",
+        f"created_date: {yaml_str(item.get('sent_on', '')[:10])}",
+        "labels:",
+        "  - from-business",
+        f"priority: {priority}",
+        "bdlc:",
+        f"  key: {yaml_str(item['attribution_key'])}",
+        f"  item: {yaml_str(item['business_item'])}",
+    ]
     for k, name in (("compass_fit", "compassFit"), ("contribution", "contribution"), ("budget", "budget")):
         if item.get(k) is not None:
             lines.append(f"  {name}: {item[k]}")
     for k, name in (("deadline", "deadline"), ("line", "line"), ("sent_by", "sentBy")):
         if item.get(k):
             lines.append(f"  {name}: {yaml_str(item[k])}")
-    lines += ["---", "", "## Description", "", item["intent"], "",
-              "**Why (from the business).** " + f"Priority item `{item['business_item']}`, sent by {item.get('sent_by', 'the business')}. "
-              "The business fields in the front matter are context for a reader. They are not inputs to this "
-              "project's priority scoring.", ""]
+    lines += [
+        "---",
+        "",
+        "## Description",
+        "",
+        item["intent"],
+        "",
+        "**Why (from the business).** "
+        + f"Priority item `{item['business_item']}`, sent by {item.get('sent_by', 'the business')}. "
+        "The business fields in the front matter are context for a reader. They are not inputs to this "
+        "project's priority scoring.",
+        "",
+    ]
     if item.get("deadline"):
-        lines += [f"**Needed by:** {item['deadline']} (a business date; this project sets its own schedule).", ""]
+        lines += [
+            f"**Needed by:** {item['deadline']} (a business date; this project sets its own schedule).",
+            "",
+        ]
     lines += ["## Acceptance Criteria", ""]
     crit = item.get("constraints") or []
     if crit:
         lines += [f"- [ ] #{i} {c}" for i, c in enumerate(crit, 1)]
     else:
-        lines += ["- [ ] #1 TO BE WRITTEN: the business sent no testable criteria. This task is not ready until a person adds them."]
+        lines += [
+            "- [ ] #1 TO BE WRITTEN: the business sent no testable criteria. This task is not ready "
+            "until a person adds them."
+        ]
     name = f"{a.id} - {re.sub(r'[^A-Za-z0-9 ._-]', '', title).lower()[:80].strip()}.md"
     out_dir = a.out or os.path.join(a.repo, "backlog", "tasks")
     os.makedirs(out_dir, exist_ok=True)
@@ -215,7 +288,9 @@ def cmd_task(a):
         f.write("\n".join(lines) + "\n")
     print(path)
     if not crit:
-        print("note: no acceptance criteria were sent, so this task will not pass a readiness gate as written")
+        print(
+            "note: no acceptance criteria were sent, so this task will not pass a readiness gate as written"
+        )
 
 
 STATUS = {"to do": "accepted", "in progress": "in_progress", "done": "shipped"}
@@ -236,8 +311,18 @@ def cmd_status(a):
     mapped = "stopped" if blocked else STATUS.get(status.lower())
     if not mapped:
         sys.exit(f"error: status '{status}' has no mapping. Record it by hand with from-engineering")
-    args = [sys.executable, TOOL, "from-engineering", a.dir, "--key", key.strip(), "--status", mapped,
-            "--note", f"read from {os.path.basename(a.task)} (status {status})"]
+    args = [
+        sys.executable,
+        TOOL,
+        "from-engineering",
+        a.dir,
+        "--key",
+        key.strip(),
+        "--status",
+        mapped,
+        "--note",
+        f"read from {os.path.basename(a.task)} (status {status})",
+    ]
     for k in ("estimate", "readiness", "cost"):
         if getattr(a, k) is not None:
             args += ["--" + k, str(getattr(a, k))]

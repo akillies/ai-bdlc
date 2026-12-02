@@ -15,13 +15,13 @@ AI-BDLC is an open specification. Contributions are welcome from owners, operato
 | A question, or a report that something is unclear or wrong | Open an issue |
 | A correction to wording, a link or a fact | Open a pull request. Dated facts need a source |
 | Field evidence: what happened when you applied a part of the framework | Open an issue labelled `evidence`. Results that contradict the framework are as useful as results that support it |
-| A regulatory pack, a sector note or a business variation | Open a pull request against `spec/regulated.md`, naming the jurisdiction, the date checked and the sources |
+| A pack for a line of business, or a note for a sector or jurisdiction | Open a pull request under `kit/domains/` or `docs/guides/`, naming the jurisdiction, the date checked and the sources |
 | A role pack, an evaluation set or a worked example | Open a pull request under `examples/` or `templates/`. Use fictional firms and data |
 | A change to a normative requirement | Write an RFC (see below) |
 
 ## RFCs
 
-A change to anything marked MUST, SHOULD or MAY, to a principle in the Charter, or to a part shared with AI-SDLC goes through an RFC.
+A change to anything marked MUST, SHOULD or MAY, or to a part shared with AI-SDLC, goes through an RFC.
 
 1. Copy [the RFC template](../rfcs/RFC-0000-template.md) to a new numbered file.
 2. State the problem, the proposal, the alternatives considered, the effect on conformance, and the effect on [spec/ai-sdlc-bridge.md](../spec/ai-sdlc-bridge.md) if any.
@@ -36,6 +36,17 @@ A change to anything marked MUST, SHOULD or MAY, to a principle in the Charter, 
 - Normative statements use MUST, SHOULD and MAY.
 - No real client, employer or personal data, anywhere.
 - Name third-party products only where needed, with the date checked.
+
+## Code
+
+The kit uses the standard library only; a change that needs a dependency to run is declined. Before proposing a change to the kit:
+
+```
+python3 -m unittest discover kit/tests
+ruff format kit && ruff check kit
+```
+
+`ruff` is a contributor's tool and is not needed to run the kit. Its settings are in `kit/ruff.toml`. A new module of the core imports only from modules beneath it ([architecture](../kit/ARCHITECTURE.md)).
 
 ## Conduct
 

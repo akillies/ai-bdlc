@@ -47,8 +47,7 @@
           "minimum": 0
         },
         "cash": {
-          "type": "number",
-          "minimum": 0
+          "type": "number"
         },
         "runway_floor_months": {
           "type": "number",
@@ -59,6 +58,18 @@
           "exclusiveMinimum": 0
         },
         "hour_cost": {
+          "type": "number",
+          "minimum": 0
+        },
+        "required_profit": {
+          "type": "number",
+          "minimum": 0
+        },
+        "debt_service": {
+          "type": "number",
+          "minimum": 0
+        },
+        "recurring_revenue": {
           "type": "number",
           "minimum": 0
         }

@@ -2,7 +2,7 @@
 
 Proposed changes to normative requirements. See [../../CONTRIBUTING.md](../.github/CONTRIBUTING.md) for the process and [RFC-0000-template.md](RFC-0000-template.md) for the format.
 
-No RFCs have been filed yet.
+Eighteen proposals are open. All are drafts by the maintainer, and none has yet been accepted.
 
 ## Open proposals
 

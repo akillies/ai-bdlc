@@ -1,0 +1,213 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Checks across the whole business folder: every file against its schema, and the rules that span files."""
+
+import glob
+import os
+import sys
+
+from .base import SPEC_VERSION, load, people, policy, seat_path
+from .extend import core, each
+from .record import read_record, recorded_levels, verify_chain
+from .schemas import validate_file
+
+
+def cmd_validate(a):
+    errs = validate(a.dir)
+    for e in errs:
+        print("  " + e)
+    if errs:
+        print(f"{len(errs)} problem(s)")
+    else:
+        n = waiting_fields(a.dir)
+        print(
+            "valid"
+            + (f". {n} item(s) still wait for a person to fill in or approve: run `conformance`" if n else "")
+        )
+    sys.exit(1 if errs else 0)
+
+
+def waiting_fields(d):
+    n = 0
+    comp = load(os.path.join(d, "COMPASS.json"))
+    n += (not comp["approval"].get("approved_by")) + (not comp["why_we_exist"].get("text"))
+    n += not load(os.path.join(d, "BOUNDARIES.json"))["approval"].get("approved_by")
+    for p in glob.glob(os.path.join(d, "roles", "*.json")):
+        if not p.endswith("role-map.json"):
+            n += not load(p).get("approval", {}).get("approved_by")
+    for p in glob.glob(os.path.join(d, "evaluations", "*.json")):
+        s = load(p)
+        n += (not s["standard"]) + (not s["cases"])
+    return int(n)
+
+
+def validate(d):
+    """Every file against its schema, then the rules that span files. Returns a list of problems."""
+    errs = []
+    validate_file(os.path.join(d, "COMPASS.json"), "compass", errs)
+    validate_file(os.path.join(d, "BOUNDARIES.json"), "boundaries", errs)
+    pri = validate_file(os.path.join(d, "PRIORITIES.json"), "priorities", errs)
+    rm = validate_file(os.path.join(d, "roles", "role-map.json"), "role-map", errs)
+    if not rm:
+        return errs
+    names = {p["name"] for p in rm["people"]}
+    role_ids = {r["id"] for r in rm["roles"]}
+    check_role_map(d, rm, names, errs)
+    check_role_packs(d, role_ids, errs)
+    sets = check_evaluation_sets(d, names, errs)
+    check_seats(d, names, role_ids, sets, errs)
+    check_actions(d, errs)
+    check_priorities(d, pri, errs)
+    check_register(d, errs)
+    check_version(d, errs)
+    for fn in each("validate"):
+        fn(core(), d, errs)
+    ok, msg = verify_chain(d)
+    if not ok:
+        errs.append("record: " + msg)
+    return errs
+
+
+def files(d, folder):
+    return sorted(glob.glob(os.path.join(d, folder, "*.json")))
+
+
+def check_role_map(d, rm, names, errs):
+    for doc, who in rm.get("approvers", {}).items():
+        for name in who:
+            if name not in names:
+                errs.append(f"role-map: '{name}' is named to approve {doc} and is not a listed person")
+    seat_ids = {os.path.basename(p)[:-5] for p in files(d, "seats")}
+    for r in rm["roles"]:
+        # spec §6: every seat reports to a person, never only to a seat
+        if r["reports_to"] and r["reports_to"] not in names:
+            errs.append(
+                f"role-map: role '{r['id']}' reports to '{r['reports_to']}', who is not a listed person"
+            )
+        for h in r["held_by"]:
+            if h not in names and h not in seat_ids:
+                errs.append(
+                    f"role-map: role '{r['id']}' is held by '{h}', who is neither a person nor a seat"
+                )
+
+
+def check_role_packs(d, role_ids, errs):
+    for p in files(d, "roles"):
+        if os.path.basename(p) == "role-map.json":
+            continue
+        pack = validate_file(p, "role-pack", errs)
+        if pack and pack.get("role") not in role_ids:
+            errs.append(f"{os.path.basename(p)}: role '{pack.get('role')}' is not in the role map")
+
+
+def check_evaluation_sets(d, names, errs):
+    """Returns the sets by category, for the seat check that follows."""
+    sets = {}
+    for p in files(d, "evaluations"):
+        s = validate_file(p, "evaluation-set", errs)
+        if not s:
+            continue
+        n = os.path.basename(p)
+        sets[s["category"]] = s
+        if s["owner"] not in names:
+            errs.append(f"{n}: owner '{s['owner']}' is not a listed person")
+        if not s["cases"]:
+            continue
+        if not any(c["kind"] == "boundary" for c in s["cases"]):
+            errs.append(f"{n}: no boundary case (spec §7)")
+        if not s["must_never_fail"]:
+            errs.append(f"{n}: no must-never-fail entry (spec §7)")
+        if not any(c["held_back"] for c in s["cases"]):
+            errs.append(f"{n}: no cases held back (spec §7)")
+    return sets
+
+
+def check_seats(d, names, role_ids, sets, errs):
+    levels = recorded_levels(read_record(d))
+    for p in files(d, "seats"):
+        s = validate_file(p, "seat", errs)
+        if not s:
+            continue
+        n = os.path.basename(p)
+        if s["role"] not in role_ids:
+            errs.append(f"{n}: role '{s['role']}' is not in the role map")
+        if s["accountable_person"] not in names:
+            errs.append(f"{n}: accountable person '{s['accountable_person']}' is not a listed person")
+        for cat, c in s["categories"].items():
+            rl = levels.get((s["id"], cat))
+            if rl is None:
+                errs.append(
+                    f"{n}: '{cat}' is not in the record. Run `register` (a seat starts at Level 0 or 1)"
+                )
+            elif rl != c["level"]:
+                errs.append(
+                    f"{n}: '{cat}' says level {c['level']} but the record says {rl}. "
+                    "Levels change only by promotion or demotion"
+                )
+            if c["level"] >= 2 and c.get("evaluation_set") not in sets:
+                errs.append(f"{n}: '{cat}' is at level {c['level']} with no evaluation set (spec §7)")
+            if c["level"] > c.get("max_level", 3):
+                errs.append(f"{n}: '{cat}' is above its cap of level {c['max_level']}")
+
+
+def check_actions(d, errs):
+    for p in files(d, "actions"):
+        catalogue = validate_file(p, "actions", errs)
+        sid = os.path.basename(p)[:-5]
+        if not catalogue or not os.path.exists(seat_path(d, sid)):
+            continue
+        cats = load(seat_path(d, sid))["categories"]
+        action_names = [x["name"] for x in catalogue["actions"]]
+        if len(action_names) != len(set(action_names)):
+            errs.append(f"actions/{sid}.json: action names must be unique")
+        for x in catalogue["actions"]:
+            if x["category"] not in cats:
+                errs.append(f"actions/{sid}.json: '{x['name']}' names a category the seat does not have")
+            if x.get("correctable") and x["reach"] != "one_client":
+                errs.append(
+                    f"actions/{sid}.json: '{x['name']}' is marked correctable but does not go to one client"
+                )
+
+
+def check_priorities(d, pri, errs):
+    if not pri:
+        return
+    tj = policy(d)["team_judgment_bound"]
+    for it in pri["items"]:
+        if abs(it.get("team_judgment", 0)) > tj:
+            errs.append(f"PRIORITIES: '{it['id']}' team judgment is outside ±{tj} (spec §5)")
+        if it.get("proposed_by") and it.get("proposed_by") == it.get("scored_by"):
+            errs.append(f"PRIORITIES: '{it['id']}' was scored by its proposer (spec §5)")
+        if it.get("team_judgment") and not it.get("scored_by"):
+            errs.append(
+                f"PRIORITIES: '{it['id']}' carries a team judgment and does not say who gave it (spec §5)"
+            )
+        if it.get("tier") == 3 and not it.get("parked_reason"):
+            errs.append(f"PRIORITIES: '{it['id']}' is parked without a reason (spec §5)")
+
+
+def check_register(d, errs):
+    if not os.path.exists(os.path.join(d, "REGISTER.json")):
+        return
+    reg = validate_file(os.path.join(d, "REGISTER.json"), "register", errs)
+    for x in (reg or {}).get("entries", []):
+        if x["owner"] not in people(d):
+            errs.append(
+                f"REGISTER: {x['kind']} '{x['id']}' is owned by '{x['owner']}', who is not a listed person"
+            )
+
+
+def check_version(d, errs):
+    mark = os.path.join(d, "bdlc.json")
+    if not os.path.exists(mark):
+        return
+    made_for = load(mark)["specification"]
+    if tuple(map(int, made_for.split("."))) > tuple(map(int, SPEC_VERSION.split("."))):
+        errs.append(
+            f"this folder was made for specification {made_for}, newer than this kit ({SPEC_VERSION}). "
+            "Update the kit"
+        )
+
+
+def register(cmd):
+    """This module's commands. `cmd(name, function, help)` returns an argparse parser."""
+    cmd("validate", cmd_validate, "check every file against the schemas and the cross-file rules")

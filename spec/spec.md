@@ -65,7 +65,7 @@ A business is described by resources: plain files in one folder, each with a sch
 
 - **R-RES-1 (T).** An implementation MUST reject a resource that does not validate against its schema.
 - **R-RES-2 (T).** A change to a governed resource MUST keep the version it replaces, MUST clear any approval the resource carried, and MUST be written to the record with who made it.
-- **R-RES-3 (T).** An approval MUST name a listed person and MUST be recorded with a hash of the resource as approved. A seat MUST NOT approve a resource.
+- **R-RES-3 (T).** An approval MUST name a listed person and MUST be recorded with a hash of the resource as approved. A seat MUST NOT approve a resource. A business with more than one person SHOULD name, in the role map, who may approve each governed document, and where it has, an approval by anyone else MUST be refused.
 - **R-RES-4 (T).** A pack (§15) MUST only add what is missing. It MUST NOT overwrite a resource that exists.
 
 ## 4. Compass
@@ -84,19 +84,19 @@ One list ranks work across every function.
 
 ```
 priority = compass_fit × value × capacity × environment × (1 + team_judgment)
-value    = contribution + urgency over the horizon, divided by the units of the
-           binding constraint the item consumes, where the constraint is known
+value    = contribution + cost of delay, divided by the units of the binding
+           constraint the item consumes, where the constraint is known
 ```
 
 Where the [direction layer](direction.md) is in use, further factors computed from the record multiply this score: customer voice, market force, advantage, focus on the constraint, the load on the item's owner, and the proposer's calibration.
 
-Contribution is expected net value in the business's currency: cash in less cash out, weighted by likelihood and discounted. It is not the accounting term contribution margin.
+Contribution is expected net value in the business's currency: cash in less cash out, weighted by likelihood and discounted. It is not the accounting term contribution margin. Cost of delay is what each week of waiting loses, over the weeks the item would wait if it were not started now (suggested: four). It is stated only where waiting destroys value the contribution figure does not already carry.
 
 - **R-PRI-1 (T).** The combination MUST be multiplicative. An item with a Compass fit of zero or a capacity of zero MUST be parked whatever its value.
 - **R-PRI-2 (T).** Legal, regulatory and contractual obligations MUST be scheduled ahead of ranked work.
-- **R-PRI-3 (T).** Team judgment MUST be bounded (suggested ±0.3). The proposer of an item MUST NOT be its scorer.
+- **R-PRI-3 (T).** Team judgment MUST be bounded (suggested ±0.3). An item that carries a team judgment MUST name who gave it, and the proposer of an item MUST NOT be its scorer.
 - **R-PRI-4 (T).** Where an item states the units of the binding constraint it consumes, value MUST be divided by them, so the list ranks by yield per scarce unit.
-- **R-PRI-5 (T).** A business without the records the formula needs MUST use the tiered list: must do, fits the Compass, parked. It MUST NOT estimate inputs it has not recorded.
+- **R-PRI-5 (T).** A business without the records the formula needs MUST use the tiered list: must do, fits the Compass, parked. It MUST NOT use a computed input the record does not support. A forecast of value is stated by a person, with its evidence. An item whose value is zero or less MUST be parked.
 - **R-PRI-6 (T).** A parked item MUST carry its reason.
 - **R-PRI-7 (T).** The list MUST be reviewed at least weekly and the review signed by a listed person, with one money figure and one trust figure.
 
@@ -300,12 +300,12 @@ Return on compute is a flag. Whether a seat pays is judged against a baseline ta
 
 These requirements bind the business. No tool can test them, so each is met by a named person's attestation in the record, and that person answers for it.
 
-- **R-PPL-1 (A).** Everyone whose work a seat touches MUST be told which seats operate, what they may do, what is recorded and why.
+- **R-PPL-1 (A).** Everyone whose work a seat touches MUST be told, before a seat first observes that work, which seats operate, what they may do, what is recorded and why.
 - **R-PPL-2 (A).** Before the first seat acts, the business MUST tell its people how it intends to treat the roles the change affects.
 - **R-PPL-3 (A).** What the record shows about an individual MUST be used only to run the process. It MUST NOT be used to rate, pay, promote, discipline or dismiss.
 - **R-PPL-4 (A).** The effect on people's privacy MUST be assessed, and any notice or consultation the business owes MUST be completed, before the record covers work that people do.
 - **R-PPL-5 (A).** Knowledge captured from people MUST be captured with their informed agreement and credited to them.
-- **R-PPL-6 (T).** A business MUST NOT be reported at adoption level 2 or above until each of these has been attested.
+- **R-PPL-6 (T).** Each of these duties falls due at the time it states. An implementation cannot see whether a duty was met on time, so it MUST NOT report a business at adoption level 2 or above until a listed person has attested to each.
 
 The framework is rails for agents. Its aim is that the owner, and the person in each role, come out holding the judgment nobody else can supply. A [statement to staff](../templates/staff-statement.md) is in the templates.
 

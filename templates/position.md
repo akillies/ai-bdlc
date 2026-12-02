@@ -24,6 +24,7 @@ For each: is it structural (a competitor cannot copy it quickly) or temporary, w
 - What the business costs to run for a year
 - Cash, and the fewest months of runway you will accept
 - The average sale
+- Where they apply: the profit the business needs each year, what it pays its lenders each year, and the revenue that repeats without being sold again
 - What an hour of your people's time costs
 
 ## The chain

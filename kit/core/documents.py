@@ -1,0 +1,368 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Governed documents: read, replaced, signed and attested by named people, with every change recorded."""
+
+import glob
+import hashlib
+import json
+import os
+import re
+import sys
+
+from .base import KIT, clean, fail, load, now, person, save, today
+from .record import append, read_record
+from .schemas import check
+
+
+def doc_ref(d, ref):
+    """Every governed document is reached the same way: a short reference, a file,
+    a schema, and whether it carries a person's approval."""
+    kind, _, name = ref.partition(":")
+    table = {
+        "compass": ("COMPASS.json", "compass", True),
+        "boundaries": ("BOUNDARIES.json", "boundaries", True),
+        "priorities": ("PRIORITIES.json", "priorities", False),
+        "lines": ("lines.json", "lines", False),
+        "role-map": (os.path.join("roles", "role-map.json"), "role-map", False),
+        "policy": ("policy.json", "policy", False),
+        "plan": ("PLAN.json", "plan", True),
+        "position": ("POSITION.json", "position", True),
+        "voice": ("VOICE.json", "voice", True),
+        "signals": ("SIGNALS.json", "signals", False),
+        "experiments": ("EXPERIMENTS.json", "experiments", False),
+    }
+    named = {
+        "role": ("roles", "role-pack", True),
+        "evalset": ("evaluations", "evaluation-set", False),
+        "actions": ("actions", "actions", False),
+    }
+    if kind in table and not name:
+        rel, schema, approved = table[kind]
+    elif kind in named and re.fullmatch(r"[A-Za-z0-9._-]+", name or ""):
+        folder, schema, approved = named[kind]
+        rel = os.path.join(folder, name + ".json")
+    else:
+        fail(
+            "unknown document. Use compass, boundaries, priorities, plan, voice, signals, experiments, "
+            "lines, role-map, "
+            "policy, role:<id>, evalset:<category> or actions:<seat>"
+        )
+    return os.path.join(d, rel), rel, schema, approved
+
+
+def file_hash(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def cmd_get(a):
+    path, rel, _, _ = doc_ref(a.dir, a.doc)
+    if not os.path.exists(path):
+        fail(f"{rel} does not exist yet")
+    with open(path) as f:
+        print(f.read())
+
+
+def cmd_put(a):
+    """Replace a governed document. The new content is checked against its schema,
+    the version it replaces is kept under history/, any approval is cleared so a
+    person must approve again, and the change is written to the record."""
+    d = a.dir
+    person(d, a.by, "change a governed document")
+    path, rel, schema, approved = doc_ref(d, a.doc)
+    try:
+        if a.file:
+            with open(a.file) as f:
+                new = json.load(f)
+        else:
+            new = json.load(sys.stdin)
+    except ValueError as e:
+        fail(f"the new content is not valid JSON ({e})")
+    errs = []
+    check(new, load(os.path.join(KIT, "schemas", schema + ".schema.json")), rel, errs)
+    if schema == "evaluation-set":
+        for c in new.get("cases", []):
+            if c.get("origin") in ("synthetic", "redacted") and not c.get("origin_note"):
+                errs.append(
+                    f"{rel}: case '{c.get('id')}' is {c['origin']} and needs an origin_note naming the "
+                    "real work it stands for"
+                )
+    if errs:
+        fail("not saved:\n  " + "\n  ".join(errs))
+    if rel == os.path.join("roles", "role-map.json") and os.path.exists(path):
+        before, after = ({p["name"] for p in x["people"]} for x in (load(path), new))
+        if before != after:
+            fail("add or remove people with the `people` command, so that approvals and seats are handled")
+    if schema == "seat":
+        fail("seat files change only by promotion, demotion and levers")
+    old_hash = None
+    if os.path.exists(path):
+        old_hash = file_hash(path)
+        n = len(glob.glob(os.path.join(d, "history", rel + ".v*"))) + 1
+        os.makedirs(os.path.dirname(os.path.join(d, "history", rel)), exist_ok=True)
+        os.replace(path, os.path.join(d, "history", f"{rel}.v{n}"))  # superseded, never deleted
+    if approved:
+        new["approval"] = {"approved_by": "", "approved_on": ""}
+    if schema == "compass" and old_hash:
+        new["version"] = int(new.get("version", 1)) + 1
+    save(path, new)
+    e = append(
+        d, "document_changed", doc=a.doc, by=a.by, reason=a.reason, replaced=old_hash, hash=file_hash(path)
+    )
+    if schema == "compass" and compass_gaps(new):
+        print(
+            f"{e['id']}: saved. It cannot be signed yet. Still empty: " + ", ".join(compass_gaps(new)) + "."
+        )
+        return
+    print(f"{e['id']}: saved {rel}." + (" It now waits for approval: `sign`." if approved else ""))
+
+
+def cmd_compass(a):
+    """Write the Compass from six plain answers, without editing a file by hand."""
+    d = a.dir
+    person(d, a.by, "write the Compass")
+    path = os.path.join(d, "COMPASS.json")
+    c = load(path)
+    if a.why:
+        c["why_we_exist"]["text"] = a.why
+    if a.who:
+        c["who_we_serve_best"]["traits"] = a.who
+    if a.offer:
+        c["what_we_offer"]["offers"] = [{"name": x} for x in a.offer]
+    if a.wont:
+        c["what_we_will_not_do"]["items"] = a.wont
+    if a.bet:
+        bets = []
+        for b in a.bet:
+            text, _, kill = b.partition("|")
+            if not kill.strip():
+                fail('each --bet is "the bet | what would tell you it has failed"')
+            bets.append({"bet": text.strip(), "kill_criterion": kill.strip()})
+        c["where_we_are_heading"]["bets"] = bets
+    if a.money_measure:
+        c["how_we_know"]["money_measure"] = a.money_measure
+    if a.trust_measure:
+        c["how_we_know"]["trust_measure"] = a.trust_measure
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        json.dump(c, f)
+    a.doc, a.file, a.reason = "compass", f.name, a.reason
+    try:
+        cmd_put(a)
+    finally:
+        os.unlink(f.name)
+
+
+def compass_gaps(c):
+    gaps = []
+    if not c["why_we_exist"].get("text"):
+        gaps.append("why we exist")
+    if not c["who_we_serve_best"].get("traits"):
+        gaps.append("who we serve best")
+    if not c["what_we_offer"].get("offers"):
+        gaps.append("what we offer")
+    if not c["what_we_will_not_do"].get("items"):
+        gaps.append("what we will not do")
+    if not c["where_we_are_heading"].get("bets"):
+        gaps.append("where we are heading")
+    if not (c["how_we_know"].get("money_measure") and c["how_we_know"].get("trust_measure")):
+        gaps.append("how we know it is working")
+    return gaps
+
+
+def cmd_sign(a):
+    """A named person approves a governed document as it stands. The approval is
+    written into the file and into the record with the file's hash, so a later
+    edit is distinguishable from what was approved."""
+    d = a.dir
+    person(d, a.by, "approve a document")
+    if a.doc == "priorities":  # the weekly review (spec §5)
+        path = os.path.join(d, "PRIORITIES.json")
+        pri = load(path)
+        pri["reviewed_by"], pri["reviewed_on"] = a.by, today().isoformat()
+        for k in ("money", "trust", "hours"):
+            if getattr(a, k) is not None:
+                pri["scoreboard"][k] = getattr(a, k)
+        save(path, pri)
+        e = append(d, "priorities_reviewed", by=a.by, scoreboard=pri["scoreboard"], hash=file_hash(path))
+        print(f"{e['id']}: priority list reviewed by {a.by}")
+        return
+    path, rel, schema, approved = doc_ref(d, a.doc)
+    if not approved:
+        fail(f"{rel} does not carry an approval. Change it with `put`; the change is recorded")
+    named = load(os.path.join(d, "roles", "role-map.json")).get("approvers", {}).get(a.doc.partition(":")[0])
+    if named and a.by not in named:
+        fail(f"{rel} is approved by {' or '.join(named)}, as the role map states")
+    doc = load(path)
+    if schema == "compass" and compass_gaps(doc):
+        fail(
+            "the Compass cannot be signed yet. Still empty: "
+            + ", ".join(compass_gaps(doc))
+            + ". Fill them with `compass`"
+        )
+    if schema == "boundaries" and a.mechanism:
+        doc["enforced_outside_agent"] = {"enforced": True, "mechanism": a.mechanism, "attested_by": a.by}
+    doc["approval"] = {"approved_by": a.by, "approved_on": today().isoformat(), "reason": a.reason or ""}
+    save(path, doc)
+    e = append(d, "document_approved", doc=a.doc, by=a.by, hash=file_hash(path), reason=a.reason)
+    print(f"{e['id']}: {rel} approved by {a.by}")
+    if schema == "compass":
+        print(f'This is now what every seat reads first: "{clean(doc["why_we_exist"]["text"], 200)}"')
+
+
+ATTESTATIONS = {
+    "staff-told": (
+        "Everyone whose work a seat touches has been told which seats operate, what they may do, what is "
+        "recorded and why (or the business has no staff)"
+    ),
+    "roles-statement": "The business has told its people how it intends to treat roles the change affects",
+    "record-not-for-rating": (
+        "What the record shows about an individual is used only to run the process, never to rate, "
+        "pay, promote, discipline or dismiss"
+    ),
+    "privacy-and-consultation": (
+        "The effect on people's privacy has been assessed, and any notice or consultation the "
+        "business owes has been completed"
+    ),
+    "knowledge-with-consent": (
+        "Knowledge captured from people is captured with their informed agreement and credited to them"
+    ),
+}
+
+
+PRACTICES = {
+    "core-changes-reviewed": (
+        "A change to a core field of the Compass is reviewed by every owner the business names"
+    ),
+    "account-owners-named": (
+        "Each client has one account owner of record, and someone is named to decide when lines collide"
+    ),
+    "errors-become-cases": (
+        "Every reversal, complaint or error a person catches is added to that category's evaluation set"
+    ),
+    "metering-independent": (
+        "Token and spend figures come from the provider's meter or a gateway, "
+        "and never from a seat's own report"
+    ),
+    "zones-enforced": "Zones are enforced outside the agent, by the mechanism stated in the boundaries",
+}
+
+
+def cmd_attest(a):
+    """Some requirements bind the business and cannot be tested by a tool. A named
+    person attests to each, in the record, and answers for it."""
+    d = a.dir
+    if a.what == "list":
+        got = {e["what"]: e for e in read_record(d) if e["type"] == "attestation"}
+        for title, table in (
+            ("Owed to people (needed for adoption level 2)", ATTESTATIONS),
+            ("Practices", PRACTICES),
+        ):
+            print(title)
+            for k, text in table.items():
+                e = got.get(k)
+                print(
+                    f"  [{'ok' if e else '--'}] {k}: {text}"
+                    + (f"  (attested by {e['by']}, {e['ts'][:10]})" if e else "")
+                )
+        return
+    person(d, a.by, "attest")
+    table = {**ATTESTATIONS, **PRACTICES}
+    if a.what not in table:
+        fail("unknown attestation. Run `attest <folder> list`")
+    e = append(d, "attestation", what=a.what, statement=table[a.what], by=a.by, note=a.note)
+    print(f"{e['id']}: {a.by} attests: {table[a.what]}")
+
+
+def cmd_ontology(a):
+    """spec §9: the ontology grows by approval. A seat or a person may
+    propose a kind. Only a listed person approves, adapts or retires one."""
+    d = a.dir
+    path = os.path.join(d, "ONTOLOGY.json")
+    onto = load(path)
+    kinds = {k["kind"]: k for k in onto["kinds"]}
+    if a.action == "list":
+        for k in onto["kinds"]:
+            m = "; ".join(f"{r} {', '.join(v)}" for r, v in k.get("match", {}).items())
+            print(f"  {k['status']:<10} {k['kind']:<16} {m}")
+        return
+    if not a.kind:
+        fail("--kind is required")
+    if a.action == "propose":
+        if a.kind in kinds:
+            fail("that kind already exists")
+        onto["kinds"].append(
+            {
+                "kind": a.kind,
+                "match": {"close": a.close_match or []},
+                "relates": {},
+                "status": "proposed",
+                "proposed_by": a.by,
+                "proposed_on": now().isoformat(),
+            }
+        )
+    else:
+        person(d, a.by, "approve or retire a kind")
+        if a.kind not in kinds:
+            fail("no such kind")
+        kinds[a.kind]["status"] = "approved" if a.action == "approve" else "retired"
+        kinds[a.kind]["decided_by"], kinds[a.kind]["decided_on"] = a.by, now().isoformat()
+        if a.replaced_by:
+            kinds[a.kind]["replaced_by"] = a.replaced_by
+        if a.close_match:
+            kinds[a.kind].setdefault("match", {})["close"] = a.close_match
+    save(path, onto)
+    e = append(d, "ontology", action=a.action, kind=a.kind, by=a.by)
+    print(f"{e['id']}: {a.action} {a.kind}")
+
+
+def register(cmd):
+    """This module's commands. `cmd(name, function, help)` returns an argparse parser."""
+    p = cmd(
+        "ontology", cmd_ontology, "list, propose, approve or retire a kind of thing the business knows about"
+    )
+    p.add_argument("action", choices=["list", "propose", "approve", "retire"])
+    p.add_argument("--kind")
+    p.add_argument("--by")
+    p.add_argument(
+        "--close-match", action="append", help="a term in an open vocabulary with nearly the same meaning"
+    )
+    p.add_argument("--replaced-by")
+    p = cmd("compass", cmd_compass, "write the Compass from six plain answers")
+    p.add_argument("--by", required=True)
+    p.add_argument("--why", help="why we exist: what you do for clients that matters")
+    p.add_argument("--who", action="append", help="who we serve best: one trait per use")
+    p.add_argument("--offer", action="append", help="what we offer: one offer per use")
+    p.add_argument("--wont", action="append", help="what we will not do: one per use")
+    p.add_argument(
+        "--bet", action="append", help='where we are heading: "the bet | what would tell you it has failed"'
+    )
+    p.add_argument("--money-measure")
+    p.add_argument("--trust-measure")
+    p.add_argument("--reason")
+    p = cmd("get", cmd_get, "print a governed document")
+    p.add_argument("doc")
+    p = cmd(
+        "put",
+        cmd_put,
+        "replace a governed document: checked, versioned, recorded, and waiting for approval again",
+    )
+    p.add_argument("doc")
+    p.add_argument("--file", help="the new content as JSON; read from standard input if omitted")
+    p.add_argument("--by", required=True)
+    p.add_argument("--reason")
+    p = cmd(
+        "sign",
+        cmd_sign,
+        "a named person approves a document as it stands, or signs off the weekly priority review",
+    )
+    p.add_argument("doc")
+    p.add_argument("--by", required=True)
+    p.add_argument("--reason")
+    p.add_argument("--mechanism", help="for boundaries: how zones are enforced outside the agent")
+    for f in ("money", "trust", "hours"):
+        p.add_argument("--" + f, type=float, help="for priorities: this week's scoreboard figure")
+    p = cmd("attest", cmd_attest, "a named person attests to an obligation no tool can test")
+    p.add_argument("what")
+    p.add_argument("--by")
+    p.add_argument("--note")

@@ -63,16 +63,18 @@ Definitions of the terms the core documents use. Terms used only in a guide or a
 | **Task category** | One kind of recurring task within a role, narrow enough to have its own evaluation set. Autonomy is earned per category. |
 | **Routine** | A recurring task of a role, placed on the calendar, with a playbook and a token budget. |
 | **Fact** | A statement the business treats as settled, approved by a person, carrying its source and four times: valid from, valid to, recorded, superseded. |
-| **Signal** | An observation from outside or inside the business, with source and date, before anyone has judged it. Signals feed the environment input, the trust account and the demand picture. |
+| **Signal** | An observation from outside or inside the business, with source and date, before anyone has judged it. Signals feed the market force input, the trust figure and the demand picture. |
 | **Lesson** | A person's correction of a seat's work, with its reason, held as proposed until a person accepts it into guidance. |
 | **Boundaries file** (zones) | The file that says what seats may read, where they may write and what is never opened. See [the specification](spec.md) |
 | **Working knowledge** | The file of durable facts and corrections every seat reads at the start of work. Part of the company memory. |
 | **Position** | The approved statement of where the business stands: its value proposition, advantages, market, economics and selling chain. See [direction.md](direction.md) §4. |
 | **Mode** | Survive, sustain or grow, derived from the position. |
 | **Selling chain** | The stages a sale passes through, each with a lever, a capacity and the share that passes on. |
-| **Constraint** | The stage of the chain whose required volume is highest against its capacity. |
+| **Constraint** | The stage of the chain whose required volume is highest against its capacity. It is binding when that volume is more than the stage can handle. |
+| **Cost of delay** | What each week of waiting loses, counted over the weeks an item would wait if not started now. |
+| **Calibration** | The ratio of what a proposer's past forecasts realized to what they promised. It corrects a forecast for that habit. |
 | **Lever** | A kind of effort the business can direct: product, service, marketing, sales, delivery, operations or research. |
-| **Portfolio** | One of four shares of effort set before ranking: run, grow, research and reserve. |
+| **Portfolio** | One of four shares of effort set before ranking: run, grow, research and reserve. A share is a budget, and each portfolio has its own ranking. |
 | **Goal** | An outcome at a horizon of a year, quarter, month or week, with an owner, a measure and a parent. |
 | **Drift** | The gap between the share of effort intended for a goal and the share spent. |
 | **Pivot** | A recorded decision to move intended effort from one goal to another. |

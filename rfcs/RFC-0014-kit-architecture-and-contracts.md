@@ -7,7 +7,7 @@
 
 ## Problem
 
-The kit will be extended, by its maintainer and by others. Today most of it is one file of about three thousand lines, and nothing says which parts a builder may rely on. The MCP server calls the command line and reads its text output, so a change in wording can break a tool. A business folder made by one version carries no marker that a later version can use to bring it forward. Someone who builds a connector, a new layer or a second implementation has no stable surface to build against.
+The kit will be extended, by its maintainer and by others. At the time of writing most of it was one file of about three thousand lines, and nothing said which parts a builder may rely on. The MCP server calls the command line and reads its text output, so a change in wording can break a tool. A business folder made by one version carries no marker that a later version can use to bring it forward. Someone who builds a connector, a new layer or a second implementation has no stable surface to build against.
 
 ## Proposal
 
@@ -17,6 +17,10 @@ The kit will be extended, by its maintainer and by others. Today most of it is o
 4. **Split the kit along its seams.** Record, documents, gate, autonomy, learning and controls become modules, each loaded the way the direction layer already is: a module registers its commands, its validation and its checks.
 5. **Three ways to extend, documented.** A pack adds roles, kinds of task and vocabulary. An adapter connects the kit to another system. A layer adds resources, rules and commands. Each has a template and a test.
 6. **A deprecation rule.** A contract is changed only by RFC, announced one minor version before it takes effect.
+
+## Progress
+
+As of 1 December 2026, items 1, 2, 4 and 5 are in the kit. The core is a package of modules, each registering its own commands ([architecture](../kit/ARCHITECTURE.md)); the names a layer may call are listed in [Extending the kit](../kit/EXTENDING.md) and held by a test. Items 3 and 6 remain: the MCP server still reads the command line's text output, and no contract has yet been changed under the deprecation rule.
 
 ## Alternatives considered
 

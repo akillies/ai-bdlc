@@ -1,0 +1,164 @@
+{
+  "decider": "Ada Rowe",
+  "outside_person": "",
+  "people": [
+    {
+      "name": "Ada Rowe",
+      "approval_cap": 10
+    }
+  ],
+  "roles": [
+    {
+      "id": "leadership",
+      "function": "Leadership",
+      "held_by": [
+        "Ada Rowe",
+        "leadership-seat"
+      ],
+      "reports_to": "Ada Rowe",
+      "line": null,
+      "occupation": {
+        "onet_soc": "11-1021.00"
+      },
+      "process": {
+        "apqc_pcf": "1.0"
+      }
+    },
+    {
+      "id": "marketing",
+      "function": "Marketing",
+      "held_by": [
+        "Ada Rowe",
+        "marketing-seat"
+      ],
+      "reports_to": "Ada Rowe",
+      "line": null,
+      "occupation": {
+        "onet_soc": "13-1161.00"
+      },
+      "process": {
+        "apqc_pcf": "3.0"
+      }
+    },
+    {
+      "id": "sales",
+      "function": "Sales and account management",
+      "held_by": [
+        "Ada Rowe",
+        "sales-seat"
+      ],
+      "reports_to": "Ada Rowe",
+      "line": null,
+      "occupation": {
+        "onet_soc": "41-3091.00"
+      },
+      "process": {
+        "apqc_pcf": "3.0"
+      }
+    },
+    {
+      "id": "finance",
+      "function": "Finance",
+      "held_by": [
+        "Ada Rowe",
+        "finance-seat"
+      ],
+      "reports_to": "Ada Rowe",
+      "line": null,
+      "occupation": {
+        "onet_soc": "43-3031.00"
+      },
+      "process": {
+        "apqc_pcf": "9.0"
+      }
+    },
+    {
+      "id": "support",
+      "function": "Support",
+      "held_by": [
+        "Ada Rowe",
+        "support-seat"
+      ],
+      "reports_to": "Ada Rowe",
+      "line": null,
+      "occupation": {
+        "onet_soc": "43-4051.00"
+      },
+      "process": {
+        "apqc_pcf": "6.0"
+      }
+    },
+    {
+      "id": "risk-compliance",
+      "function": "Risk and compliance",
+      "held_by": [
+        "Ada Rowe",
+        "risk-compliance-seat"
+      ],
+      "reports_to": "Ada Rowe",
+      "line": null,
+      "occupation": {
+        "onet_soc": "13-1041.00"
+      },
+      "process": {
+        "apqc_pcf": "11.0"
+      }
+    },
+    {
+      "id": "people",
+      "function": "People",
+      "held_by": [
+        "Ada Rowe",
+        "people-seat"
+      ],
+      "reports_to": "Ada Rowe",
+      "line": null,
+      "occupation": {
+        "onet_soc": "13-1071.00"
+      },
+      "process": {
+        "apqc_pcf": "7.0"
+      }
+    },
+    {
+      "id": "delivery",
+      "function": "Delivery",
+      "held_by": [
+        "Ada Rowe",
+        "delivery-seat"
+      ],
+      "reports_to": "Ada Rowe",
+      "line": "professional-services",
+      "occupation": {
+        "onet_soc": "13-1111.00"
+      },
+      "process": {
+        "apqc_pcf": "5.0"
+      }
+    },
+    {
+      "id": "resourcing",
+      "function": "Resourcing",
+      "held_by": [
+        "Ada Rowe",
+        "resourcing-seat"
+      ],
+      "reports_to": "Ada Rowe",
+      "line": "professional-services",
+      "occupation": {
+        "onet_soc": ""
+      },
+      "process": {
+        "apqc_pcf": "5.0"
+      }
+    }
+  ],
+  "approvers": {
+    "compass": [
+      "Ada Rowe"
+    ],
+    "position": [
+      "Ada Rowe"
+    ]
+  }
+}
