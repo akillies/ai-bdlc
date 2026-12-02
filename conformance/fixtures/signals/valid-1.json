@@ -1,0 +1,13 @@
+{
+  "signals": [
+    {
+      "id": "complaints",
+      "kind": "complaints",
+      "source": "support inbox",
+      "band": {
+        "high": 3
+      },
+      "stale_after_days": 7
+    }
+  ]
+}

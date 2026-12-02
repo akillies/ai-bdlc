@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "acme",
+      "kind": "client",
+      "name": "Acme Ltd",
+      "owner": "Pat Owner"
+    }
+  ]
+}

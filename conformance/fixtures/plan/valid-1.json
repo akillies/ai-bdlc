@@ -1,0 +1,30 @@
+{
+  "period": "2027-Q1",
+  "portfolios": {
+    "run": 0.5,
+    "grow": 0.25,
+    "research": 0.2,
+    "reserve": 0.05
+  },
+  "research_floor": 0.1,
+  "goals": [
+    {
+      "id": "y1",
+      "horizon": "year",
+      "period": "2027",
+      "parent": "bet:0",
+      "title": "Half of revenue on retainer",
+      "portfolio": "grow",
+      "owner": "Pat Owner",
+      "intended_share": 0.6,
+      "measure": {
+        "name": "retainer share",
+        "target": 0.5
+      }
+    }
+  ],
+  "approval": {
+    "approved_by": "",
+    "approved_on": ""
+  }
+}

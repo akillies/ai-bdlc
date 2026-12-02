@@ -43,4 +43,4 @@ Rules a layer keeps:
 
 Within a major version: the file schemas in `kit/schemas/`, the format of record entries, the names and arguments of commands and MCP tools, and the layer functions above. Text printed for people may change. A business folder states the specification it was made under in `bdlc.json`, and `migrate` brings an older folder forward.
 
-See [RFC-0014](../rfcs/RFC-0014-kit-architecture-and-stable-contracts.md) for what is still to do.
+See [RFC-0014](../rfcs/RFC-0014-kit-architecture-and-contracts.md) for what is still to do.

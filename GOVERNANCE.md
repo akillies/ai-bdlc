@@ -15,4 +15,3 @@ How AI-BDLC is maintained and changed.
 - **Maintainers:** one today. A second maintainer will be named as soon as an outside contributor has sustained involvement, and the project is open to moving under a neutral steward if it is adopted beyond its author.
 - **Interests:** the maintainer contributes to AI-SDLC and wrote some of the RFCs this work builds on (0005, 0009, 0029). The maintainer also advises businesses, including on work of this kind. Neither gives any claim over the framework beyond the licence, and a conforming implementation needs nobody's permission.
 - **Conformance:** self-declared against the levels in the specification (§14). No certification is offered. The kit's tests are a starting point for an independent suite.
-

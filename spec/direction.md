@@ -214,7 +214,7 @@ AI-SDLC ranks product work with a multiplicative score of its own. This layer fo
 
 ## 17. Lineage
 
-Each part has a known ancestor. Value per unit of the constraint, and subordinating other work to it, is the theory of constraints. A protected share for research is the explore and exploit trade-off stated as a rule. A bet with a kill criterion is a real option. Goals that name their parents are strategy deployment. Bands on vital signs are statistical process control. Structural advantage is the oldest idea in strategy. 
+Each part has a known ancestor. Value per unit of the constraint, and subordinating other work to it, is the theory of constraints. A protected share for research is the explore and exploit trade-off stated as a rule. A bet with a kill criterion is a real option. Goals that name their parents are strategy deployment. Bands on vital signs are statistical process control. Structural advantage is the oldest idea in strategy.
 
 ## 18. What would show this layer is wrong
 

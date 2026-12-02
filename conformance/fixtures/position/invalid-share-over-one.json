@@ -1,0 +1,38 @@
+{
+  "market": {
+    "serviceable": 40000000,
+    "share_target": 1.4
+  },
+  "economics": {
+    "revenue_run_rate": 600000,
+    "cost_to_run": 520000,
+    "cash": 90000,
+    "average_sale": 12000
+  },
+  "value_proposition": {
+    "for": "owner-run trades firms",
+    "we": "close the month in five days",
+    "unlike": "a yearly accountant",
+    "because": "we hold their books every week"
+  },
+  "advantages": [
+    {
+      "id": "case-library",
+      "kind": "structural",
+      "what": "Ten years of marked cases",
+      "evidence": "No local competitor has them"
+    }
+  ],
+  "chain": [
+    {
+      "stage": "proposals",
+      "lever": "sales",
+      "capacity_per_month": 12,
+      "converts": 0.5
+    }
+  ],
+  "approval": {
+    "approved_by": "",
+    "approved_on": ""
+  }
+}

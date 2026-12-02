@@ -1,0 +1,27 @@
+{
+  "personas": [
+    {
+      "id": "owner-operator",
+      "who": "Runs a trades firm of 3 to 20 people"
+    }
+  ],
+  "voice": {
+    "is": [
+      "plain",
+      "exact"
+    ],
+    "is_not": [
+      "salesy"
+    ]
+  },
+  "claims": [
+    {
+      "claim": "Month end closed in five working days",
+      "support": ""
+    }
+  ],
+  "approval": {
+    "approved_by": "",
+    "approved_on": ""
+  }
+}

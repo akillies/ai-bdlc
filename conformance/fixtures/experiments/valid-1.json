@@ -1,0 +1,21 @@
+{
+  "experiments": [
+    {
+      "id": "subject-lines",
+      "kind": "split-test",
+      "hypothesis": "A plain subject line gets more replies",
+      "variants": [
+        "plain",
+        "clever"
+      ],
+      "measure": "reply rate",
+      "counter_measure": "unsubscribes",
+      "budget": {
+        "money": 200
+      },
+      "stop_rule": "stop if unsubscribes double",
+      "ends": "2027-01-20T00:00:00",
+      "owner": "Pat Owner"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "acme",
+      "kind": "client",
+      "name": "Acme Ltd"
+    }
+  ]
+}
