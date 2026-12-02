@@ -221,6 +221,57 @@ def yaml_str(s):
     return "'" + str(s).replace("'", "''") + "'"
 
 
+def built(b):
+    """What the business defined: the thing, its users, and the parts of the business it has to fit."""
+    c = b["compass"]
+    out = [f"**To be built:** {b['kind']}, for {'; '.join(b['users'])}.", "", "## Business context", ""]
+    out += [f"- Why the business exists: {c.get('why_we_exist', '')}"]
+    for label, part in (("Who it serves best", "who_we_serve_best"), ("What it offers", "what_we_offer")):
+        said = "; ".join(
+            str(x) for v in (c.get(part) or {}).values() for x in (v if isinstance(v, list) else [v])
+        )
+        if said:
+            out.append(f"- {label}: {said}")
+    vp = b.get("value_proposition")
+    if vp:
+        out.append(
+            f"- Value proposition: for {vp['for']}, we {vp['we']}, unlike {vp['unlike']}, because {vp['because']}"
+        )
+    voice = b.get("voice") or {}
+    for label, key in (
+        ("Its voice is", "is"),
+        ("Its voice is not", "is_not"),
+        ("It never says", "never_say"),
+    ):
+        if voice.get(key):
+            out.append(f"- {label}: {'; '.join(voice[key])}")
+    return out + [""]
+
+
+def fit(b):
+    """Criteria that follow from the business's own approved documents, so they are tested like any other."""
+    if not b:
+        return []
+    out = []
+    wont = b["compass"].get("what_we_will_not_do") or []
+    if wont:
+        out.append("Nothing in it does or offers what the business will not do: " + "; ".join(wont))
+    voice = b.get("voice") or {}
+    if voice.get("claims"):
+        out.append("It makes only the claims the business has approved: " + "; ".join(voice["claims"]))
+    for d in b.get("data") or []:
+        places = d.get("may_be_processed_in")
+        where = (
+            "only in: " + ", ".join(places) if places else "where the business states, which it has not yet"
+        )
+        out.append(f"Data of class '{d['class']}' is processed {where}")
+    if b.get("closed_locations"):
+        out.append(
+            "It does not read or write the business's closed locations: " + ", ".join(b["closed_locations"])
+        )
+    return out
+
+
 def cmd_task(a):
     """Write a backlog task file. Business fields ride in a `bdlc` block of the
     front matter, which AI-SDLC preserves and does not score: Compass fit and
@@ -269,8 +320,11 @@ def cmd_task(a):
             f"**Needed by:** {item['deadline']} (a business date; this project sets its own schedule).",
             "",
         ]
+    build = item.get("build") or {}
+    if build:
+        lines += built(build)
     lines += ["## Acceptance Criteria", ""]
-    crit = item.get("constraints") or []
+    crit = (build.get("must") or []) + (item.get("constraints") or []) + fit(build)
     if crit:
         lines += [f"- [ ] #{i} {c}" for i, c in enumerate(crit, 1)]
     else:

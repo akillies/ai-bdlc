@@ -18,7 +18,9 @@ python3 bdlc_sdlc.py audit-verify audit.jsonl
 | Attribution key, business item, Compass fit, contribution, deadline, budget, line, sender | A `bdlc` block in the front matter. AI-SDLC keeps unknown front matter and does not score it |
 | Title | `title` |
 | Intent | The description |
-| Constraints | Acceptance criteria, one checkbox each. With none, the task says plainly that it is not ready |
+| What it must do, then constraints | Acceptance criteria, one checkbox each. With none, the task says plainly that it is not ready |
+| A definition of something to be built (kind, users) | A line saying what is to be built and for whom, and a section of business context: why the business exists, who it serves, what it offers, its value proposition and its voice |
+| What the business will not do, the claims it has approved, where each class of data may be processed, its closed locations | Further acceptance criteria, so that fit with the business is tested like anything else |
 | Obligation or Tier 1 | `priority: high`; otherwise `medium` |
 
 The business fields are context for a reader. Compass fit and contribution are not inputs to AI-SDLC's priority algorithm, and they satisfy none of its readiness gates. A deadline or a budget that AI-SDLC acts on would need a proposal to that project.

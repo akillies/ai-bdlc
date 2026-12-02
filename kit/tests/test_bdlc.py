@@ -413,6 +413,34 @@ class Flow(Base):
         with open(os.path.join(d, "to-engineering", "portal-1.json")) as f:
             sent = json.load(f)
         self.assertEqual((sent["compass_fit"], sent["environment_already_applied"]), (0.75, True))
+        # The business defines what is to be built: who uses it and what it must do, with the Compass
+        # a person signed carried across. A definition nobody could test is refused.
+        site = ("to-engineering", d, "--item", "portal", "--by", OWNER, "--intent", "A client portal")
+        self.assertIn(
+            "who will use it", self.run_tool(*site, "--kind", "website", "--key", "p-2", ok=1).stderr
+        )
+        define = ("--kind", "website", "--user", "Clients", "--must", "A client can upload a document")
+        self.run_tool(*site, *define, "--key", "portal-2", ok=0)
+        with open(os.path.join(d, "to-engineering", "portal-2.json")) as f:
+            build = json.load(f)["build"]
+        self.assertEqual(build["compass"]["what_we_will_not_do"], ["Tax avoidance schemes"])
+        self.assertEqual((build["kind"], build["users"]), ("website", ["Clients"]))
+        adapter = os.path.join(KIT, "adapters", "ai-sdlc", "bdlc_sdlc.py")
+        out_dir = os.path.join(d, "tasks-out")
+        made = subprocess.run(
+            [sys.executable, adapter, "task", d, "--key", "portal-2", "--id", "APP-7", "--out", out_dir],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(made.returncode, 0, made.stderr)
+        with open(made.stdout.strip().splitlines()[0]) as f:
+            task = f.read()
+        self.assertIn("#1 A client can upload a document", task)
+        self.assertIn("will not do: Tax avoidance schemes", task)
+        # A Compass edited after it was signed is not carried across as the business's word.
+        self.edit("COMPASS.json", lambda c: c["what_we_will_not_do"]["items"].append("Typed in by hand"))
+        self.assertIn("not approved as it stands", self.run_tool(*site, *define, "--key", "p-3", ok=1).stderr)
+        self.run_tool("sign", d, "compass", "--by", OWNER, ok=0)
         self.assertNotEqual(
             self.run_tool("to-engineering", d, "--item", "crypto", "--by", OWNER, "--intent", "x").returncode,
             0,

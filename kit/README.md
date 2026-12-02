@@ -211,7 +211,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 | The record | `verify`, `anchor`, `migrate` |
 | Extending | `layers` |
 | Data | `data` (the data dictionary: kinds, file schemas, record entry types), `ontology` |
-| Engineering | `to-engineering`, `from-engineering`, and the [AI-SDLC adapter](adapters/ai-sdlc) |
+| Engineering | `to-engineering`, `from-engineering`, and the [AI-SDLC adapter](adapters/ai-sdlc). To have something built, add `--kind website` (or `back-office`, `internal-tool`, `integration`, `data`), `--user` for each kind of user, `--must` for each thing it must do, and `--data-class` for each class of data it holds |
 
 Which tests meet which requirement of the specification is in [conformance/requirements.json](../conformance/requirements.json).
 

@@ -129,6 +129,7 @@ The core ranks this week's work. The direction layer says what the week is for. 
 - **A ladder modelled on AI-SDLC's.** The same four level names (Observer, Junior, Senior, Principal), with rules adapted to business work. The differences are listed in the bridge.
 - **Records that can be read together.** Each keeps its own record. The kit exports its record in AI-SDLC's audit format, checked against that project's published test vectors and its three current sample chains.
 - **Work that crosses with its context.** An adapter turns a business priority into an AI-SDLC backlog task carrying one attribution key, and reads its state back.
+- **The business defines what is built.** A website, a back office or an internal tool is asked for by its kind, who uses it and what it must do. The approved Compass, voice and data rules cross with it as criteria engineering tests against.
 - **Separate vetoes, on purpose.** The business does not override a quality gate for a deadline, and it does not fund engineering past what the business can carry. A named person settles conflicts with both records open.
 
 AI-BDLC is an independent project. AI-SDLC has not reviewed or adopted any of it. Its author contributes to AI-SDLC and wrote the draft proposals there that this work builds on (RFC-0005, 0009, 0029 and 0032); the "executive layer" this framework offers a candidate for is described in one of those drafts, and is not part of AI-SDLC's specification.

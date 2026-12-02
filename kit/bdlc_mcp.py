@@ -647,7 +647,10 @@ class Kit:
             ),
             (
                 "send_to_engineering",
-                "Send a priority item to engineering with its business context.",
+                (
+                    "Send a priority item to engineering with its business context. To have something built "
+                    "(a website, a back office), give its kind, who uses it and what it must do."
+                ),
                 obj(
                     {
                         "item": S,
@@ -655,6 +658,19 @@ class Kit:
                         "constraints": {"type": "array", "items": S},
                         "budget": N,
                         "key": S,
+                        "kind": {
+                            "enum": [
+                                "website",
+                                "back-office",
+                                "internal-tool",
+                                "integration",
+                                "data",
+                                "other",
+                            ]
+                        },
+                        "users": {"type": "array", "items": S},
+                        "must": {"type": "array", "items": S},
+                        "data_classes": {"type": "array", "items": S},
                     },
                     ["item", "intent"],
                 ),
@@ -734,9 +750,15 @@ class Kit:
 
     def tool_send_to_engineering(self, a):
         args = ["to-engineering", "--item", a["item"], "--by", self.person, "--intent", a["intent"]]
-        args = _optional(a, args, "budget", "key")
-        for c in a.get("constraints") or []:
-            args += ["--constraint", c]
+        args = _optional(a, args, "budget", "key", "kind")
+        for field, flag in (
+            ("constraints", "--constraint"),
+            ("users", "--user"),
+            ("must", "--must"),
+            ("data_classes", "--data-class"),
+        ):
+            for value in a.get(field) or []:
+                args += [flag, value]
         return self.run(*args)
 
     # ------------------------------------------------------------- dispatch

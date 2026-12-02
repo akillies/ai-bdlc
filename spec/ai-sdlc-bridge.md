@@ -94,6 +94,7 @@ An adapter in the kit ([../kit/adapters/](../kit/adapters/README.md)) carries ou
 |---|---|---|
 | Setting up | `init` creates the business folder | AI-SDLC's own initialization, in each code repository |
 | A priority needs software | A person runs `to-engineering`. The adapter writes a backlog task with the attribution key and a `bdlc` block of business context | The task enters AI-SDLC like any other. The business fields are context for a reader. They are not inputs to its algorithm and satisfy none of its gates |
+| The business needs something built: a website, a back office, an internal tool | The same command with a definition: its kind, who uses it, what it must do and the classes of data it holds. The kit adds the approved Compass, voice, value proposition and data rules. The adapter writes what it must do as acceptance criteria and adds the criteria that follow from those documents | The business says what is wanted and what it must fit. AI-SDLC decides how it is built, and its own gates still apply |
 | Something ships | The adapter reads the task's status and records it with `from-engineering` under the same key | The pipeline closes the task |
 | Trust changes | A demotion for a security or privacy incident | Mirrored by the adopter (§2) |
 | The two disagree | The one named decider, with both records open (§4) | |

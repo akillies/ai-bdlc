@@ -321,7 +321,7 @@ R-PPL-3 follows three bodies of practice. Data protection law in many places hol
 
 - **R-INT-1 (T).** An implementation MUST offer its functions to agents and to people through separate modes. A seat MUST NOT be offered any function that approves, signs, promotes, records evidence or moves a limit.
 - **R-INT-2 (T).** A hook or gateway that stands between a seat and its tools MUST fail closed: an error, an unknown tool, a path that resolves outside what a rule allows, or a command that does not match a rule in full MUST block the call.
-- **R-INT-3 (T).** A priority item sent to engineering MUST carry its attribution key and business context, and an item the business has parked MUST NOT cross.
+- **R-INT-3 (T).** A priority item sent to engineering MUST carry its attribution key and business context, and an item the business has parked MUST NOT cross. Where the item asks for something to be built (a website, a back office, an internal tool), it MUST state what kind of thing it is, who will use it and what it must do, and it MUST carry the parts of the business the thing has to fit: the Compass, and where they exist the voice, the value proposition and the rules on data. Those parts MUST be taken from documents approved as they stand.
 - **R-INT-4 (T).** An implementation MUST be able to export its rules as a decision table whose default is deny.
 
 The kit serves these over the Model Context Protocol, with a pre-tool hook, an AI-SDLC adapter and a policy export ([kit/README.md](../kit/README.md)).

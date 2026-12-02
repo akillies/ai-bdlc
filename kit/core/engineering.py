@@ -5,9 +5,72 @@ import glob
 import os
 import re
 
-from .base import fail, now, person, save, today
+from .base import fail, load, now, person, save, today
 from .ranking import rank
-from .record import append
+from .record import append, unchanged_since
+
+KINDS = ("website", "back-office", "internal-tool", "integration", "data", "other")
+
+
+def as_signed(d, name, doc):
+    """A governed document as a person approved it, or nothing if it is unapproved or was edited since."""
+    path = os.path.join(d, name)
+    if not os.path.exists(path):
+        return None
+    found = load(path)
+    approved = (found.get("approval") or {}).get("approved_by")
+    return found if approved and unchanged_since(d, path, "document_approved", doc) else None
+
+
+def definition(d, a):
+    """What the business asks engineering to build, in terms engineering can test: what kind of
+    thing, who uses it, what it must do, and the parts of the business it has to fit. The fit is
+    taken from documents approved as they stand, so a site or a back office is built to the
+    Compass a person signed and not to somebody's memory of it."""
+    if not a.kind:
+        if a.user or a.must or a.data_class:
+            fail("say what kind of thing is to be built with --kind")
+        return None
+    if not a.user or not a.must:
+        fail(
+            "something to be built needs who will use it (--user) and what it must do (--must), "
+            "so that engineering can test what it builds"
+        )
+    compass = as_signed(d, "COMPASS.json", "compass")
+    if not compass:
+        fail(
+            "the Compass is not approved as it stands. What is built has to fit it, so approve it "
+            "before the business defines something to be built"
+        )
+
+    def part(doc, key):
+        return {k: v for k, v in (doc.get(key) or {}).items() if k != "class"}
+
+    out = {
+        "kind": a.kind,
+        "users": a.user,
+        "must": a.must,
+        "compass": {
+            "why_we_exist": compass["why_we_exist"].get("text", ""),
+            "who_we_serve_best": part(compass, "who_we_serve_best"),
+            "what_we_offer": part(compass, "what_we_offer"),
+            "what_we_will_not_do": compass["what_we_will_not_do"].get("items", []),
+        },
+    }
+    voice = as_signed(d, "VOICE.json", "voice")
+    if voice:
+        out["voice"] = {**voice.get("voice", {}), "claims": [c["claim"] for c in voice.get("claims", [])]}
+    position = as_signed(d, "POSITION.json", "position")
+    if position:
+        out["value_proposition"] = position.get("value_proposition")
+    boundaries = load(os.path.join(d, "BOUNDARIES.json"))
+    classes = (boundaries.get("inference") or {}).get("classes") or {}
+    unknown = [c for c in a.data_class or [] if classes and c not in classes]
+    if unknown:
+        fail(f"the boundaries name no data class called {', '.join(unknown)}. Named: {', '.join(classes)}")
+    out["data"] = [{"class": c, "may_be_processed_in": classes.get(c)} for c in a.data_class or []]
+    out["closed_locations"] = boundaries.get("closed", [])
+    return out
 
 
 def cmd_to_engineering(a):
@@ -39,6 +102,7 @@ def cmd_to_engineering(a):
         "line": item.get("line"),
         "deadline": item.get("due"),
         "constraints": a.constraint or [],
+        "build": definition(d, a),
         "budget": a.budget,
         "lane": item["lane"],
         "sent_by": a.by,
@@ -50,7 +114,9 @@ def cmd_to_engineering(a):
         ),
     }
     save(os.path.join(d, "to-engineering", key + ".json"), out)
-    e = append(d, "to_engineering", attribution_key=key, item=item["id"], by=a.by, budget=a.budget)
+    e = append(
+        d, "to_engineering", attribution_key=key, item=item["id"], by=a.by, budget=a.budget, kind=a.kind
+    )
     print(f"{e['id']}: wrote to-engineering/{key}.json")
 
 
@@ -90,6 +156,14 @@ def register(cmd):
     p.add_argument("--by", required=True)
     p.add_argument("--intent", required=True)
     p.add_argument("--constraint", action="append")
+    p.add_argument(
+        "--kind", choices=KINDS, help="what is to be built, where the item asks for something built"
+    )
+    p.add_argument("--user", action="append", help="who will use it; give once for each")
+    p.add_argument("--must", action="append", help="what it must do, as something that can be tested")
+    p.add_argument(
+        "--data-class", action="append", help="a class of data it will hold, as the boundaries name it"
+    )
     p.add_argument("--budget", type=float)
     p.add_argument("--key")
     p = cmd("from-engineering", cmd_from_engineering, "record what engineering returns")

@@ -13,6 +13,7 @@ First public release.
 - Three ways to extend the kit without changing its core: packs, adapters and layers (`kit/EXTENDING.md`). Each business folder states its specification version and can be migrated.
 - Conformance fixtures and a requirement-to-test mapping, with a check that the specification and the mapping agree.
 - A figure a person states that moves an item's own place needs a second listed person behind it. Forecasts are judged by lever and never by person, and only once ten have closed. Yield on the constraint is compared without regard to the unit. A share of effort is a ceiling. An approval records the hash of what was signed.
+- The business defines what engineering builds: a website, a back office or an internal tool is sent with who uses it and what it must do, and the approved Compass, voice and data rules cross with it as acceptance criteria (R-INT-3).
 - Where inference runs is governed: the boundaries may name the places that may process each class of data, and the gate refuses an action whose data may not be processed where the seat runs (R-CTX-4).
 - What the record shows about a person is used to run the process and to develop that person, never to rate, rank or pay, with stated limits on its use in discipline (R-PPL-3).
 - A thesis with six dated ways to be shown wrong, a primer, templates, two worked examples, five practical guides and 18 draft RFCs.

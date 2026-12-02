@@ -93,6 +93,69 @@
     },
     "note": {
       "type": "string"
+    },
+    "build": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "What the business asks to have built, with the parts of the business it must fit. Present where the item defines something to be built.",
+      "required": [
+        "kind",
+        "users",
+        "must",
+        "compass"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "website",
+            "back-office",
+            "internal-tool",
+            "integration",
+            "data",
+            "other"
+          ]
+        },
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "must": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "compass": {
+          "type": "object"
+        },
+        "voice": {
+          "type": "object"
+        },
+        "value_proposition": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "closed_locations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }
