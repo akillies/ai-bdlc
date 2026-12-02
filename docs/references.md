@@ -76,6 +76,8 @@ Coase, R. H. (1937). The nature of the firm. *Economica, 4*(16), 386-405.
 
 Goldratt, E. M., & Cox, J. (1984). *The goal: A process of ongoing improvement*. North River Press.
 
+Goldratt, E. M. (1990). *The haystack syndrome: Sifting information out of the data ocean*. North River Press.
+
 Grove, A. S. (1983). *High output management*. Random House.
 
 Kaplan, R. S., & Norton, D. P. (1992). The balanced scorecard: Measures that drive performance. *Harvard Business Review, 70*(1), 71-79.
@@ -84,7 +86,11 @@ Kline, A. (2026, March 10). The company is the model. *The Boundary Layer*. http
 
 Polanyi, M. (1966). *The tacit dimension*. Doubleday.
 
+Pukelsheim, F. (2017). *Proportional representation: Apportionment methods and their applications* (2nd ed.). Springer. (The divisor method of Sainte-Laguë and Webster.)
+
 Reinertsen, D. G. (2009). *The principles of product development flow: Second generation lean product development*. Celeritas.
+
+Wilson, E. B. (1927). Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association, 22*(158), 209-212.
 
 ## Neighbouring work
 

@@ -203,6 +203,11 @@ def check_constraint(core, d, errs):
                 f"PRIORITIES: '{it['id']}' does not say which lever it works on. With a constraint binding "
                 f"({c['stage']}), every item must, so that leaving it out cannot outrank an honest label"
             )
+        if it.get("constraint_units") and it.get("relieves_constraint"):
+            errs.append(
+                f"PRIORITIES: '{it['id']}' says both that it consumes the constraint and that it adds capacity "
+                "there. State one"
+            )
         if it.get("constraint_units") and not on_it:
             errs.append(
                 f"PRIORITIES: '{it['id']}' states units of the constraint and is not on its lever "
