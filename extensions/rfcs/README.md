@@ -24,3 +24,4 @@ Each names something in version 0.6 that needs clarity or rework. They are draft
 | [RFC-0012](RFC-0012-field-evidence-and-the-dated-claims.md) | Field evidence and the dated claims | Draft |
 | [RFC-0013](RFC-0013-verification-outstanding-for-version-0-6.md) | Verification outstanding for version 0.6 | Draft |
 | [RFC-0014](RFC-0014-kit-architecture-and-stable-contracts.md) | Kit architecture and stable contracts | Draft |
+| [RFC-0015](RFC-0015-operating-at-a-few-hundred-people.md) | Operating at a few hundred people | Draft |
