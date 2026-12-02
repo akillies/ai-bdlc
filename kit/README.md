@@ -115,7 +115,7 @@ The results file names who scored and gives a verdict for every case: `{"scorer"
 
 **People.** Add with `people --name`, remove with `people --remove NAME --successor OTHER`. A departed person's unspent approvals stop counting, and their seats pass to the successor or stop. Promotion needs two different listed people. A business with one person names an outside person and records a waiver with `waive-second-approval`; each promotion then says who to tell.
 
-**Seats.** `seat <folder> --role finance --category tax-prep --by "Mara Okafor"` adds a seat at Level 0 with its workspace, catalogue and evaluation outline.
+**Seats.** `seat <folder> --role finance --category tax-prep --id finance-tax-seat --by "Mara Okafor"` adds a seat at Level 0 with its workspace, catalogue and evaluation outline.
 
 **Connecting a drive or a chat channel.** Use the vendor's MCP connector for reading, and gate it. In the hook map, `arg_match` allows a tool only for one folder or one channel and leaves the rest to a person: see the example in [adapters/claude-code/hook-map.example.json](adapters/claude-code/hook-map.example.json). Closed zones in `BOUNDARIES.json` are file paths. A drive folder or a channel is closed by not writing a rule that allows it, since anything without a rule is refused.
 

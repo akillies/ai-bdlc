@@ -45,7 +45,7 @@ def each(hook):
     return [getattr(m, hook) for m in LAYERS if hasattr(m, hook)]
 
 
-HOOKS = ("register", "validate", "watch", "score", "order", "consumes", "brief", "levers")
+HOOKS = ("register", "validate", "watch", "score", "order", "consumes", "notes", "brief", "levers")
 
 
 LAYER_COMMANDS = []

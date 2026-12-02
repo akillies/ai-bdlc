@@ -77,10 +77,15 @@ def validate(core, d, errs):
     plan = checked("PLAN.json", "plan")
     checked("SIGNALS.json", "signals")
     experiments = checked("EXPERIMENTS.json", "experiments")
-    checked("VOICE.json", "voice")
+    voice = checked("VOICE.json", "voice")
     pos_doc = checked("POSITION.json", "position")
     names = set(core.people(d))
-    for name, doc_name, doc in (("PLAN.json", "plan", plan), ("POSITION.json", "position", pos_doc)):
+    signed_docs = (
+        ("PLAN.json", "plan", plan),
+        ("POSITION.json", "position", pos_doc),
+        ("VOICE.json", "voice", voice),
+    )
+    for name, doc_name, doc in signed_docs:
         core.changed_since_signed(d, name, doc_name, doc, errs)
     econ = (pos_doc or {}).get("economics") or {}
     if econ.get("recurring_revenue", 0) > econ.get("revenue_run_rate", 0):
@@ -180,7 +185,27 @@ def consumes(core, d, item):
     except (KeyError, TypeError, ValueError):
         return False
     c = pos and pos["approved"] and pos["constraint"]
+    plan = signed_plan(core, d)
+    if plan and dead(plan["goals"], item.get("serves")):
+        return False  # work for a goal that was dropped will be parked, so it does not set the scale
     return bool(c and c["binding"] and item.get("lever") == c["lever"])
+
+
+def notes(core, d):
+    """What a person reading the ranked list has to know before they rely on it."""
+    out = []
+    if load_plan(core, d) and not signed_plan(core, d):
+        out.append(
+            "the plan is not approved as it stands, so its portfolios and advantages do not weigh on "
+            "this list. Approve it with `sign <folder> plan`"
+        )
+    path = os.path.join(d, "POSITION.json")
+    if os.path.exists(path) and not as_approved(core, d, core.load(path)):
+        out.append(
+            "the position is not approved as it stands, so the constraint and advantages do not weigh on "
+            "this list. Approve it with `sign <folder> position`"
+        )
+    return out
 
 
 def check_constraint(core, d, errs):
@@ -485,7 +510,7 @@ def derived_inputs(core, d, item):
     pos = position(core, d)
     approved = bool(pos and pos["approved"])
     # A figure a person states counts only with a second listed person behind it (core §5).
-    ok = core.confirmed(set(core.people(d)), item)
+    ok = core.confirmed(core.known(d), item)
     by = f"stated, confirmed by {item.get('scored_by')}"
     # The signals an item answers are its proposer's choice, so they count under the same rule.
     sigs = answered_signals(core, d, item) if ok else []
@@ -607,7 +632,7 @@ def cmd_close_forecast(core, a):
     core.person(d, a.by, "close a forecast")
     pri = core.load(os.path.join(d, "PRIORITIES.json"))
     it = next((x for x in pri["items"] if x["id"] == a.item), None)
-    if not it or it.get("proposed_by") not in core.people(d) or not (it.get("contribution") or 0) > 0:
+    if not it or it.get("proposed_by") not in core.known(d) or not (it.get("contribution") or 0) > 0:
         core.fail(
             f"'{a.item}' must be on the priority list with a listed proposer and a forecast of its value"
         )

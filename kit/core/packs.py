@@ -24,6 +24,8 @@ from .schemas import validate_file
 
 def cmd_init(a):
     d = a.dir
+    if not d.strip():
+        fail("give the folder to create")
     if os.path.exists(d) and os.listdir(d):
         fail(f"{d} is not empty")
     started = today().isoformat()

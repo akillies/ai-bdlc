@@ -152,6 +152,44 @@ span{{display:inline-block;border-radius:4px;padding:.1rem .45rem;margin:.1rem;f
 <p><small>Read-only view written by <code>bdlc.py levers --html</code>. Change a lever with <code>bdlc.py set</code>; every change is written to the decision record.</small></p>"""
 
 
+def set_on_seat(d, a):
+    """A change to one seat: its baseline, the model it runs on, or where that model runs."""
+    path = seat_path(d, a.seat or fail("--seat is required"))
+    if not os.path.exists(path):
+        fail(f"there is no seat called '{a.seat}'")
+    obj = load(path)
+    if a.lever == "baseline" and a.category not in obj["categories"]:
+        fail(f"seat '{a.seat}' has no kind of task called '{a.category}'. Give one with --category")
+    if a.lever == "baseline":  # recorded during the Observer period (spec §8)
+        cm = obj["categories"][a.category or fail("--category is required")]["counter_measure"]
+        old, new = cm["baseline"], float(a.value)
+        cm["baseline"] = new
+        if a.margin is not None:
+            cm["margin"] = a.margin
+    elif a.lever == "runs_in":  # where the seat's model runs, a place the boundaries declare
+        rules = load(os.path.join(d, "BOUNDARIES.json")).get("inference") or {}
+        if a.value not in (rules.get("places") or {}):
+            fail("--value must be a place the boundaries declare under inference")
+        old, new = obj["model"].get("runs_in"), a.value
+        obj["model"]["runs_in"] = new
+    else:  # a person confirms the model a seat now runs on; evidence must be rebuilt on it
+        old, new = obj["model"]["version"], a.value
+        obj["model"]["version"] = new
+    save(path, obj)
+    e = append(
+        d,
+        "lever",
+        lever=a.lever,
+        seat=a.seat,
+        category=a.category,
+        old=old,
+        new=new,
+        by=a.by,
+        reason=a.reason,
+    )
+    print(f"{e['id']}: {a.lever} {old} -> {new}")
+
+
 def cmd_set(a):
     """Move one lever. Tightening takes effect at once. Loosening needs a reason
     (spec §11). Only a listed person moves a lever."""
@@ -159,36 +197,7 @@ def cmd_set(a):
     person(d, a.by, "move a lever")
     where, lower_is_tighter = LEVERS[a.lever]
     if a.lever in ("baseline", "model_version", "runs_in"):
-        path = seat_path(d, a.seat or fail("--seat is required"))
-        obj = load(path)
-        if a.lever == "baseline":  # recorded during the Observer period (spec §8)
-            cm = obj["categories"][a.category or fail("--category is required")]["counter_measure"]
-            old, new = cm["baseline"], float(a.value)
-            cm["baseline"] = new
-            if a.margin is not None:
-                cm["margin"] = a.margin
-        elif a.lever == "runs_in":  # where the seat's model runs, a place the boundaries declare
-            rules = load(os.path.join(d, "BOUNDARIES.json")).get("inference") or {}
-            if a.value not in (rules.get("places") or {}):
-                fail("--value must be a place the boundaries declare under inference")
-            old, new = obj["model"].get("runs_in"), a.value
-            obj["model"]["runs_in"] = new
-        else:  # a person confirms the model a seat now runs on; evidence must be rebuilt on it
-            old, new = obj["model"]["version"], a.value
-            obj["model"]["version"] = new
-        save(path, obj)
-        e = append(
-            d,
-            "lever",
-            lever=a.lever,
-            seat=a.seat,
-            category=a.category,
-            old=old,
-            new=new,
-            by=a.by,
-            reason=a.reason,
-        )
-        print(f"{e['id']}: {a.lever} {old} -> {new}")
+        set_on_seat(d, a)
         return
     if where == "priorities":
         path, obj = os.path.join(d, "PRIORITIES.json"), load(os.path.join(d, "PRIORITIES.json"))
@@ -198,6 +207,7 @@ def cmd_set(a):
         if not a.reason:
             fail("a change of runway band needs --reason")
         obj["runway_band"] = new
+        print("The band is part of the priority list, so the list waits for its weekly review again.")
     else:
         try:
             new = float(a.value) if "." in a.value else int(a.value)

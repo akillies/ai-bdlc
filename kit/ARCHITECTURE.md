@@ -114,7 +114,7 @@ Current state is held in the files. History, evidence and every decision are hel
 
 1. **Standard library only.** The kit runs wherever Python 3.10 runs on a POSIX system, with nothing to install.
 2. **One writer of the record.** Every entry goes through `append`, which refuses a kind of entry no module or layer has declared.
-3. **One way to refuse.** A command that refuses on a rule calls `fail`, prints one sentence a person can act on, and exits non-zero. A damaged record is refused the same way. A fault the kit did not foresee still ends in a Python error, and each one found is a defect to report.
+3. **One way to refuse.** A command that refuses on a rule calls `fail`, prints one sentence a person can act on, and exits non-zero. A damaged record is refused the same way. A fault the kit did not foresee, most often a file or a date in a form it cannot read, is also answered in one sentence that names the fault and points to `validate`. `BDLC_DEBUG=1` shows the full trace, and each such fault is a defect to report.
 4. **A person's name is checked in one place.** A command given `--by` checks it with `person`, which also refuses a process running as a seat. `eval` and `promote`, which take no `--by`, refuse a seat directly.
 5. **No code from a business folder.** Layers load from the kit and from folders the operator names, never from the folder being governed.
 6. **Imports never form a cycle.** A test fails if one appears.

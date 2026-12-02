@@ -213,6 +213,8 @@ def cmd_sign(a):
     path, rel, schema, approved = doc_ref(d, a.doc)
     if not approved:
         fail(f"{rel} does not carry an approval. Change it with `put`; the change is recorded")
+    if not os.path.exists(path):
+        fail(f"there is no {rel} yet. Write it with `put`, then approve it")
     doc = load(path)
     if schema == "compass" and compass_gaps(doc):
         fail(

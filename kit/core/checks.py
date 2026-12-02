@@ -7,7 +7,7 @@ import sys
 
 from .base import SPEC_VERSION, load, people, policy, seat_path
 from .extend import core, each
-from .ranking import WEIGHTS, confirmed
+from .ranking import WEIGHTS, confirmed, known
 from .record import read_record, recorded_levels, unchanged_since, verify_chain
 from .schemas import validate_file
 
@@ -53,19 +53,27 @@ def validate(d):
     rm = validate_file(os.path.join(d, "roles", "role-map.json"), "role-map", errs)
     if not rm:
         return errs
-    names = {p["name"] for p in rm["people"]}
-    role_ids = {r["id"] for r in rm["roles"]}
-    check_role_map(d, rm, names, errs)
-    check_role_packs(d, role_ids, errs)
-    sets = check_evaluation_sets(d, names, errs)
-    check_seats(d, names, role_ids, sets, errs)
-    check_actions(d, errs)
-    check_inference(d, errs)
-    check_priorities(d, pri, errs)
-    check_register(d, errs)
-    check_version(d, errs)
-    for fn in each("validate"):
-        fn(core(), d, errs)
+    shape = len(errs)
+    try:
+        names = {p["name"] for p in rm["people"]}
+        role_ids = {r["id"] for r in rm["roles"]}
+        check_role_map(d, rm, names, errs)
+        check_role_packs(d, role_ids, errs)
+        check_signed_role_packs(d, errs)
+        sets = check_evaluation_sets(d, names, errs)
+        check_seats(d, names, role_ids, sets, errs)
+        check_actions(d, errs)
+        check_inference(d, errs)
+        check_priorities(d, pri, errs)
+        check_register(d, errs)
+        check_version(d, errs)
+        for fn in each("validate"):
+            fn(core(), d, errs)
+    except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:
+        # The rules that span files cannot be applied to a file that is not in its own form.
+        if not shape:
+            raise
+        return errs[:shape] + [f"fix the problems above first; the remaining checks could not run ({e})"]
     ok, msg = verify_chain(d)
     if not ok:
         errs.append("record: " + msg)
@@ -74,6 +82,13 @@ def validate(d):
 
 def files(d, folder):
     return sorted(glob.glob(os.path.join(d, folder, "*.json")))
+
+
+def check_signed_role_packs(d, errs):
+    for p in files(d, "roles"):
+        name = os.path.basename(p)
+        if name != "role-map.json":
+            changed_since_signed(d, os.path.join("roles", name), "role:" + name[:-5], load(p), errs)
 
 
 def check_role_map(d, rm, names, errs):
@@ -221,7 +236,7 @@ def check_priorities(d, pri, errs):
     if not pri:
         return
     tj = policy(d)["team_judgment_bound"]
-    names = set(people(d))
+    names = known(d)
     for it in pri["items"]:
         if abs(it.get("team_judgment", 0)) > tj:
             errs.append(f"PRIORITIES: '{it['id']}' team judgment is outside ±{tj} (spec §5)")

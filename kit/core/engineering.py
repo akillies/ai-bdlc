@@ -31,7 +31,7 @@ def definition(d, a):
         if a.user or a.must or a.data_class:
             fail("say what kind of thing is to be built with --kind")
         return None
-    if not a.user or not a.must:
+    if not all(x.strip() for x in (a.user or [""]) + (a.must or [""])):
         fail(
             "something to be built needs who will use it (--user) and what it must do (--must), "
             "so that engineering can test what it builds"
@@ -63,13 +63,24 @@ def definition(d, a):
     position = as_signed(d, "POSITION.json", "position")
     if position:
         out["value_proposition"] = position.get("value_proposition")
-    boundaries = load(os.path.join(d, "BOUNDARIES.json"))
-    classes = (boundaries.get("inference") or {}).get("classes") or {}
-    unknown = [c for c in a.data_class or [] if classes and c not in classes]
+    for name, found in (("VOICE.json", voice), ("POSITION.json", position)):
+        if not found and os.path.exists(os.path.join(d, name)):
+            print(f"note: {name} is not approved as it stands, so it does not cross. Approve it with `sign`")
+    # The rules on data cross only from boundaries a person approved, like everything else here.
+    boundaries = as_signed(d, "BOUNDARIES.json", "boundaries")
+    classes = ((boundaries or {}).get("inference") or {}).get("classes") or {}
+    if a.data_class and not classes:
+        fail(
+            "to name the classes of data it will hold, the boundaries must name them (`inference`) and be "
+            "approved as they stand. Otherwise engineering is handed a rule nobody can test"
+        )
+    unknown = [c for c in a.data_class or [] if c not in classes]
     if unknown:
         fail(f"the boundaries name no data class called {', '.join(unknown)}. Named: {', '.join(classes)}")
-    out["data"] = [{"class": c, "may_be_processed_in": classes.get(c)} for c in a.data_class or []]
-    out["closed_locations"] = boundaries.get("closed", [])
+    out["data"] = [{"class": c, "may_be_processed_in": classes[c]} for c in a.data_class or []]
+    out["closed_locations"] = (boundaries or {}).get("closed", [])
+    if not boundaries:
+        print("note: the boundaries are not approved as they stand, so no data rules cross")
     return out
 
 
@@ -92,6 +103,7 @@ def cmd_to_engineering(a):
         "schema_version": "1",
         "attribution_key": key,
         "business_item": item["id"],
+        "goal": item.get("serves"),
         "title": item["title"],
         "intent": a.intent,
         "compass_fit": item.get("compass_fit"),
@@ -113,6 +125,8 @@ def cmd_to_engineering(a):
             "AI-SDLC's market force (the bridge)."
         ),
     }
+    if os.path.exists(os.path.join(d, "to-engineering", key + ".json")):
+        fail(f"an item was already sent with the key '{key}'. Give another with --key")
     save(os.path.join(d, "to-engineering", key + ".json"), out)
     e = append(
         d, "to_engineering", attribution_key=key, item=item["id"], by=a.by, budget=a.budget, kind=a.kind

@@ -217,26 +217,41 @@ def cmd_audit_verify(a):
 # ------------------------------------------------------------------ work items
 
 
+def one_line(s):
+    """Text from the business as one line of plain prose. A task file is read by people and by tools, so
+    nothing the business typed may start a line, a heading, a checked box or a front-matter key of its own."""
+    text = re.sub(r"\s+", " ", str(s)).strip()
+    text = text.replace("[x]", "(x)").replace("[X]", "(X)").replace("[ ]", "( )")
+    return re.sub(r"^[#>\-*+|=`~\s]+", "", text) or "(nothing stated)"
+
+
+def named(v):
+    """A value from the Compass as words: a name where an entry has one, never the raw structure."""
+    if isinstance(v, dict):
+        return str(v.get("name") or v.get("text") or "; ".join(named(x) for x in v.values()))
+    if isinstance(v, list):
+        return "; ".join(named(x) for x in v)
+    return str(v)
+
+
 def yaml_str(s):
-    return "'" + str(s).replace("'", "''") + "'"
+    return "'" + one_line(s).replace("'", "''") + "'"
 
 
 def built(b):
     """What the business defined: the thing, its users, and the parts of the business it has to fit."""
     c = b["compass"]
-    out = [f"**To be built:** {b['kind']}, for {'; '.join(b['users'])}.", "", "## Business context", ""]
-    out += [f"- Why the business exists: {c.get('why_we_exist', '')}"]
+    users = "; ".join(one_line(u) for u in b["users"])
+    out = [f"**To be built:** {one_line(b['kind'])}, for {users}.", "", "## Business context", ""]
+    out += [f"- Why the business exists: {one_line(c.get('why_we_exist', ''))}"]
     for label, part in (("Who it serves best", "who_we_serve_best"), ("What it offers", "what_we_offer")):
-        said = "; ".join(
-            str(x) for v in (c.get(part) or {}).values() for x in (v if isinstance(v, list) else [v])
-        )
+        said = one_line(named(c.get(part) or {})) if c.get(part) else ""
         if said:
             out.append(f"- {label}: {said}")
     vp = b.get("value_proposition")
     if vp:
-        out.append(
-            f"- Value proposition: for {vp['for']}, we {vp['we']}, unlike {vp['unlike']}, because {vp['because']}"
-        )
+        said = f"for {vp['for']}, we {vp['we']}, unlike {vp['unlike']}, because {vp['because']}"
+        out.append(f"- Value proposition: {one_line(said)}")
     voice = b.get("voice") or {}
     for label, key in (
         ("Its voice is", "is"),
@@ -244,7 +259,7 @@ def built(b):
         ("It never says", "never_say"),
     ):
         if voice.get(key):
-            out.append(f"- {label}: {'; '.join(voice[key])}")
+            out.append(f"- {label}: {one_line('; '.join(voice[key]))}")
     return out + [""]
 
 
@@ -276,7 +291,10 @@ def cmd_task(a):
     """Write a backlog task file. Business fields ride in a `bdlc` block of the
     front matter, which AI-SDLC preserves and does not score: Compass fit and
     contribution inform a reader and are never inputs to its priority algorithm."""
-    with open(os.path.join(a.dir, "to-engineering", a.key + ".json")) as f:
+    sent = os.path.join(a.dir, "to-engineering", a.key + ".json")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}", a.key) or not os.path.exists(sent):
+        sys.exit(f"error: nothing was sent to engineering with the key '{a.key}'. See {a.dir}/to-engineering")
+    with open(sent) as f:
         item = json.load(f)
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*-[0-9]+(\.[0-9]+)?", a.id):
         sys.exit("error: --id must look like PREFIX-123")
@@ -299,7 +317,7 @@ def cmd_task(a):
     for k, name in (("compass_fit", "compassFit"), ("contribution", "contribution"), ("budget", "budget")):
         if item.get(k) is not None:
             lines.append(f"  {name}: {item[k]}")
-    for k, name in (("deadline", "deadline"), ("line", "line"), ("sent_by", "sentBy")):
+    for k, name in (("goal", "goal"), ("deadline", "deadline"), ("line", "line"), ("sent_by", "sentBy")):
         if item.get(k):
             lines.append(f"  {name}: {yaml_str(item[k])}")
     lines += [
@@ -307,7 +325,7 @@ def cmd_task(a):
         "",
         "## Description",
         "",
-        item["intent"],
+        one_line(item["intent"]),
         "",
         "**Why (from the business).** "
         + f"Priority item `{item['business_item']}`, sent by {item.get('sent_by', 'the business')}. "
@@ -326,7 +344,7 @@ def cmd_task(a):
     lines += ["## Acceptance Criteria", ""]
     crit = (build.get("must") or []) + (item.get("constraints") or []) + fit(build)
     if crit:
-        lines += [f"- [ ] #{i} {c}" for i, c in enumerate(crit, 1)]
+        lines += [f"- [ ] #{i} {one_line(c)}" for i, c in enumerate(crit, 1)]
     else:
         lines += [
             "- [ ] #1 TO BE WRITTEN: the business sent no testable criteria. This task is not ready "
@@ -410,7 +428,15 @@ def main():
     a = ap.parse_args()
     if a.cmd == "task" and not (a.repo or a.out):
         ap.error("give --repo or --out")
-    a.fn(a)
+    try:
+        a.fn(a)
+    except (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError) as e:
+        if os.environ.get("BDLC_DEBUG"):
+            raise
+        sys.exit(
+            f"error: `{a.cmd}` could not finish: a file is missing or not in the form expected "
+            f"({type(e).__name__}: {e}). BDLC_DEBUG=1 shows the full trace"
+        )
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 """The command line."""
 
 import argparse
+import os
 
 from . import (
     adoption,
@@ -24,7 +25,7 @@ from . import (
     roster,
     stop,
 )
-from .base import locked
+from .base import fail, locked
 from .extend import LAYER_COMMANDS, core, each
 
 MODULES = (
@@ -74,8 +75,20 @@ def main():
     LAYER_COMMANDS[:] = sorted(set(sub.choices) - before)
     extend.register(cmd)
     a = ap.parse_args()
-    if a.cmd in ("hud", "init", "anchor"):
-        a.fn(a)
-        return
-    with locked(a.dir):
-        a.fn(a)
+    try:
+        if a.cmd in ("hud", "init", "anchor"):
+            a.fn(a)
+            return
+        if not any(os.path.exists(os.path.join(a.dir, f)) for f in ("bdlc.json", "COMPASS.json")):
+            fail(f"'{a.dir}' is not a business folder. Check the name, or create one with `init`")
+        with locked(a.dir):
+            a.fn(a)
+    except (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError) as e:
+        if os.environ.get("BDLC_DEBUG"):
+            raise
+        # A fault the kit did not foresee: almost always a file, a date or a figure in a shape it cannot read.
+        fail(
+            f"`{a.cmd}` could not finish: a file, a date or a figure is not in the form the kit expects "
+            f"({type(e).__name__}: {e}). Run `validate` on the folder. If it reports nothing, this is a "
+            "defect to report; BDLC_DEBUG=1 shows the full trace"
+        )

@@ -196,12 +196,18 @@ def save(path, obj):
 def policy(d):
     p = dict(DEFAULT_POLICY)
     path = os.path.join(d, "policy.json")
-    if os.path.exists(path):
-        for k, v in load(path).items():
-            if isinstance(v, dict) and isinstance(p.get(k), dict):
-                p[k] = {**p[k], **v}
-            else:
-                p[k] = v
+    stated = load(path) if os.path.exists(path) else {}
+
+    def number(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+    for k, v in stated.items() if isinstance(stated, dict) else ():
+        # A figure in a form the kit cannot use is left at its default; `validate` reports it.
+        if isinstance(p.get(k), dict):
+            if isinstance(v, dict):
+                p[k] = {**p[k], **{a: b for a, b in v.items() if number(b)}}
+        elif k not in p or (number(p[k]) and number(v)) or (isinstance(p[k], str) and isinstance(v, str)):
+            p[k] = v
     # A business may be stricter than the suggested figures and never looser (spec §8).
     for k in STRICTER_IS_HIGHER:
         p[k] = max(p[k], DEFAULT_POLICY[k])

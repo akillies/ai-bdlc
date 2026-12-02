@@ -1017,6 +1017,33 @@ class Direction(Base):
         labs = [item(f"lab-{n}", "y-lab", 2500 - n) for n in range(3)]
         return bids + labs + [item("chore", "lights-on", 1)]
 
+    def test_when_a_person_leaves_the_list_can_still_be_signed_honestly(self):
+        self.setup_business()
+        self.run_tool("people", self.d, "--name", "Cat Third", "--by", OWNER, ok=0)
+        self.edit(
+            "PRIORITIES.json",
+            lambda p: p["items"][0].update(team_judgment=0.1, proposed_by=SECOND, scored_by=OWNER),
+        )
+        plan = self.plan()
+        plan["goals"][3]["owner"] = SECOND
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(plan), ok=0)
+        self.run_tool("sign", self.d, "priorities", "--by", OWNER, "--money", "1", "--trust", "1", ok=0)
+        left = self.run_tool(
+            "people", self.d, "--remove", SECOND, "--successor", "Cat Third", "--by", OWNER, ok=0
+        )
+        self.assertIn("waits for approval again", left.stdout)
+        # The kit changed the plan, so it says so wherever the list is read, and a person approves it again.
+        self.assertIn(
+            "NOTE: the plan is not approved as it stands", self.run_tool("rank", self.d, ok=0).stdout
+        )
+        self.assertNotIn("changed after", self.run_tool("validate", self.d).stdout)
+        self.run_tool("sign", self.d, "plan", "--by", OWNER, ok=0)
+        # The person who left is still the proposer of what they proposed, and the judgment on it stands.
+        self.run_tool("validate", self.d, ok=0)
+        ranked = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)["ranked"]
+        self.assertEqual(next(i for i in ranked if i["id"] == "offers")["priority"], 9900.0)
+        self.run_tool("sign", self.d, "priorities", "--by", OWNER, "--money", "1", "--trust", "1", ok=0)
+
     def test_work_on_the_constraint_is_ranked_by_yield_whatever_the_unit(self):
         self.setup_business()
         self.run_tool("put", self.d, "position", "--by", OWNER, stdin=json.dumps(self.position()), ok=0)
@@ -1048,6 +1075,17 @@ class Direction(Base):
         self.assertEqual(priorities(1, scored_by=OWNER), {"a": 9000.0, "b": 9000.0, "c": 6000.0, "d": 5000.0})
         # The best use of the constraint earns a third more at most, whatever is claimed.
         self.assertEqual(priorities(1, constraint_units=0.0001)["c"], 7980.0)
+        # Work for a goal that was dropped will be parked, so it neither sets the scale nor makes two count as three.
+        plan = self.plan()
+        plan["goals"][3]["status"] = "dropped"
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(plan), ok=0)
+        gone = item("gone", 1, 1000, serves=plan["goals"][3]["id"], proposed_by=OWNER, scored_by=SECOND)
+        two = {"proposed_by": OWNER, "scored_by": SECOND}
+        pair = [item("a", 9000, 3, **two), item("b", 9000, 6, **two), gone]
+        self.edit("PRIORITIES.json", lambda p: p.update(items=pair))
+        ranked = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)["ranked"]
+        self.assertEqual({i["id"]: i["priority"] for i in ranked}, {"a": 9000.0, "b": 9000.0})
+        self.run_tool("put", self.d, "plan", "--by", OWNER, stdin=json.dumps(self.plan()), ok=0)
         # With no constraint approved, stated units change nothing.
         self.run_tool("put", self.d, "position", "--by", OWNER, stdin=json.dumps(self.position()), ok=0)
         self.assertEqual(priorities(1)["b"], 9000.0)

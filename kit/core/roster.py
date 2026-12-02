@@ -31,10 +31,13 @@ def cmd_seat(a):
     person(d, a.by, "add a seat")
     rm = load(os.path.join(d, "roles", "role-map.json"))
     if a.role not in {r["id"] for r in rm["roles"]}:
-        fail("no such role. Add the role to the role map first")
+        fail(
+            f"the role map has no role called '{a.role}'. Roles it has: "
+            + ", ".join(sorted(r["id"] for r in rm["roles"]))
+        )
     sid = a.id or a.role + "-seat"
     if not re.fullmatch(r"[A-Za-z0-9._-]+", sid) or os.path.exists(seat_path(d, sid)):
-        fail("that seat id is taken or not usable")
+        fail(f"a seat called '{sid}' exists already, or the name is not usable. Name this one with --id")
     info = {
         c: {
             "external": bool(a.external),
@@ -157,10 +160,15 @@ def reassign(d, old, new):
         path = os.path.join(d, fn)
         if os.path.exists(path):
             doc = load(path)
-            for x in doc[key]:
-                if x.get("owner") == old:
-                    x["owner"] = new
-            save(path, doc)
+            moved = [x for x in doc[key] if x.get("owner") == old]
+            for x in moved:
+                x["owner"] = new
+            if moved and (doc.get("approval") or {}).get("approved_by"):
+                # The kit changed an approved document, so it waits for a person's approval again.
+                doc["approval"] = {"approved_by": "", "approved_on": ""}
+                print(f"{fn}: what {old} owned passed to {new}, so it waits for approval again (`sign`)")
+            if moved:
+                save(path, doc)
 
 
 def register_flags(d):

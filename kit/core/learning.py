@@ -4,7 +4,7 @@
 import os
 
 from .base import clean, fail, load, person, policy, save, seat_path, seat_text, today
-from .record import append, read_record
+from .record import append, file_hash, read_record
 
 
 def lessons(rec):
@@ -59,7 +59,23 @@ def cmd_lessons(a):
         if role and os.path.exists(path):
             pack = load(path)
             pack["guidance"].append(text)
+            approved = (pack.get("approval") or {}).get("approved_by")
+            if approved:  # accepting a lesson into an approved pack is an approval of the pack as changed
+                pack["approval"] = {
+                    "approved_by": a.by,
+                    "approved_on": today().isoformat(),
+                    "reason": "lesson accepted",
+                }
             save(path, pack)
+            if approved:
+                append(
+                    d,
+                    "document_approved",
+                    doc="role:" + str(role),
+                    by=a.by,
+                    file_hash=file_hash(path),
+                    reason="lesson accepted",
+                )
         with open(os.path.join(d, "WORKING-KNOWLEDGE.md"), "a") as f:
             f.write(f"- {today()}: {text} (source: {item.get('by')}, {item['id']}; accepted by {a.by})\n")
     e = append(

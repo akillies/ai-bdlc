@@ -76,16 +76,17 @@ python3 kit/bdlc.py trust demo --seat leadership-seat --category weekly-review-p
 
 ```
 leadership-seat / weekly-review-prep: level 0, trust score 0, 0 reviewed
+  [ok] not at the top level: level 0, cap 3
+  [ok] no cooldown in force: none
   [--] minimum time at level: 0 of 14 days
   [--] shadow run size: 0 of 30 items
-  [--] evaluation set passed: no run for this seat on its current model
-  [--] evaluation set built from real cases: the set has no cases yet
   [ok] no trust incidents: 0 recorded
-  ...
+  [--] evaluation set built from real cases: the set has no cases yet
+  ... (five more lines)
 Not eligible.
 ```
 
-And the direction layer, given where a business stands and the share of its market it wants ([spec/direction.md](spec/direction.md)). An excerpt of what `position` prints:
+And the direction layer, given where a business stands and the share of its market it wants ([spec/direction.md](spec/direction.md)). An excerpt of what `position` prints for the firm worked through in that document, once its position file is written:
 
 ```
 Mode: GROW. The business sustains itself and has chosen a larger share of its market.
@@ -127,7 +128,7 @@ The core ranks this week's work. The direction layer says what the week is for. 
 [AI-SDLC](https://github.com/ai-sdlc-framework/ai-sdlc) governs how software is built when agents do much of the building. AI-BDLC is the complementary piece for the rest of the organization: cash, clients, commitments, capacity and people.
 
 - **A ladder modelled on AI-SDLC's.** The same four level names (Observer, Junior, Senior, Principal), with rules adapted to business work. The differences are listed in the bridge.
-- **Records that can be read together.** Each keeps its own record. The kit exports its record in AI-SDLC's audit format, checked against that project's published test vectors and its three current sample chains.
+- **Records that can be read together.** Each keeps its own record. The kit exports its record in AI-SDLC's audit format, which reproduced that project's published test vectors when checked on 30 November 2026.
 - **Work that crosses with its context.** An adapter turns a business priority into an AI-SDLC backlog task carrying one attribution key, and reads its state back.
 - **The business defines what is built.** A website, a back office or an internal tool is asked for by its kind, who uses it and what it must do. The approved Compass, voice and data rules cross with it as criteria engineering tests against.
 - **Separate vetoes, on purpose.** The business does not override a quality gate for a deadline, and it does not fund engineering past what the business can carry. A named person settles conflicts with both records open.

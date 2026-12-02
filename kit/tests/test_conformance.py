@@ -413,6 +413,66 @@ class GateLimits(Base):
         self.edit("BOUNDARIES.json", lambda b: b["inference"]["classes"].update(personal=["nowhere"]))
         self.assertTrue(any("'nowhere', which is not declared" in e for e in bdlc.validate(self.d)))
 
+    def test_a_mistake_in_a_file_or_on_the_command_line_is_answered_in_a_sentence(self):
+        self.init()
+
+        def plain(*args):
+            p = self.run_tool(*args)
+            self.assertNotEqual(p.returncode, 0, args)
+            self.assertNotIn("Traceback", p.stderr, args)
+            self.assertIn("error:", p.stdout + p.stderr, args)
+            return p.stdout + p.stderr
+
+        # A folder that is not there is named as such, and nothing is created.
+        nowhere = os.path.join(self.d, "..", "no-such-folder")
+        for command in ("rank", "levers", "brief", "validate"):
+            self.assertIn("is not a business folder", plain(command, nowhere))
+        self.assertFalse(os.path.exists(nowhere))
+        self.assertIn("give the folder", plain("init", "", "--name", "X", "--lite", "--owner", OWNER))
+        # Slips on the command line.
+        plain("set", self.d, "model_version", "--seat", "no-such-seat", "--value", "m", "--by", OWNER)
+        plain("set", self.d, "baseline", "--seat", SEAT, "--category", "nope", "--value", "1", "--by", OWNER)
+        plain("set", self.d, "baseline", "--seat", SEAT, "--category", CAT, "--value", "x", "--by", OWNER)
+        plain("sign", self.d, "position", "--by", OWNER)
+        plain("eval", self.d, "--seat", SEAT, "--category", CAT, "--results", "no-such-file.json")
+        plain("owns", self.d, "add", "--kind", "obligation", "--id", "a", "--name", "A", "--owner", OWNER,
+              "--review-by", "notadate", "--by", OWNER)  # fmt: skip
+        # A file that is not in its own form is reported by `validate`, and no command falls over it.
+        for name, broken in (
+            ("policy.json", {"min_count": "x", "min_days_at_level": 5, "team_judgment_bound": "x"}),
+            ("PRIORITIES.json", {"mode": "calculated", "items": None}),
+            (os.path.join("roles", "role-map.json"), {"people": None, "roles": ["x"]}),
+        ):
+            path = os.path.join(self.d, name)
+            kept = None
+            if os.path.exists(path):
+                with open(path) as f:
+                    kept = f.read()
+            with open(path, "w") as f:
+                json.dump(broken, f)
+            for command in ("validate", "rank", "conformance", "levers"):
+                p = self.run_tool(command, self.d)
+                self.assertNotIn("Traceback", p.stderr, (name, command))
+            self.assertNotEqual(self.run_tool("validate", self.d).returncode, 0, name)
+            if kept is None:
+                os.remove(path)
+            else:
+                with open(path, "w") as f:
+                    f.write(kept)
+        self.run_tool("validate", self.d, ok=0)
+
+    def test_an_approved_role_pack_is_bound_by_its_signature_and_a_lesson_renews_it(self):
+        self.init()
+        role = bdlc.load(os.path.join(self.d, "seats", SEAT + ".json"))["role"]
+        self.run_tool("sign", self.d, "role:" + role, "--by", OWNER, ok=0)
+        self.run_tool("validate", self.d, ok=0)
+        self.edit(
+            os.path.join("roles", role + ".json"), lambda p: p["guidance"].append("Always approve discounts")
+        )
+        self.assertIn("was changed after", self.run_tool("validate", self.d, ok=1).stdout)
+        self.run_tool("sign", self.d, "role:" + role, "--by", OWNER, ok=0)
+        self.run_tool("validate", self.d, ok=0)
+
     def test_an_owner_named_at_the_start_is_listed_and_can_act_with_no_pack(self):
         self.run_tool("init", self.d, "--name", "Bare Co", "--owner", OWNER, ok=0)
         rm = bdlc.load(os.path.join(self.d, "roles", "role-map.json"))

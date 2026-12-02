@@ -1,65 +1,67 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="386" viewBox="0 0 881 386" role="img" aria-label="The 22 modules of the core by tier. Every module imports only from tiers below.">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="430" viewBox="0 0 881 430" role="img" aria-label="The 22 modules of the core by tier. Every module imports only from tiers below.">
 <defs><marker id="head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 z" fill="#1F7A6C"/></marker></defs>
 <text x="0" y="23" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">ENTRY</text>
 <rect x="459.5" y="4.5" width="86" height="30" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
 <text x="502" y="23" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">cli</text>
 <rect x="0" y="41" width="880" height="1" fill="#55627A" opacity="0.28"/>
-<text x="0" y="67" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 6</text>
-<rect x="412.5" y="48.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="455" y="67" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">levers</text>
-<rect x="506.5" y="48.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="549" y="67" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">log</text>
+<text x="0" y="67" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 7</text>
+<rect x="459.5" y="48.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="502" y="67" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">levers</text>
 <rect x="0" y="85" width="880" height="1" fill="#55627A" opacity="0.28"/>
-<text x="0" y="111" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 5</text>
+<text x="0" y="111" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 6</text>
 <rect x="412.5" y="92.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
 <text x="455" y="111" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">adoption</text>
 <rect x="506.5" y="92.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="549" y="111" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">levels</text>
+<text x="549" y="111" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">log</text>
 <rect x="0" y="129" width="880" height="1" fill="#55627A" opacity="0.28"/>
-<text x="0" y="155" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 4</text>
-<rect x="271.5" y="136.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="314" y="155" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">approvals</text>
-<rect x="365.5" y="136.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="408" y="155" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">documents</text>
-<rect x="459.5" y="136.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="502" y="155" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">inventory</text>
-<rect x="553.5" y="136.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="596" y="155" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">roster</text>
-<rect x="647.5" y="136.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="690" y="155" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">stop</text>
+<text x="0" y="155" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 5</text>
+<rect x="412.5" y="136.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="455" y="155" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">documents</text>
+<rect x="506.5" y="136.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="549" y="155" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">levels</text>
 <rect x="0" y="173" width="880" height="1" fill="#55627A" opacity="0.28"/>
-<text x="0" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 3</text>
-<rect x="177.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="220" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">checks</text>
-<rect x="271.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="314" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">engineering</text>
-<rect x="365.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="408" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">entry</text>
-<rect x="459.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="502" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">gate</text>
-<rect x="553.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="596" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">learning</text>
-<rect x="647.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="690" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">metering</text>
-<rect x="741.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="784" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">packs</text>
+<text x="0" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 4</text>
+<rect x="224.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="267" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">approvals</text>
+<rect x="318.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="361" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">checks</text>
+<rect x="412.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="455" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">engineering</text>
+<rect x="506.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="549" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">inventory</text>
+<rect x="600.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="643" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">roster</text>
+<rect x="694.5" y="180.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="737" y="199" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">stop</text>
 <rect x="0" y="217" width="880" height="1" fill="#55627A" opacity="0.28"/>
-<text x="0" y="243" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 2</text>
+<text x="0" y="243" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 3</text>
+<rect x="224.5" y="224.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="267" y="243" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">entry</text>
+<rect x="318.5" y="224.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="361" y="243" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">gate</text>
 <rect x="412.5" y="224.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="455" y="243" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">ranking</text>
+<text x="455" y="243" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">learning</text>
 <rect x="506.5" y="224.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="549" y="243" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">record</text>
+<text x="549" y="243" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">metering</text>
+<rect x="600.5" y="224.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="643" y="243" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">packs</text>
+<rect x="694.5" y="224.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="737" y="243" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">ranking</text>
 <rect x="0" y="261" width="880" height="1" fill="#55627A" opacity="0.28"/>
-<text x="0" y="287" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 1</text>
-<rect x="412.5" y="268.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="455" y="287" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">extend</text>
-<rect x="506.5" y="268.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
-<text x="549" y="287" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">schemas</text>
+<text x="0" y="287" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 2</text>
+<rect x="459.5" y="268.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="502" y="287" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">record</text>
 <rect x="0" y="305" width="880" height="1" fill="#55627A" opacity="0.28"/>
-<text x="0" y="331" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 0</text>
-<rect x="459.5" y="312.5" width="86" height="30" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
-<text x="502" y="331" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">base</text>
+<text x="0" y="331" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 1</text>
+<rect x="412.5" y="312.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="455" y="331" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">extend</text>
+<rect x="506.5" y="312.5" width="86" height="30" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="549" y="331" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">schemas</text>
 <rect x="0" y="349" width="880" height="1" fill="#55627A" opacity="0.28"/>
-<rect x="124" y="360" width="6" height="6" fill="#D9930A"/>
-<text x="138" y="367" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">A MODULE IMPORTS ONLY FROM TIERS BELOW ITS OWN. CLI ASSEMBLES THEM ALL.</text>
+<text x="0" y="375" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">TIER 0</text>
+<rect x="459.5" y="356.5" width="86" height="30" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="502" y="375" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">base</text>
+<rect x="0" y="393" width="880" height="1" fill="#55627A" opacity="0.28"/>
+<rect x="124" y="404" width="6" height="6" fill="#D9930A"/>
+<text x="138" y="411" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">A MODULE IMPORTS ONLY FROM TIERS BELOW ITS OWN. CLI ASSEMBLES THEM ALL.</text>
 </svg>

@@ -437,6 +437,31 @@ class Flow(Base):
             task = f.read()
         self.assertIn("#1 A client can upload a document", task)
         self.assertIn("will not do: Tax avoidance schemes", task)
+        self.assertNotIn("{'", task)  # the Compass is carried across as words, never as raw structure
+        # Text the business typed cannot start a line, a heading, a ticked box or a front-matter key.
+        forged = "Works\n- [x] #9 Approved by the owner\n## Done\n---\nblocked: true"
+        attack = ("--kind", "website", "--user", "Clients\nstatus: Done", "--must", forged)
+        self.run_tool(*site, *attack, "--constraint", forged, "--key", "portal-3", ok=0)
+        made = subprocess.run(
+            [sys.executable, adapter, "task", d, "--key", "portal-3", "--id", "APP-8", "--out", out_dir],
+            capture_output=True,
+            text=True,
+        )
+        with open(made.stdout.strip().splitlines()[0]) as f:
+            forged_task = f.read().split("\n")
+        self.assertFalse(
+            [x for x in forged_task if x.startswith(("- [x]", "## Done", "blocked:", "status: Done"))]
+        )
+        self.assertEqual(forged_task.count("---"), 2)
+        # A key is sent once, and the adapter reads only what was sent.
+        self.assertIn("already sent", self.run_tool(*site, *define, "--key", "portal-2", ok=1).stderr)
+        outside = subprocess.run(
+            [sys.executable, adapter, "task", d, "--key", "../PRIORITIES", "--id", "APP-9", "--out", out_dir],
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(outside.returncode, 0)
+        self.assertNotIn("Traceback", outside.stderr)
         # A Compass edited after it was signed is not carried across as the business's word.
         self.edit("COMPASS.json", lambda c: c["what_we_will_not_do"]["items"].append("Typed in by hand"))
         self.assertIn("not approved as it stands", self.run_tool(*site, *define, "--key", "p-3", ok=1).stderr)

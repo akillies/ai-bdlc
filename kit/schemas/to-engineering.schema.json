@@ -156,6 +156,13 @@
           }
         }
       }
+    },
+    "goal": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The goal the item serves, as the plan names it"
     }
   }
 }

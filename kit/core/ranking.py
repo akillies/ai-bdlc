@@ -7,6 +7,7 @@ import statistics
 
 from .base import load, people, policy
 from .extend import core, each
+from .record import read_record
 
 # Figures a person states on an item that move the item's own place.
 WEIGHTS = (
@@ -27,6 +28,12 @@ def confirmed(names, item):
     return who in names and by in names and who != by
 
 
+def known(d):
+    """Everyone listed now or once. A person who has left stays the proposer or the scorer of what they
+    proposed or scored while they were here."""
+    return set(people(d)) | {e["name"] for e in read_record(d) if e["type"] == "person_removed"}
+
+
 def worth(item, pol):
     """Contribution, and what each week of waiting costs over the weeks the item would wait."""
     return item.get("contribution", 0) + max(0, item.get("urgency_per_week", 0)) * pol["horizon_weeks"]
@@ -39,7 +46,7 @@ def rank(d):
     first = sorted([i for i in items if i.get("obligation")], key=lambda i: i.get("due", "9999"))
     rest = [i for i in items if not i.get("obligation")]
     ranked, parked = [], []
-    names = set(people(d))
+    names = known(d)
     # Items that consume the binding constraint are compared by yield per unit. The yield is taken
     # against the median of such items, so the unit it is counted in does not change the list.
     # Only work that will be ranked, and that a layer says consumes a binding constraint, takes part.
@@ -115,6 +122,9 @@ def cmd_rank(a):
     if a.json:
         print(json.dumps({"scheduled_first": first, "ranked": ranked, "parked": parked}, indent=2))
         return
+    for fn in each("notes"):
+        for note in fn(core(), a.dir):
+            print("NOTE: " + note)
     print("Scheduled first (obligations and must do)")
     for i in first:
         print(f"  {i['id']:<14} {i.get('due', ''):<11} {i['title']}")

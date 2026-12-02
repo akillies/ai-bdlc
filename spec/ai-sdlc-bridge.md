@@ -50,7 +50,7 @@ Both frameworks rank with a product of independent factors, so that purpose and 
 | Execution reality | Capacity, and focus on the constraint | Zero capacity stops the item |
 | Entropy tax | Entropy tax | Here it measures the load on the person who must decide |
 | Human curve | Team judgment | Different bounds |
-| Calibration | Calibration | Both weigh a forecast by the forecaster's record |
+| Calibration | Calibration | Here it is kept by kind of work, never by person, and is reported without moving the score |
 | | Advantage | No counterpart |
 
 For an adopter running both:
@@ -84,7 +84,7 @@ A seat that meets a conflict it cannot resolve MUST stop the affected work and h
 2. The adopter MUST be able to join them: a shared way of naming people and seats, and one attribution key that runs from the business item through the engineering task to the outcome.
 3. AI-SDLC's memory boundaries hold. A shared store does not give an engineering agent access to client data.
 
-The kit exports the business record as an AI-SDLC audit chain (its specification §12, schemaVersion 2). The export is checked against that project's published test vectors and its three current sample chains. Only final outcomes are exported, because the audit format's decision field has three values.
+The kit exports the business record as an AI-SDLC audit chain (its specification §12, schemaVersion 2). The export reproduced that project's published test vectors when checked on 30 November 2026 against its commit 1b3bb0d. The check can be repeated by pointing the kit's test at that fixture. Only final outcomes are exported, because the audit format's decision field has three values.
 
 ## 6. Moving in step
 
