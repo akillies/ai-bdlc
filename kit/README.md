@@ -56,7 +56,9 @@ python3 kit/bdlc.py get acme compass > compass.json        # edit it
 python3 kit/bdlc.py put acme compass --file compass.json --by "Your Name"
 python3 kit/bdlc.py sign acme compass --by "Your Name"
 python3 kit/bdlc.py sign acme boundaries --by "Your Name" --mechanism "each seat runs under its own account"
-python3 kit/bdlc.py sign acme priorities --by "Your Name" --money 18400 --trust 0.94      # the weekly review
+python3 kit/bdlc.py get acme priorities > priorities.json   # add this week's items, then put it back
+python3 kit/bdlc.py put acme priorities --file priorities.json --by "Your Name"
+python3 kit/bdlc.py sign acme priorities --by "Your Name" --money 18400 --trust 0.94      # the weekly review; an empty list is not signed
 ```
 
 Documents: `compass`, `boundaries`, `priorities`, `lines`, `role-map`, `policy`, `role:<id>`, `evalset:<category>`, `actions:<seat>`. People are added and removed with `people`, seats with `seat`, and levels change only by `promote` and `demote`. Over MCP the same three steps are `get_document`, `put_document` and `sign_document`, so a person can write and approve the Compass, the priority list and an evaluation set in conversation.
@@ -115,6 +117,10 @@ The results file names who scored and gives a verdict for every case: `{"scorer"
 
 **People.** Add with `people --name`, remove with `people --remove NAME --successor OTHER`. A departed person's unspent approvals stop counting, and their seats pass to the successor or stop. Promotion needs two different listed people. A business with one person names an outside person and records a waiver with `waive-second-approval`; each promotion then says who to tell.
 
+**Briefcases.** `briefcase <folder> --role finance` prints a role's pack as the person or seat carrying it sees it: the decisions a person keeps, each routine with the seat that runs it and its level, and the skills the routines call. When `people --remove` leaves a role with no person, the role's seat stands in, answering to the successor, and `people --name N --role finance` ends the stand-in.
+
+**Your own record.** `mine <folder> --by "Your Name"` shows a person what the record holds about their own work: what they have reviewed, the corrections of theirs now kept as guidance, the sets they own, and the judgment work that places them to take on next. It carries no score.
+
 **Seats.** `seat <folder> --role finance --category tax-prep --id finance-tax-seat --by "Mara Okafor"` adds a seat at Level 0 with its workspace, catalogue and evaluation outline.
 
 **Connecting a drive or a chat channel.** Use the vendor's MCP connector for reading, and gate it. In the hook map, `arg_match` allows a tool only for one folder or one channel and leaves the rest to a person: see the example in [adapters/claude-code/hook-map.example.json](adapters/claude-code/hook-map.example.json). Closed zones in `BOUNDARIES.json` are file paths. A drive folder or a channel is closed by not writing a rule that allows it, since anything without a rule is refused.
@@ -152,6 +158,7 @@ Templates for both files are in [templates/](../templates/README.md). People sta
 | `allocate --amount N --currency money\|tokens` | Proposes where new money or compute goes by the plan's shares. `--decide` records it and sets seat budgets |
 | `signal list\|read` | Vital signs and market readings with safe bands. A seat cannot record one |
 | `experiment list\|result\|decide` | Split tests, campaigns and research bets in one shape |
+| `score --item I --by NAME` | A second person confirms the figures another person stated on an item (a team judgment, a stated input, the signals it answers, units of the constraint, a claim to add capacity). The proposer cannot, and a figure changed afterwards is confirmed again |
 | `close-forecast --item I --realized N` | Records what an item on the list brought against what was forecast, under the item's lever. The person closing it is not its proposer, and an item is closed once. The record keeps the lever and not the proposer. How forecasts on a lever have turned out is shown beside each item on that lever and does not move its score |
 | `owns list\|add\|remove` | The register of clients, commitments, systems, suppliers and obligations, each with one owner |
 

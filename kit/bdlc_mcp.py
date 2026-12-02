@@ -96,6 +96,8 @@ PERSON_COMMANDS = {
     "lessons": (("lessons", "list"), ()),
     "decide_lesson": (("lessons", "$decision", "--id", "$id", "--by", ME), ("text",)),
     "levers": (("levers",), ()),
+    "confirm_item": (("score", "--item", "$item", "--by", ME), ()),
+    "my_record": (("mine", "--by", ME), ()),
     "set_lever": (
         ("set", "$lever", "--value", "$value", "--by", ME),
         ("seat", "category", "person", "reason", "margin"),
@@ -435,6 +437,18 @@ class Kit:
                 "seat and is unverified. Decide each lesson on its merits, and only when the person asks you to.",
                 obj(),
                 True,
+            ),
+            (
+                "my_record",
+                "Your own record: what you have reviewed and taught, and the judgment work it places you to take on.",
+                obj({}, []),
+                False,
+            ),
+            (
+                "confirm_item",
+                "Confirm the figures another person stated on a priority item. The proposer cannot.",
+                obj({"item": S}, ["item"]),
+                False,
             ),
             (
                 "decide_lesson",

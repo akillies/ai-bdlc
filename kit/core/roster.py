@@ -2,6 +2,7 @@
 """Who and what the business has: seats, people, roles, and the things it depends on and who answers for each."""
 
 import glob
+import json
 import os
 import re
 
@@ -233,6 +234,33 @@ def cmd_register_list(a):
     )
 
 
+def add_person(d, a, rm, path, names):
+    """Add a person, and where a role is named, put them in it and end any stand-in."""
+    if not a.name:
+        fail("give --name to add a person, or --remove")
+    if rm["people"]:
+        person(d, a.by, "add a person")
+        if rm.get("decider") and a.by != rm["decider"]:
+            fail(f"people are added by {rm['decider']}, who decides for this business")
+    if a.name in names:
+        fail("that person is already listed")
+    rm["people"].append({"name": a.name, "approval_cap": a.approval_cap})
+    role = next((r for r in rm["roles"] if r["id"] == a.role), None) if a.role else None
+    if a.role and not role:
+        fail(f"the role map has no role called '{a.role}'")
+    ended = role.pop("stand_in", None) if role else None
+    if role:
+        role["held_by"].insert(0, a.name)
+    save(path, rm)
+    e = append(d, "person_added", name=a.name, by=a.by, role=a.role)
+    print(f"{e['id']}: added {a.name}" + (f", who now holds the role '{a.role}'" if role else ""))
+    if ended:
+        append(d, "stand_in_ended", role=a.role, seat=ended["seat"], person=a.name, by=a.by)
+        print(
+            f"The seat {ended['seat']} no longer stands in for the role. It keeps its routines and its levels."
+        )
+
+
 def cmd_people(a):
     """Add or remove a person. approval_cap is how many decisions may wait on them
     at once before seats pause (spec §8). Removing a person voids their
@@ -260,10 +288,25 @@ def cmd_people(a):
         if owed:
             reassign(d, a.remove, a.successor)
         rm["people"] = [p for p in rm["people"] if p["name"] != a.remove]
+        left = {p["name"] for p in rm["people"]}
+        standing = []
         for r in rm["roles"]:
+            held = a.remove in r["held_by"]
             r["held_by"] = [h for h in r["held_by"] if h != a.remove]
             if r["reports_to"] == a.remove:
                 r["reports_to"] = a.successor or ""
+            # A role left with no person keeps running through its seat, which answers to the successor.
+            seat_ids = [h for h in r["held_by"] if os.path.exists(seat_path(d, h))]
+            if held and not left.intersection(r["held_by"]) and seat_ids and a.successor:
+                r["stand_in"] = {
+                    "seat": seat_ids[0],
+                    "for": a.remove,
+                    "answers_to": a.successor,
+                    "since": today().isoformat(),
+                }
+                standing.append(r)
+            elif held and not left.intersection(r["held_by"]):
+                print(f"Role '{r['id']}' now has no person and nothing standing in. Name who holds it.")
         if rm.get("decider") == a.remove:
             rm["decider"] = a.successor or ""
         save(path, rm)
@@ -291,21 +334,85 @@ def cmd_people(a):
             seats_moved=moved,
             seats_stopped=stopped,
         )
+        for r in standing:
+            s_in = r["stand_in"]
+            append(d, "stand_in", role=r["id"], seat=s_in["seat"], answers_to=s_in["answers_to"], by=a.by)
+            print(
+                f"Role '{r['id']}' has no person. Its seat {s_in['seat']} stands in: it runs the role's routines "
+                f"at the level it has earned in each, and answers to {a.successor}. The decisions the role "
+                f"owns pass to {a.successor} until a person holds the role (`briefcase --role {r['id']}`)."
+            )
         print(
             f"{e['id']}: removed {a.remove}. Their unspent approvals no longer count. "
             f"Seats moved to {a.successor}: {moved or 'none'}. Seats stopped: {stopped or 'none'}."
         )
         return
-    if not a.name:
-        fail("give --name to add a person, or --remove")
-    if rm["people"]:
-        person(d, a.by, "add a person")
-    if a.name in names:
-        fail("that person is already listed")
-    rm["people"].append({"name": a.name, "approval_cap": a.approval_cap})
-    save(path, rm)
-    e = append(d, "person_added", name=a.name, by=a.by)
-    print(f"{e['id']}: added {a.name}")
+    add_person(d, a, rm, path, names)
+
+
+def cmd_briefcase(a):
+    """A role's briefcase: what the role is for, the decisions that stay with a person, its routines
+    and the skills they call, and who or what is carrying it today."""
+    d = a.dir
+    rm = load(os.path.join(d, "roles", "role-map.json"))
+    role = next((r for r in rm["roles"] if r["id"] == a.role), None) or fail(
+        "no such role. Roles: " + ", ".join(sorted(r["id"] for r in rm["roles"]))
+    )
+    path = os.path.join(d, "roles", a.role + ".json")
+    pack = load(path) if os.path.exists(path) else fail(f"the role '{a.role}' has no pack yet")
+    names = {p["name"] for p in rm["people"]}
+    held = [h for h in role["held_by"] if h in names]
+    seat_ids = [h for h in role["held_by"] if os.path.exists(seat_path(d, h))]
+    levels = {}
+    for sid in seat_ids:
+        for c, v in load(seat_path(d, sid))["categories"].items():
+            levels[c] = (sid, v["level"])
+    approved = (pack.get("approval") or {}).get("approved_by")
+    out = {
+        "role": a.role,
+        "purpose": pack["purpose"],
+        "held_by": held,
+        "seats": seat_ids,
+        "stand_in": role.get("stand_in"),
+        "approved_by": approved or None,
+        "decisions_a_person_keeps": pack["decisions"]["owns"],
+        "routines": [
+            {
+                **r,
+                "seat": levels.get(r["category"], (None, None))[0],
+                "level": levels.get(r["category"], (None, None))[1],
+            }
+            for r in pack["routines"]
+        ],
+        "skills": pack.get("skills", []),
+        "guidance": pack["guidance"],
+    }
+    if a.json:
+        print(json.dumps(out, indent=2))
+        return
+    lv = ["Observer", "Junior", "Senior", "Principal"]
+    print(f"{a.role}: {pack['purpose']}")
+    print("Held by: " + (", ".join(held) or "no person"))
+    if out["stand_in"]:
+        s_in = out["stand_in"]
+        print(
+            f"Standing in: seat {s_in['seat']}, answering to {s_in['answers_to']}, since {s_in.get('since', '')}"
+        )
+    print("Pack " + (f"approved by {approved}" if approved else "not yet approved"))
+    print("Decisions a person keeps: " + ("; ".join(out["decisions_a_person_keeps"]) or "none listed"))
+    print("Routines")
+    for r in out["routines"]:
+        when = r["when"].get("cadence", "") + (f", {r['when']['day']}" if r["when"].get("day") else "")
+        who = f"{r['seat']} at level {r['level']} ({lv[r['level']]})" if r["seat"] else "no seat"
+        print(f"  {r['id']:<18} {when:<22} {r['category']:<24} {who}")
+        if r.get("uses"):
+            print(f"      uses: {', '.join(r['uses'])}")
+    print("Skills")
+    for k in out["skills"]:
+        print(f"  {k['id']}: {k['does']}")
+        for n, step in enumerate(k.get("steps", []), 1):
+            print(f"      {n}. {step}")
+    print(f"Guidance: {len(out['guidance'])} lesson(s) accepted into this role")
 
 
 def cmd_waive(a):
@@ -378,7 +485,11 @@ def register(cmd):
         help="with --remove: the person who takes over their seats, reports and evaluation sets",
     )
     p.add_argument("--by")
+    p.add_argument("--role", help="with --name: the role this person takes up")
     p.add_argument("--approval-cap", type=int, default=DEFAULT_POLICY["default_approval_cap"])
+    p = cmd("briefcase", cmd_briefcase, "a role's routines, skills and decisions, and who carries it")
+    p.add_argument("--role", required=True)
+    p.add_argument("--json", action="store_true")
     p = cmd(
         "waive-second-approval",
         cmd_waive,

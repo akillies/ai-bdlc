@@ -510,7 +510,7 @@ def derived_inputs(core, d, item):
     pos = position(core, d)
     approved = bool(pos and pos["approved"])
     # A figure a person states counts only with a second listed person behind it (core §5).
-    ok = core.confirmed(core.known(d), item)
+    ok = core.confirmed(d, item)
     by = f"stated, confirmed by {item.get('scored_by')}"
     # The signals an item answers are its proposer's choice, so they count under the same rule.
     sigs = answered_signals(core, d, item) if ok else []
@@ -588,8 +588,8 @@ def focus_of(item, c, ok):
         return 1.0, "neutral: the constraint is already counted in this item's value"
     if item.get("relieves_constraint") and on_it and ok:
         return 1.5, f"adds capacity at the constraint ({c['stage']})"
-    if item.get("lever") in c["upstream"]:
-        return 0.75, f"adds work upstream of the constraint ({c['stage']})"
+    if item.get("lever") in c["upstream"] and item.get("adds_volume"):
+        return 0.75, f"adds volume upstream of the constraint ({c['stage']}), which cannot get through"
     return 1.0, "neutral"
 
 

@@ -70,6 +70,28 @@
               "research",
               "reserve"
             ]
+          },
+          "stand_in": {
+            "type": "object",
+            "description": "Set while no person holds the role: the seat that keeps its routines running and the person it answers to.",
+            "required": [
+              "seat",
+              "answers_to"
+            ],
+            "properties": {
+              "seat": {
+                "type": "string"
+              },
+              "for": {
+                "type": "string"
+              },
+              "answers_to": {
+                "type": "string"
+              },
+              "since": {
+                "type": "string"
+              }
+            }
           }
         }
       }

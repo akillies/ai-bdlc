@@ -48,14 +48,14 @@ The MCP server and the adapters run the command line as a separate process. They
 | `record` | The decision record: append, read, verify, anchor | §9 |
 | `packs` | Starting a folder; loading and stacking packs | §3 |
 | `documents` | Governed documents: get, put, sign, the Compass, attestations, the ontology | §4, §10 |
-| `roster` | Seats, people, roles, and the register of what the business depends on | §6 |
-| `ranking` | The priority list | §5 |
+| `roster` | Seats, people, roles and their briefcases, the stand-in for a role with no person, and the register of what the business depends on | §6 |
+| `ranking` | The priority list, and a second person's confirmation of an item's figures | §5 |
 | `gate` | Whether a proposed action may proceed; a seat's requests and questions | §8 |
 | `approvals` | A person's brief, and how a waiting item is resolved | §8 |
 | `stop` | Stopping seats, and the recorded test that the stop works | §8 |
 | `levels` | Evaluations, a seat's record, promotion, demotion, the scheduled watch | §7, §8 |
 | `log` | Evidence entered into the record: reviews, runs, outcomes, incidents, effort, handovers | §9 |
-| `learning` | Corrections proposed as lessons, accepted or declined by a person | §10 |
+| `learning` | Corrections proposed as lessons, accepted or declined by a person; a person's own view of their record | §10, §12 |
 | `metering` | Return on compute by seat, routine or category | §9 |
 | `checks` | Validation across the whole folder | §14 |
 | `adoption` | The adoption level reached; the data dictionary; migration | §14 |

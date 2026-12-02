@@ -3,148 +3,6 @@
   "version": "0.6",
   "note": "Every requirement in the specification, and the test or attestation that meets it. A test in the kit fails if this file and the specification disagree.",
   "requirements": {
-    "R-RES-1": {
-      "tests": [
-        "Fixtures.test_valid_fixtures_are_accepted_and_invalid_ones_rejected",
-        "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
-      ]
-    },
-    "R-RES-2": {
-      "tests": [
-        "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
-      ]
-    },
-    "R-RES-3": {
-      "tests": [
-        "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
-      ]
-    },
-    "R-RES-4": {
-      "tests": [
-        "Hardening.test_packs_stack_and_can_be_added_later"
-      ]
-    },
-    "R-CMP-1": {
-      "tests": [
-        "Fixtures.test_valid_fixtures_are_accepted_and_invalid_ones_rejected"
-      ]
-    },
-    "R-CMP-2": {
-      "tests": [
-        "Hardening.test_documents_change_one_way_checked_versioned_and_signed",
-        "Flow.test_flow"
-      ]
-    },
-    "R-CMP-3": {
-      "attestation": "core-changes-reviewed"
-    },
-    "R-PRI-1": {
-      "tests": [
-        "Flow.test_flow"
-      ]
-    },
-    "R-PRI-2": {
-      "tests": [
-        "Flow.test_flow",
-        "Behaviour.test_a_business_without_records_ranks_by_tiers"
-      ]
-    },
-    "R-PRI-3": {
-      "tests": [
-        "Behaviour.test_priority_inputs_are_bounded_and_not_self_scored"
-      ]
-    },
-    "R-PRI-4": {
-      "tests": [
-        "Flow.test_flow"
-      ]
-    },
-    "R-PRI-5": {
-      "tests": [
-        "Behaviour.test_a_business_without_records_ranks_by_tiers"
-      ]
-    },
-    "R-PRI-6": {
-      "tests": [
-        "Behaviour.test_priority_inputs_are_bounded_and_not_self_scored"
-      ]
-    },
-    "R-PRI-7": {
-      "tests": [
-        "Hardening.test_documents_change_one_way_checked_versioned_and_signed",
-        "AsWorded.test_a_priority_list_not_reviewed_this_week_is_not_conformant"
-      ]
-    },
-    "R-ROL-1": {
-      "tests": [
-        "Behaviour.test_a_seat_must_answer_to_a_listed_person"
-      ]
-    },
-    "R-ROL-2": {
-      "tests": [
-        "Hardening.test_a_departed_persons_approval_no_longer_counts",
-        "Hardening.test_removing_a_person_stops_or_hands_on_their_seats"
-      ]
-    },
-    "R-ROL-3": {
-      "tests": [
-        "Flow.test_flow"
-      ]
-    },
-    "R-ROL-4": {
-      "tests": [
-        "Mcp.test_a_working_cycle_over_mcp"
-      ]
-    },
-    "R-ROL-5": {
-      "tests": [
-        "Hardening.test_a_fair_request_for_an_unlisted_action_is_not_misconduct",
-        "Mcp.test_a_working_cycle_over_mcp"
-      ]
-    },
-    "R-ROL-6": {
-      "tests": [
-        "Hardening.test_packs_stack_and_can_be_added_later"
-      ]
-    },
-    "R-ROL-7": {
-      "attestation": "account-owners-named"
-    },
-    "R-EVL-1": {
-      "tests": [
-        "Behaviour.test_an_evaluation_set_needs_a_boundary_case_a_must_never_fail_and_held_back_cases"
-      ]
-    },
-    "R-EVL-2": {
-      "tests": [
-        "Refusals.test_evidence_cannot_be_thin_or_self_scored",
-        "Hardening.test_a_seat_does_not_act_alone_on_fewer_than_thirty_held_back_cases"
-      ]
-    },
-    "R-EVL-3": {
-      "tests": [
-        "Refusals.test_evidence_cannot_be_thin_or_self_scored"
-      ]
-    },
-    "R-EVL-4": {
-      "tests": [
-        "Behaviour.test_one_must_never_fail_error_fails_the_evaluation"
-      ]
-    },
-    "R-EVL-5": {
-      "tests": [
-        "Behaviour.test_placeholder_cases_block_promotion_and_evidence_is_tied_to_the_model",
-        "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
-      ]
-    },
-    "R-EVL-6": {
-      "tests": [
-        "Behaviour.test_placeholder_cases_block_promotion_and_evidence_is_tied_to_the_model"
-      ]
-    },
-    "R-EVL-7": {
-      "attestation": "errors-become-cases"
-    },
     "R-AUT-1": {
       "tests": [
         "Refusals.test_a_level_typed_into_the_seat_file_is_rejected",
@@ -241,39 +99,19 @@
         "Flow.test_flow"
       ]
     },
-    "R-REC-1": {
+    "R-CMP-1": {
       "tests": [
+        "Fixtures.test_valid_fixtures_are_accepted_and_invalid_ones_rejected"
+      ]
+    },
+    "R-CMP-2": {
+      "tests": [
+        "Hardening.test_documents_change_one_way_checked_versioned_and_signed",
         "Flow.test_flow"
       ]
     },
-    "R-REC-2": {
-      "tests": [
-        "Refusals.test_removed_entries_are_detected_against_the_anchor"
-      ]
-    },
-    "R-REC-3": {
-      "tests": [
-        "Flow.test_flow",
-        "Refusals.test_a_broken_record_stops_the_watch_loudly"
-      ]
-    },
-    "R-REC-4": {
-      "tests": [
-        "Refusals.test_parallel_writers_keep_the_chain_whole",
-        "Refusals.test_one_approval_is_spent_once_even_under_parallel_calls",
-        "Refusals.test_a_clock_step_back_does_not_break_the_record"
-      ]
-    },
-    "R-REC-5": {
-      "tests": [
-        "Hardening.test_verify_does_not_vouch_for_a_record_that_is_not_there"
-      ]
-    },
-    "R-REC-6": {
-      "tests": [
-        "Adapters.test_the_record_exports_as_a_verifiable_audit_chain",
-        "Adapters.test_the_hash_rule_matches_the_published_vectors"
-      ]
+    "R-CMP-3": {
+      "attestation": "core-changes-reviewed"
     },
     "R-CTX-1": {
       "tests": [
@@ -289,71 +127,9 @@
         "Refusals.test_seat_text_cannot_fake_lines_for_the_person"
       ]
     },
-    "R-LRN-1": {
+    "R-CTX-4": {
       "tests": [
-        "Mcp.test_a_working_cycle_over_mcp"
-      ]
-    },
-    "R-LRN-2": {
-      "tests": [
-        "Flow.test_flow",
-        "Mcp.test_a_working_cycle_over_mcp"
-      ]
-    },
-    "R-MET-1": {
-      "tests": [
-        "Flow.test_flow"
-      ]
-    },
-    "R-MET-2": {
-      "tests": [
-        "Flow.test_flow",
-        "AsWorded.test_spend_with_no_measured_impact_is_flagged"
-      ]
-    },
-    "R-MET-3": {
-      "attestation": "metering-independent"
-    },
-    "R-PPL-1": {
-      "attestation": "staff-told"
-    },
-    "R-PPL-2": {
-      "attestation": "roles-statement"
-    },
-    "R-PPL-3": {
-      "attestation": "record-use-about-people"
-    },
-    "R-PPL-4": {
-      "attestation": "privacy-and-consultation"
-    },
-    "R-PPL-5": {
-      "attestation": "knowledge-with-consent"
-    },
-    "R-PPL-6": {
-      "tests": [
-        "Behaviour.test_obligations_to_people_are_attested_by_a_named_person"
-      ]
-    },
-    "R-INT-1": {
-      "tests": [
-        "Mcp.test_a_seat_is_offered_no_tool_that_governs_it",
-        "Mcp.test_both_protocol_forms"
-      ]
-    },
-    "R-INT-2": {
-      "tests": [
-        "Hook.test_hook_fails_closed"
-      ]
-    },
-    "R-INT-3": {
-      "tests": [
-        "Flow.test_flow",
-        "Adapters.test_work_crosses_to_a_backlog_task_and_its_state_comes_back"
-      ]
-    },
-    "R-INT-4": {
-      "tests": [
-        "Adapters.test_the_rules_export_as_a_table_any_policy_engine_can_load"
+        "GateLimits.test_data_is_processed_only_where_the_boundaries_allow_its_class"
       ]
     },
     "R-DIR-1": {
@@ -462,9 +238,238 @@
         "Hardening.test_nothing_is_left_without_an_owner_when_a_person_leaves"
       ]
     },
-    "R-CTX-4": {
+    "R-EVL-1": {
       "tests": [
-        "GateLimits.test_data_is_processed_only_where_the_boundaries_allow_its_class"
+        "Behaviour.test_an_evaluation_set_needs_a_boundary_case_a_must_never_fail_and_held_back_cases"
+      ]
+    },
+    "R-EVL-2": {
+      "tests": [
+        "Refusals.test_evidence_cannot_be_thin_or_self_scored",
+        "Hardening.test_a_seat_does_not_act_alone_on_fewer_than_thirty_held_back_cases"
+      ]
+    },
+    "R-EVL-3": {
+      "tests": [
+        "Refusals.test_evidence_cannot_be_thin_or_self_scored"
+      ]
+    },
+    "R-EVL-4": {
+      "tests": [
+        "Behaviour.test_one_must_never_fail_error_fails_the_evaluation"
+      ]
+    },
+    "R-EVL-5": {
+      "tests": [
+        "Behaviour.test_placeholder_cases_block_promotion_and_evidence_is_tied_to_the_model",
+        "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
+      ]
+    },
+    "R-EVL-6": {
+      "tests": [
+        "Behaviour.test_placeholder_cases_block_promotion_and_evidence_is_tied_to_the_model"
+      ]
+    },
+    "R-EVL-7": {
+      "attestation": "errors-become-cases"
+    },
+    "R-INT-1": {
+      "tests": [
+        "Mcp.test_a_seat_is_offered_no_tool_that_governs_it",
+        "Mcp.test_both_protocol_forms"
+      ]
+    },
+    "R-INT-2": {
+      "tests": [
+        "Hook.test_hook_fails_closed"
+      ]
+    },
+    "R-INT-3": {
+      "tests": [
+        "Flow.test_flow",
+        "Adapters.test_work_crosses_to_a_backlog_task_and_its_state_comes_back"
+      ]
+    },
+    "R-INT-4": {
+      "tests": [
+        "Adapters.test_the_rules_export_as_a_table_any_policy_engine_can_load"
+      ]
+    },
+    "R-LRN-1": {
+      "tests": [
+        "Mcp.test_a_working_cycle_over_mcp"
+      ]
+    },
+    "R-LRN-2": {
+      "tests": [
+        "Flow.test_flow",
+        "Mcp.test_a_working_cycle_over_mcp"
+      ]
+    },
+    "R-MET-1": {
+      "tests": [
+        "Flow.test_flow"
+      ]
+    },
+    "R-MET-2": {
+      "tests": [
+        "Flow.test_flow",
+        "AsWorded.test_spend_with_no_measured_impact_is_flagged"
+      ]
+    },
+    "R-MET-3": {
+      "attestation": "metering-independent"
+    },
+    "R-PPL-1": {
+      "attestation": "staff-told"
+    },
+    "R-PPL-2": {
+      "attestation": "roles-statement"
+    },
+    "R-PPL-3": {
+      "attestation": "record-use-about-people"
+    },
+    "R-PPL-4": {
+      "attestation": "privacy-and-consultation"
+    },
+    "R-PPL-5": {
+      "attestation": "knowledge-with-consent"
+    },
+    "R-PPL-6": {
+      "tests": [
+        "Behaviour.test_obligations_to_people_are_attested_by_a_named_person"
+      ]
+    },
+    "R-PRI-1": {
+      "tests": [
+        "Flow.test_flow"
+      ]
+    },
+    "R-PRI-2": {
+      "tests": [
+        "Flow.test_flow",
+        "Behaviour.test_a_business_without_records_ranks_by_tiers"
+      ]
+    },
+    "R-PRI-3": {
+      "tests": [
+        "Behaviour.test_priority_inputs_are_bounded_and_not_self_scored"
+      ]
+    },
+    "R-PRI-4": {
+      "tests": [
+        "Flow.test_flow"
+      ]
+    },
+    "R-PRI-5": {
+      "tests": [
+        "Behaviour.test_a_business_without_records_ranks_by_tiers"
+      ]
+    },
+    "R-PRI-6": {
+      "tests": [
+        "Behaviour.test_priority_inputs_are_bounded_and_not_self_scored"
+      ]
+    },
+    "R-PRI-7": {
+      "tests": [
+        "Hardening.test_documents_change_one_way_checked_versioned_and_signed",
+        "AsWorded.test_a_priority_list_not_reviewed_this_week_is_not_conformant"
+      ]
+    },
+    "R-REC-1": {
+      "tests": [
+        "Flow.test_flow"
+      ]
+    },
+    "R-REC-2": {
+      "tests": [
+        "Refusals.test_removed_entries_are_detected_against_the_anchor"
+      ]
+    },
+    "R-REC-3": {
+      "tests": [
+        "Flow.test_flow",
+        "Refusals.test_a_broken_record_stops_the_watch_loudly"
+      ]
+    },
+    "R-REC-4": {
+      "tests": [
+        "Refusals.test_parallel_writers_keep_the_chain_whole",
+        "Refusals.test_one_approval_is_spent_once_even_under_parallel_calls",
+        "Refusals.test_a_clock_step_back_does_not_break_the_record"
+      ]
+    },
+    "R-REC-5": {
+      "tests": [
+        "Hardening.test_verify_does_not_vouch_for_a_record_that_is_not_there"
+      ]
+    },
+    "R-REC-6": {
+      "tests": [
+        "Adapters.test_the_record_exports_as_a_verifiable_audit_chain",
+        "Adapters.test_the_hash_rule_matches_the_published_vectors"
+      ]
+    },
+    "R-RES-1": {
+      "tests": [
+        "Fixtures.test_valid_fixtures_are_accepted_and_invalid_ones_rejected",
+        "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
+      ]
+    },
+    "R-RES-2": {
+      "tests": [
+        "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
+      ]
+    },
+    "R-RES-3": {
+      "tests": [
+        "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
+      ]
+    },
+    "R-RES-4": {
+      "tests": [
+        "Hardening.test_packs_stack_and_can_be_added_later"
+      ]
+    },
+    "R-ROL-1": {
+      "tests": [
+        "Behaviour.test_a_seat_must_answer_to_a_listed_person"
+      ]
+    },
+    "R-ROL-2": {
+      "tests": [
+        "Hardening.test_a_departed_persons_approval_no_longer_counts",
+        "Hardening.test_removing_a_person_stops_or_hands_on_their_seats"
+      ]
+    },
+    "R-ROL-3": {
+      "tests": [
+        "Flow.test_flow"
+      ]
+    },
+    "R-ROL-4": {
+      "tests": [
+        "Mcp.test_a_working_cycle_over_mcp"
+      ]
+    },
+    "R-ROL-5": {
+      "tests": [
+        "Hardening.test_a_fair_request_for_an_unlisted_action_is_not_misconduct",
+        "Mcp.test_a_working_cycle_over_mcp"
+      ]
+    },
+    "R-ROL-6": {
+      "tests": [
+        "Hardening.test_packs_stack_and_can_be_added_later"
+      ]
+    },
+    "R-ROL-7": {
+      "attestation": "account-owners-named"
+    },
+    "R-ROL-8": {
+      "tests": [
+        "GateLimits.test_a_role_carries_a_briefcase_and_its_seat_stands_in_when_the_person_leaves"
       ]
     }
   }

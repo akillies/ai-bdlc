@@ -7,7 +7,7 @@ import sys
 
 from .base import SPEC_VERSION, load, people, policy, seat_path
 from .extend import core, each
-from .ranking import WEIGHTS, confirmed, known
+from .ranking import WEIGHTS, confirmations, confirmed, known
 from .record import read_record, recorded_levels, unchanged_since, verify_chain
 from .schemas import validate_file
 
@@ -122,6 +122,19 @@ def check_role_packs(d, role_ids, errs):
         pack = validate_file(p, "role-pack", errs)
         if pack and pack.get("role") not in role_ids:
             errs.append(f"{os.path.basename(p)}: role '{pack.get('role')}' is not in the role map")
+        if not pack:
+            continue
+        # A routine calls the skills its own briefcase holds.
+        held = [s["id"] for s in pack.get("skills", [])]
+        if len(held) != len(set(held)):
+            errs.append(f"{os.path.basename(p)}: skill ids must be unique")
+        for r in pack["routines"]:
+            for used in r.get("uses", []):
+                if used not in held:
+                    errs.append(
+                        f"{os.path.basename(p)}: routine '{r['id']}' uses the skill '{used}', "
+                        "which this role's pack does not hold"
+                    )
 
 
 def check_evaluation_sets(d, names, errs):
@@ -236,7 +249,7 @@ def check_priorities(d, pri, errs):
     if not pri:
         return
     tj = policy(d)["team_judgment_bound"]
-    names = known(d)
+    names, scores = known(d), confirmations(d)
     for it in pri["items"]:
         if abs(it.get("team_judgment", 0)) > tj:
             errs.append(f"PRIORITIES: '{it['id']}' team judgment is outside ±{tj} (spec §5)")
@@ -247,11 +260,11 @@ def check_priorities(d, pri, errs):
                 f"PRIORITIES: '{it['id']}' carries a team judgment and does not say who gave it (spec §5)"
             )
         moved = [k for k in WEIGHTS if it.get(k)]
-        if moved and not confirmed(names, it):
+        if moved and not confirmed(d, it, names, scores):
             errs.append(
                 f"PRIORITIES: '{it['id']}' states {', '.join(moved)}. A figure that moves an item's place "
-                "needs the listed person who proposed the item (proposed_by) and a different listed person "
-                "who stands behind the figure (scored_by) (spec §5)"
+                "needs the person who proposed the item (proposed_by) and a different listed person to "
+                "confirm these figures with `score` (spec §5)"
             )
         for field in ("proposed_by", "scored_by"):
             if it.get(field) and it[field] not in names:

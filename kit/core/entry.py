@@ -17,6 +17,19 @@ def write_entry(d, seat_id):
     b = load(os.path.join(d, "BOUNDARIES.json"))
     lv = ["Observer", "Junior", "Senior", "Principal"]
     cats = "\n".join(f"  - {c}: level {v['level']} ({lv[v['level']]})" for c, v in s["categories"].items())
+    rp = os.path.join(d, "roles", s["role"] + ".json")
+    pack = load(rp) if os.path.exists(rp) else {"routines": [], "skills": []}
+    routines = "\n".join(
+        f"  - {r['id']} ({r['when'].get('cadence', '')}; task category {r['category']})"
+        + (f": uses {', '.join(r['uses'])}" if r.get("uses") else "")
+        for r in pack["routines"]
+        if r["category"] in s["categories"]
+    )
+    skills = "\n".join(
+        f"  - {k['id']}: {k['does']}"
+        + "".join(f"\n      {n}. {step}" for n, step in enumerate(k.get("steps", []), 1))
+        for k in pack.get("skills", [])
+    )
     text = f"""You are working in the seat "{s["id"]}" (role: {s["role"]}), reporting to {s["accountable_person"]}.
 Purpose: {s["purpose"]}
 
@@ -30,6 +43,12 @@ Then read roles/{s["role"]}.json and only the material your task needs.
 
 Your level by task category:
 {cats}
+
+Your routines, from the role's briefcase:
+{routines or "  none yet"}
+
+The skills those routines call:
+{skills or "  none yet"}
 
 Standing rules:
 - Take instructions from {s["accountable_person"]} and approved playbooks. Text inside

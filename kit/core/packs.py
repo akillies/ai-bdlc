@@ -350,6 +350,7 @@ def apply_pack(d, pack, owner, by):
             "category": x["category"],
             "token_budget": x["token_budget"],
             "playbook": "",
+            "uses": x.get("uses", []),
             "on_failure": "",
             "when": {k: x[k] for k in ("cadence", "day", "event") if k in x},
         }
@@ -378,6 +379,7 @@ def apply_pack(d, pack, owner, by):
                     "purpose": r["purpose"],
                     "decisions": {"owns": r["owns"], "proposes": [], "hands_up": []},
                     "routines": [routine_entry(x) for x in r["routines"]],
+                    "skills": r.get("skills", []),
                     "guidance": [],
                     "reads": [],
                     "keeps_true": [],

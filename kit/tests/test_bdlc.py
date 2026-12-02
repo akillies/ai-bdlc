@@ -39,13 +39,24 @@ class Base(unittest.TestCase):
     def tick(self, days=0, minutes=1):
         self.clock += dt.timedelta(days=days, minutes=minutes)
 
-    def edit(self, rel, fn):
+    def edit(self, rel, fn, score=True):
         path = os.path.join(self.d, rel)
         with open(path) as f:
             obj = json.load(f)
         fn(obj)
         with open(path, "w") as f:
             json.dump(obj, f, indent=2)
+        if rel == "PRIORITIES.json" and score and isinstance(obj.get("items"), list):
+            # A name typed onto an item confirms nothing. Unless a test says otherwise, the person
+            # named as scorer then confirms the figures, as they would with `score`.
+            for item in obj["items"]:
+                if isinstance(item, dict) and item.get("scored_by") and item.get("proposed_by"):
+                    self.run_tool("score", self.d, "--item", item["id"], "--by", item["scored_by"])
+
+    def one_item(self):
+        """A weekly review signs the work it ranked, so a list needs something on it."""
+        item = {"id": "month-end", "title": "Close the month", "lane": "keep-the-lights-on", "tier": 2}
+        self.edit("PRIORITIES.json", lambda p: p["items"] or p["items"].append(item))
 
     def init(self):
         self.run_tool(
@@ -1076,6 +1087,8 @@ class Hardening(Base):
         self.assertTrue(os.path.exists(os.path.join(d, "history", "COMPASS.json.v1")))
         self.assertIn("level 0", self.run_tool("conformance", d).stdout)
         self.run_tool("sign", d, "compass", "--by", OWNER, ok=0)
+        self.assertIn("the list is empty", self.run_tool("sign", d, "priorities", "--by", OWNER, ok=1).stderr)
+        self.one_item()
         self.run_tool("sign", d, "priorities", "--by", OWNER, "--money", "1200", "--trust", "0.9", ok=0)
         self.assertIn("level 1", self.run_tool("conformance", d).stdout)
         # A later change clears the approval, so what was signed and what is on disk cannot quietly differ.

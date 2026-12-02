@@ -15,7 +15,7 @@ The thesis says a firm that hands routine work to agents owes people early in a 
 2. Add a measure the record can show without rating anyone: how many people hold a reviewing, scoring or approving role now who did not a year ago.
 3. Add to the staff statement what the owner will do with the hours a seat frees.
 4. Describe how evidence for each duty to people can be kept without the record becoming a tool for judging individuals.
-5. Give each person a view of their own record in the kit: the kinds of task where their corrections became lessons, the evaluation sets they own, the approvals they carry, and the routine that has moved to a seat. The view is shown to that person, and suggests the judgment work they are placed to take on next. Version 0.6 states the principle (R-PPL-3 and the text after it) and has no such view.
+5. Give each person a view of their own record in the kit: the kinds of task where their corrections became lessons, the evaluation sets they own, the approvals they carry, and the routine that has moved to a seat. The view is shown to that person, and suggests the judgment work they are placed to take on next. Version 0.6 has a first form of this view (`mine`).
 
 ## Alternatives considered
 

@@ -29,21 +29,33 @@
           "cadence": "weekly",
           "day": "Monday",
           "category": "weekly-review-prep",
-          "token_budget": 20000
+          "token_budget": 20000,
+          "uses": [
+            "gather-scoreboard",
+            "list-open-decisions",
+            "draft-agenda"
+          ]
         },
         {
           "id": "monthly-review",
           "cadence": "monthly",
           "day": "first week",
           "category": "operating-review-prep",
-          "token_budget": 30000
+          "token_budget": 30000,
+          "uses": [
+            "gather-scoreboard",
+            "draft-agenda"
+          ]
         },
         {
           "id": "board-report",
           "cadence": "event",
           "event": "a board or investor report is due",
           "category": "board-report-prep",
-          "token_budget": 40000
+          "token_budget": 40000,
+          "uses": [
+            "gather-scoreboard"
+          ]
         }
       ],
       "receives": [
@@ -53,6 +65,35 @@
             "cash_position",
             "runway_band",
             "forecast_against_last"
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "gather-scoreboard",
+          "does": "Collect this period's money and trust figures from their sources.",
+          "steps": [
+            "Read the money measure from the ledger",
+            "Read the trust measure from its source",
+            "List any figure that could not be sourced, and say so"
+          ]
+        },
+        {
+          "id": "list-open-decisions",
+          "does": "List what waits on a person, oldest first.",
+          "steps": [
+            "Read what is waiting for each person",
+            "Order by how long each has waited",
+            "Mark what has waited longer than a week"
+          ]
+        },
+        {
+          "id": "draft-agenda",
+          "does": "Draft the review agenda from the top of the list and the open decisions.",
+          "steps": [
+            "Take the top items of the ranked list",
+            "Add each open decision with its recommendation",
+            "Keep to what thirty minutes can cover"
           ]
         }
       ]
@@ -76,7 +117,31 @@
           "cadence": "weekly",
           "day": "Tuesday",
           "category": "content-drafts",
-          "token_budget": 30000
+          "token_budget": 30000,
+          "uses": [
+            "draft-in-voice",
+            "check-claims"
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "draft-in-voice",
+          "does": "Draft in the business's approved voice.",
+          "steps": [
+            "Read the approved voice and personas",
+            "Draft for one persona",
+            "Remove anything the voice says it never says"
+          ]
+        },
+        {
+          "id": "check-claims",
+          "does": "Check that every claim in a draft is one the business has approved.",
+          "steps": [
+            "List each claim the draft makes",
+            "Match each to an approved claim and its support",
+            "Flag any with no match"
+          ]
         }
       ]
     },
@@ -99,14 +164,20 @@
           "cadence": "weekly",
           "day": "Monday",
           "category": "pipeline-upkeep",
-          "token_budget": 15000
+          "token_budget": 15000,
+          "uses": [
+            "update-pipeline"
+          ]
         },
         {
           "id": "proposal-draft",
           "cadence": "event",
           "event": "qualified opportunity",
           "category": "proposal-drafts",
-          "token_budget": 40000
+          "token_budget": 40000,
+          "uses": [
+            "draft-proposal"
+          ]
         }
       ],
       "receives": [
@@ -116,6 +187,26 @@
             "lead_source",
             "responded_to",
             "ideal_client_fit"
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "update-pipeline",
+          "does": "Bring each open opportunity up to date from the record of contact.",
+          "steps": [
+            "Read contact since the last update",
+            "Set the stage and next step",
+            "Flag any with no contact in thirty days"
+          ]
+        },
+        {
+          "id": "draft-proposal",
+          "does": "Draft a proposal from the client's stated need and a past engagement of the same kind.",
+          "steps": [
+            "Restate the need in the client's words",
+            "Take scope and price bands from an approved precedent",
+            "Leave price and terms for a person"
           ]
         }
       ]
@@ -140,21 +231,31 @@
           "id": "reconcile",
           "cadence": "daily",
           "category": "reconciliation",
-          "token_budget": 10000
+          "token_budget": 10000,
+          "uses": [
+            "match-ledger-to-bank"
+          ]
         },
         {
           "id": "invoice-run",
           "cadence": "event",
           "category": "invoice-drafts",
           "token_budget": 15000,
-          "event": "milestone reached, or month end"
+          "event": "milestone reached, or month end",
+          "uses": [
+            "draft-invoice"
+          ]
         },
         {
           "id": "reminders",
           "cadence": "weekly",
           "day": "Thursday",
           "category": "invoice-reminders",
-          "token_budget": 10000
+          "token_budget": 10000,
+          "uses": [
+            "age-receivables",
+            "draft-reminder"
+          ]
         },
         {
           "id": "payables-run",
@@ -168,14 +269,59 @@
           "cadence": "weekly",
           "day": "Monday",
           "category": "cash-forecast",
-          "token_budget": 15000
+          "token_budget": 15000,
+          "uses": [
+            "age-receivables"
+          ]
         },
         {
           "id": "month-end-close",
           "cadence": "monthly",
           "day": "third working day",
           "category": "month-end-close",
-          "token_budget": 30000
+          "token_budget": 30000,
+          "uses": [
+            "match-ledger-to-bank",
+            "age-receivables"
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "match-ledger-to-bank",
+          "does": "Match ledger entries to bank lines and list what does not match.",
+          "steps": [
+            "Match on amount, date and reference",
+            "List unmatched lines on each side",
+            "Propose a reason for each, without posting"
+          ]
+        },
+        {
+          "id": "age-receivables",
+          "does": "List what clients owe by age.",
+          "steps": [
+            "Read open invoices",
+            "Group by days overdue",
+            "Mark any client over its agreed terms"
+          ]
+        },
+        {
+          "id": "draft-invoice",
+          "does": "Draft an invoice from recorded work and the agreed rate.",
+          "steps": [
+            "Read the work recorded for the period",
+            "Apply the agreed rate",
+            "Leave sending to a person until the seat has earned it"
+          ]
+        },
+        {
+          "id": "draft-reminder",
+          "does": "Draft a reminder for an overdue invoice, in the tone its age calls for.",
+          "steps": [
+            "Check the invoice is still unpaid",
+            "Choose first, second or final wording by age",
+            "Never state a consequence the business has not approved"
+          ]
         }
       ]
     },
@@ -196,7 +342,31 @@
           "id": "client-replies",
           "cadence": "daily",
           "category": "support-replies",
-          "token_budget": 20000
+          "token_budget": 20000,
+          "uses": [
+            "find-precedent",
+            "draft-reply"
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "find-precedent",
+          "does": "Find how the business answered the same question before.",
+          "steps": [
+            "Search approved replies and working knowledge",
+            "Take the most recent that fits",
+            "Say so when there is none"
+          ]
+        },
+        {
+          "id": "draft-reply",
+          "does": "Draft a reply from the precedent, in the business's voice.",
+          "steps": [
+            "Answer the question asked",
+            "Promise nothing the business has not approved",
+            "Pass on anything about price, terms or blame"
+          ]
         }
       ]
     },
@@ -218,7 +388,21 @@
           "cadence": "weekly",
           "day": "Friday",
           "category": "obligation-tracking",
-          "token_budget": 8000
+          "token_budget": 8000,
+          "uses": [
+            "check-deadlines"
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "check-deadlines",
+          "does": "List each obligation with its due date and owner, soonest first.",
+          "steps": [
+            "Read the register of obligations",
+            "Flag any due within thirty days",
+            "Flag any whose review date has passed"
+          ]
         }
       ]
     },
@@ -241,7 +425,10 @@
           "cadence": "weekly",
           "day": "Friday",
           "category": "workload-tracking",
-          "token_budget": 8000
+          "token_budget": 8000,
+          "uses": [
+            "tally-workload"
+          ]
         },
         {
           "id": "hiring-support",
@@ -249,6 +436,17 @@
           "event": "a role is opened",
           "category": "hiring-drafts",
           "token_budget": 15000
+        }
+      ],
+      "skills": [
+        {
+          "id": "tally-workload",
+          "does": "Count what each person has waiting and in hand.",
+          "steps": [
+            "Read what waits on each person",
+            "Read hours logged this week",
+            "Flag anyone over their agreed limit"
+          ]
         }
       ]
     }

@@ -206,7 +206,7 @@ class Direction(Base):
 
         # A figure the proposer states alone moves nothing, and the list cannot be signed with it.
         self.assertEqual(after()["offers"], before["offers"])
-        self.assertIn("who stands behind the figure", self.run_tool("validate", self.d, ok=1).stdout)
+        self.assertIn("confirm these figures with `score`", self.run_tool("validate", self.d, ok=1).stdout)
         self.assertIn(
             "cannot be signed", self.run_tool("sign", self.d, "priorities", "--by", OWNER, ok=1).stderr
         )
@@ -215,9 +215,23 @@ class Direction(Base):
         self.edit("PRIORITIES.json", lambda p: p["items"][0].update(scored_by="Nobody Listed"))
         self.assertEqual(after()["offers"], before["offers"])
         self.assertIn("not a listed person", self.run_tool("validate", self.d, ok=1).stdout)
-        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(scored_by=OWNER))
+        # A colleague's name typed onto the item confirms nothing. The colleague confirms it, on the record.
+        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(scored_by=OWNER), score=False)
+        self.assertEqual(after()["offers"], before["offers"])
+        refused = self.run_tool("score", self.d, "--item", "offers", "--by", SECOND, ok=1)
+        self.assertIn("someone other than the person who proposed it", refused.stderr)
+        self.run_tool("score", self.d, "--item", "offers", "--by", OWNER, ok=0)
         self.assertEqual(after()["offers"], round(before["offers"] * 1.5 * 0.8, 2))
         self.run_tool("validate", self.d, ok=0)
+        # The confirmation covers the figures as they stood. Change one and it is given again.
+        self.edit(
+            "PRIORITIES.json",
+            lambda p: p["items"][0].update(entropy_tax=0.0, customer_voice=1.4),
+            score=False,
+        )
+        self.assertEqual(after()["offers"], before["offers"])
+        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(entropy_tax=0.2, customer_voice=1.5))
+        self.assertEqual(after()["offers"], round(before["offers"] * 1.5 * 0.8, 2))
         self.edit("PRIORITIES.json", lambda p: p["items"][0].update(calibration=1.3))
         self.assertEqual(after()["offers"], round(before["offers"] * 1.5 * 0.8, 2))
         self.assertIn("cannot be stated", self.run_tool("validate", self.d, ok=1).stdout)
@@ -914,7 +928,7 @@ class Direction(Base):
                 p["items"][0].update(
                     lever="sales", relieves_constraint=True, scored_by=OWNER, proposed_by=SECOND
                 ),
-                p["items"][1].update(lever="marketing"),
+                p["items"][1].update(lever="marketing", adds_volume=True),
                 p["items"][2].update(lever="delivery"),
             ],
         )

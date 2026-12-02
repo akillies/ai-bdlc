@@ -102,6 +102,13 @@
           },
           "on_failure": {
             "type": "string"
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The skills this routine calls, by id"
           }
         }
       }
@@ -194,6 +201,42 @@
           "type": "string"
         }
       }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "does"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "does": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the skill does, in one sentence"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it has to be given"
+          }
+        }
+      },
+      "description": "Sub-routines the role's routines call. A skill is written once and used by any routine of the role."
     }
-  }
+  },
+  "description": "A role's briefcase: its purpose, the decisions it owns, its routines, the skills those routines call, and its guidance."
 }

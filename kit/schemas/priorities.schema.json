@@ -199,6 +199,10 @@
           },
           "relieves_constraint": {
             "type": "boolean"
+          },
+          "adds_volume": {
+            "type": "boolean",
+            "description": "The item sends more work toward the constraint. Upstream of a binding constraint it is weighted down."
           }
         }
       }

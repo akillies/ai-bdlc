@@ -196,6 +196,8 @@ def cmd_sign(a):
         fail(f"{a.doc} is approved by {' or '.join(named)}, as the role map states")
     if a.doc == "priorities":  # the weekly review (spec §5)
         path = os.path.join(d, "PRIORITIES.json")
+        if not load(path).get("items"):
+            fail("the list is empty. A weekly review signs the work it ranked: add at least one item first")
         drives = ("PRIORITIES", "PLAN", "POSITION", "SIGNALS", "policy")  # what the order is computed from
         wrong = [x for x in validate(d) if x.startswith(drives)]
         if wrong:

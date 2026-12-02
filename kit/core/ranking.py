@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """The priority list: what the business should work on next, and why (spec §6)."""
 
+import hashlib
 import json
 import os
 import statistics
 
-from .base import load, people, policy
+from .base import fail, load, people, person, policy, save
 from .extend import core, each
-from .record import read_record
+from .record import append, read_record
 
 # Figures a person states on an item that move the item's own place.
 WEIGHTS = (
@@ -21,11 +22,49 @@ WEIGHTS = (
 )
 
 
-def confirmed(names, item):
-    """A figure that moves an item's own place counts only when the item names the listed person who
-    proposed it and a different listed person who stands behind the figure (spec §5)."""
+def figures(item):
+    """The figures a second person stands behind, as one fingerprint. Change any of them, or the
+    proposer, and the confirmation no longer covers the item."""
+    stated = {k: item[k] for k in (*WEIGHTS, "proposed_by") if item.get(k)}
+    return hashlib.sha256(json.dumps(stated, sort_keys=True).encode()).hexdigest()
+
+
+def confirmations(d):
+    """The last recorded confirmation of each item: who gave it, and for which figures."""
+    return {e["item"]: (e["by"], e["figures"]) for e in read_record(d) if e["type"] == "scored"}
+
+
+def confirmed(d, item, names=None, scores=None):
+    """A figure that moves an item's own place counts only when the item names the person who proposed
+    it, and a different person has confirmed these exact figures with `score`, which the record holds
+    (spec §5). A name typed onto the item is not a confirmation."""
+    names = known(d) if names is None else names
+    scores = confirmations(d) if scores is None else scores
     who, by = item.get("proposed_by"), item.get("scored_by")
-    return who in names and by in names and who != by
+    return who in names and by in names and who != by and scores.get(item.get("id")) == (by, figures(item))
+
+
+def cmd_score(a):
+    """A second person confirms the figures stated on an item. The proposer cannot, and the
+    confirmation covers the figures as they stand: change one and it is given again."""
+    d = a.dir
+    person(d, a.by, "confirm an item's figures")
+    path = os.path.join(d, "PRIORITIES.json")
+    pri = load(path)
+    item = next((i for i in pri["items"] if i["id"] == a.item), None) or fail(
+        "no such item on the priority list"
+    )
+    if item.get("proposed_by") not in known(d):
+        fail("the item must first name the person who proposed it (proposed_by)")
+    if item["proposed_by"] == a.by:
+        fail("the figures on an item are confirmed by someone other than the person who proposed it")
+    stated = [k for k in WEIGHTS if item.get(k)]
+    if not stated:
+        fail("this item states no figure that needs a second person")
+    item["scored_by"] = a.by
+    save(path, pri)
+    e = append(d, "scored", item=item["id"], by=a.by, figures=figures(item), stated=stated)
+    print(f"{e['id']}: {a.by} confirmed {', '.join(stated)} on {item['id']}")
 
 
 def known(d):
@@ -46,7 +85,7 @@ def rank(d):
     first = sorted([i for i in items if i.get("obligation")], key=lambda i: i.get("due", "9999"))
     rest = [i for i in items if not i.get("obligation")]
     ranked, parked = [], []
-    names = known(d)
+    names, scores = known(d), confirmations(d)
     # Items that consume the binding constraint are compared by yield per unit. The yield is taken
     # against the median of such items, so the unit it is counted in does not change the list.
     # Only work that will be ranked, and that a layer says consumes a binding constraint, takes part.
@@ -54,7 +93,7 @@ def rank(d):
         i["id"]: worth(i, pol) / i["constraint_units"]
         for i in rest
         if (i.get("constraint_units") or 0) > 0
-        and confirmed(names, i)
+        and confirmed(d, i, names, scores)
         and i.get("compass_fit", 0) > 0
         and i.get("capacity", 0) > 0
         and i.get("contribution", 0) >= 0
@@ -73,7 +112,7 @@ def rank(d):
     else:  # spec §5: multiplicative, so a zero on fit or capacity stops the item
         for i in rest:
             fit, cap = i.get("compass_fit", 0), i.get("capacity", 0)
-            value, ok = worth(i, pol), confirmed(names, i)
+            value, ok = worth(i, pol), confirmed(d, i, names, scores)
             stated_tj = i.get("team_judgment", 0)
             if not ok:  # a figure nobody else stands behind cannot raise an item; a markdown still holds
                 stated_tj = min(0, stated_tj)
@@ -168,3 +207,6 @@ def register(cmd):
     """This module's commands. `cmd(name, function, help)` returns an argparse parser."""
     p = cmd("rank", cmd_rank, "produce the priority list")
     p.add_argument("--json", action="store_true")
+    p = cmd("score", cmd_score, "confirm the figures another person stated on a priority item")
+    p.add_argument("--item", required=True)
+    p.add_argument("--by", required=True)

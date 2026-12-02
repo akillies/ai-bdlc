@@ -95,11 +95,11 @@ Contribution is expected net value in the business's currency: cash in less cash
 
 - **R-PRI-1 (T).** The combination MUST be multiplicative. An item with a Compass fit of zero or a capacity of zero MUST be parked whatever its value.
 - **R-PRI-2 (T).** Legal, regulatory and contractual obligations MUST be scheduled ahead of ranked work.
-- **R-PRI-3 (T).** Team judgment MUST be bounded (suggested ±0.3). A figure a person states that moves an item's own place (a team judgment, a stated input, the signals it answers, the units of the constraint it consumes, a claim to add capacity there) MUST name the listed person who proposed the item and a different listed person who stands behind the figure. A figure without both MUST NOT raise the item. A judgment that lowers it still holds.
+- **R-PRI-3 (T).** Team judgment MUST be bounded (suggested ±0.3). A figure a person states that moves an item's own place (a team judgment, a stated input, the signals it answers, the units of the constraint it consumes, a claim to add capacity there) MUST name the person who proposed the item, and a different listed person MUST confirm it by an act of their own that is recorded with the figures confirmed. A name written onto the item is not a confirmation, and a figure changed after it was confirmed is confirmed again. A figure without this MUST NOT raise the item. A judgment that lowers it still holds.
 - **R-PRI-4 (T).** Where a binding constraint is known and at least three ranked items state the units of it they consume, each MUST be scaled by its yield per unit against the median yield of those items, within a bound (suggested 0.75 to 1.33), so that the better use of the scarce unit ranks higher whatever the unit is counted in. Work that will not be ranked MUST NOT set the scale.
 - **R-PRI-5 (T).** A business without the records the formula needs MUST use the tiered list: must do, fits the Compass, parked. It MUST NOT use a computed input the record does not support. A forecast of value is stated by a person, with its evidence. An item whose value is zero or less, or whose contribution is a loss, MUST be parked.
 - **R-PRI-6 (T).** A parked item MUST carry its reason.
-- **R-PRI-7 (T).** The list MUST be reviewed at least weekly and the review signed by a listed person, with one money figure and one trust figure. A list that fails validation MUST NOT be signed. A signature binds what was signed: a list, a Compass, a boundaries file or any approved document changed afterwards MUST be reported as changed until it is signed again.
+- **R-PRI-7 (T).** The list MUST be reviewed at least weekly and the review signed by a listed person, with one money figure and one trust figure. A list that is empty or fails validation MUST NOT be signed. A signature binds what was signed: a list, a Compass, a boundaries file or any approved document changed afterwards MUST be reported as changed until it is signed again.
 
 A business with more than one line ranks within each line against that line's own constraint, and compares lines on a basis it states in advance (§6.4).
 
@@ -110,13 +110,16 @@ A business with more than one line ranks within each line against that line's ow
 The role map lists the people, the roles, who holds each role, and who each reports to. It names one person who decides when the weekly review cannot agree.
 
 - **R-ROL-1 (T).** Every seat MUST attach to a role in the role map and MUST name an accountable person who is listed. A seat MUST NOT report only to another seat.
-- **R-ROL-2 (T).** When a person is removed, their unspent approvals MUST stop counting, and each seat they answered for MUST pass to a named successor or stop.
+- **R-ROL-2 (T).** When a person is removed, their unspent approvals MUST stop counting, and each seat they answered for MUST pass to a named successor or stop. People are added by the person the role map names to decide.
 
 ### 6.2 Role packs and handoffs
 
-A role pack holds a role's purpose, the decisions it owns, its routines on a calendar, guidance from the people who do it well, the records it reads and keeps, its handoffs, and its measure with a paired counter-measure.
+A role pack is the role's briefcase: whoever carries the role, a person or a seat, works from it. It holds the role's purpose, the decisions it owns, its routines on a calendar, the skills those routines call, guidance from the people who do it well, the records it reads and keeps, its handoffs, and its measure with a paired counter-measure. A skill is a sub-routine written once and called by any routine of the role: what it does, what it needs and its steps.
 
 - **R-ROL-3 (T).** A handoff between roles MUST state the fields the receiver needs. A handoff missing a required field MUST be returned and not guessed at.
+- **R-ROL-8 (T).** When a role is left with no person, its seat MUST stand in: it keeps the role's routines running from the role pack, at the level it has earned in each kind of task and no higher, and it MUST answer to a named person. The decisions the role owns MUST pass to that person. A routine MUST call only skills its own role pack holds. The stand-in ends when a person takes up the role.
+
+A stand-in is how a small business keeps a function working when someone leaves, and how it starts a function nobody yet holds. It earns nothing by standing in: a seat at Level 0 still only drafts for comparison, and every action still passes the gate.
 
 ### 6.3 Seats and action catalogues
 
@@ -313,7 +316,7 @@ These requirements bind the business. No tool can test them, so each is met by a
 
 The framework is rails for agents. Its aim is that the owner, and the person in each role, come out holding the judgment nobody else can supply. A [statement to staff](../templates/staff-statement.md) is in the templates.
 
-The record SHOULD be used to move people toward judgment work. A person whose corrections become lessons, or whose routine has moved to a seat, is a candidate to own an evaluation set, to approve for a seat, or to teach the work to others. In the largest field study to date, assistance of this kind raised the output of less experienced people most (Brynjolfsson, Li & Raymond, 2025).
+An implementation SHOULD give each person a view of what the record shows about their own work, read by that person, with no score and no comparison with anyone. The record SHOULD be used to move people toward judgment work. A person whose corrections become lessons, or whose routine has moved to a seat, is a candidate to own an evaluation set, to approve for a seat, or to teach the work to others. In the largest field study to date, assistance of this kind raised the output of less experienced people most (Brynjolfsson, Li & Raymond, 2025).
 
 R-PPL-3 follows three bodies of practice. Data protection law in many places holds personal data to the purpose it was collected for and requires that people be told before they are monitored (Regulation (EU) 2016/679, Articles 5 and 13; Information Commissioner's Office, 2023; Employment Standards Act, 2000, Part XI.1). Law and international guidance bar a decision about a worker that rests on automated processing alone, and give the worker an explanation and a review by a person (Regulation (EU) 2016/679, Article 22; Directive (EU) 2024/2831; International Labour Office, 1997). Safety practice separates honest error from reckless conduct, because people stop reporting faults once a report can be used against them (Reason, 1997; Dekker, 2012). The law differs by place. R-PPL-4 leaves what a business owes to the business and its advisers, and nothing here is legal advice.
 

@@ -230,6 +230,7 @@ class AsWorded(Base):
 
     def test_a_priority_list_not_reviewed_this_week_is_not_conformant(self):
         self.to_junior()
+        self.one_item()
         self.run_tool("sign", self.d, "priorities", "--by", OWNER, "--money", "1200", "--trust", "0.9")
         self.assertNotIn(
             "has not been reviewed in the last week", self.run_tool("conformance", self.d).stdout
@@ -472,6 +473,64 @@ class GateLimits(Base):
         self.assertIn("was changed after", self.run_tool("validate", self.d, ok=1).stdout)
         self.run_tool("sign", self.d, "role:" + role, "--by", OWNER, ok=0)
         self.run_tool("validate", self.d, ok=0)
+
+    def test_a_role_carries_a_briefcase_and_its_seat_stands_in_when_the_person_leaves(self):
+        self.init()
+        role = bdlc.load(os.path.join(self.d, "seats", SEAT + ".json"))["role"]
+        case = json.loads(self.run_tool("briefcase", self.d, "--role", role, "--json", ok=0).stdout)
+        self.assertTrue(case["skills"] and case["decisions_a_person_keeps"])
+        used = {u for r in case["routines"] for u in r.get("uses", [])}
+        self.assertTrue(used and used <= {k["id"] for k in case["skills"]})
+        self.run_tool("entry", self.d, "--seat", SEAT, ok=0)
+        with open(os.path.join(self.d, "entry", SEAT + ".md")) as f:
+            self.assertIn("The skills those routines call", f.read())
+        # A routine may call only a skill its own briefcase holds.
+        self.edit(
+            os.path.join("roles", role + ".json"), lambda p: p["routines"][0].update(uses=["no-such-skill"])
+        )
+        self.assertIn("does not hold", self.run_tool("validate", self.d, ok=1).stdout)
+        self.edit(os.path.join("roles", role + ".json"), lambda p: p["routines"][0].update(uses=[]))
+        # People are added by the decider. One of them takes the role, then leaves it.
+        self.run_tool("people", self.d, "--name", "Cy Brook", "--by", OWNER, ok=0)
+        refused = self.run_tool("people", self.d, "--name", "Dee Marsh", "--by", "Cy Brook", ok=1)
+        self.assertIn(f"people are added by {OWNER}", refused.stderr)
+        self.edit(
+            os.path.join("roles", "role-map.json"),
+            lambda m: [
+                r.update(held_by=["Cy Brook", r["id"] + "-seat"]) for r in m["roles"] if r["id"] == role
+            ],
+        )
+        level = self.level()
+        left = self.run_tool(
+            "people", self.d, "--remove", "Cy Brook", "--successor", OWNER, "--by", OWNER, ok=0
+        )
+        self.assertIn(f"Its seat {SEAT} stands in", left.stdout)
+        case = json.loads(self.run_tool("briefcase", self.d, "--role", role, "--json", ok=0).stdout)
+        self.assertEqual(
+            (case["held_by"], case["stand_in"]["seat"], case["stand_in"]["answers_to"]), ([], SEAT, OWNER)
+        )
+        # Standing in earns nothing: the seat keeps the level it had, and the gate treats it as before.
+        self.assertEqual(self.level(), level)
+        self.tick()
+        self.assertEqual(self.gate(reach="internal", stakes=2)[1]["decision"], "shadow")
+        self.run_tool("validate", self.d, ok=0)
+        # A person takes up the role again, and the stand-in ends.
+        back = self.run_tool("people", self.d, "--name", "Eli Stone", "--role", role, "--by", OWNER, ok=0)
+        self.assertIn("no longer stands in", back.stdout)
+        case = json.loads(self.run_tool("briefcase", self.d, "--role", role, "--json", ok=0).stdout)
+        self.assertEqual((case["held_by"], case["stand_in"]), (["Eli Stone"], None))
+
+    def test_a_person_can_read_their_own_record_and_where_it_places_them(self):
+        self.to_junior()
+        self.reviews(12)
+        mine = json.loads(self.run_tool("mine", self.d, "--by", OWNER, "--json", ok=0).stdout)
+        self.assertEqual(mine["person"], OWNER)
+        self.assertGreaterEqual(mine["reviews_by_kind_of_task"][CAT], 12)
+        self.assertIn(SEAT, mine["seats_answered_for"])
+        text = self.run_tool("mine", self.d, "--by", OWNER, ok=0).stdout
+        self.assertIn("never used to rate, rank or pay", text)
+        # It is read by the person it is about: a name that is not a listed person is refused.
+        self.run_tool("mine", self.d, "--by", "Nobody Listed", ok=1)
 
     def test_an_owner_named_at_the_start_is_listed_and_can_act_with_no_pack(self):
         self.run_tool("init", self.d, "--name", "Bare Co", "--owner", OWNER, ok=0)
