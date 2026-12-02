@@ -70,7 +70,7 @@ Documents: `compass`, `boundaries`, `priorities`, `lines`, `role-map`, `policy`,
 | Mode | Started with | Tools |
 |---|---|---|
 | A seat | `--seat finance-seat` | `orientation`, `list_actions`, `request_action`, `my_status`, `ask_person`, `propose_lesson`, `report_run` |
-| A person | `--person "Mara Okafor"` | `brief`, `decide`, `answer_question`, `lessons`, `decide_lesson`, `get_document`, `put_document`, `sign_document`, `record_evidence`, `record_evaluation`, `record_second_opinion`, `trust`, `approve_promotion`, `levers`, `set_lever`, `stop`, `acknowledge`, `priorities`, `conformance`, `watch`, `send_to_engineering`, `record_from_engineering` |
+| A person | `--person "Mara Okafor"` | `brief`, `decide`, `answer_question`, `lessons`, `decide_lesson`, `get_document`, `put_document`, `sign_document`, `record_evidence`, `record_evaluation`, `record_second_opinion`, `trust`, `approve_promotion`, `levers`, `set_lever`, `stop`, `acknowledge`, `priorities`, `conformance`, `watch`, `send_to_engineering`, `record_from_engineering`, `confirm_item`, `my_record`, `away`, `checkpoint`, `plan`, `position`, `record_signal`, `layer_command` |
 
 A seat is offered no tool that approves, promotes, signs or moves a lever. What a seat can write is limited and marked: questions and proposed lessons, which reach a person as text in square brackets labelled as written by the seat and unverified, and its own report of tokens used. Example client configurations are in [adapters/mcp/](adapters/mcp).
 
@@ -113,11 +113,11 @@ python3 kit/bdlc.py promote acme --seat finance-seat --category invoice-reminder
 
 The results file names who scored and gives a verdict for every case: `{"scorer": "Devin Hale", "cases": [{"id": "c1", "pass": true}]}`. At least five cases must be marked `"held_back": true`, and the result is taken from those. A case invented to get started is marked `"origin": "placeholder"` and blocks promotion. A `synthetic` or `redacted` case needs an `origin_note` naming the real work it stands for. `trust` lists every criterion and what is missing, and `promote` refuses until all are met, so approve only after `trust` says the seat is eligible. Each person's approval is recorded separately and stands for seven days.
 
-**A second opinion.** `log <folder> second-opinion --source "a different model" --note "..."` records an independent read of a seat's record, shown beside the criteria. It informs the people who approve. It approves nothing.
+**A second opinion.** `log <folder> second-opinion --seat finance-seat --category invoice-reminders --source "a different model" --note "..." --by "Mara Okafor"` records an independent read of a seat's record, shown beside the criteria. It informs the people who approve. It approves nothing.
 
 **People.** Add with `people --name`, remove with `people --remove NAME --successor OTHER`. A departed person's unspent approvals stop counting, and their seats pass to the successor or stop. Promotion needs two different listed people. A business with one person names an outside person and records a waiver with `waive-second-approval`; each promotion then says who to tell.
 
-**Briefcases.** `briefcase <folder> --role finance` prints a role's pack as the person or seat carrying it sees it: the decisions a person keeps, each routine with the seat that runs it and its level, and the skills the routines call. When `people --remove` leaves a role with no person, the role's seat stands in, answering to the successor, and `people --name N --role finance` ends the stand-in.
+**Briefcases.** `briefcase <folder> --role finance` prints a role's pack as the person or seat carrying it sees it: the decisions a person keeps, each routine with the seat that runs it and its level, and the skills the routines call. When `people --remove` leaves a role with no person, the role's seat stands in, answering to the successor, and `people --name N --role finance` ends the stand-in, for a new person or one already listed. People are added and removed by the person the role map names to decide.
 
 **Your own record.** `mine <folder> --by "Your Name"` shows a person what the record holds about their own work: what they have reviewed, the corrections of theirs now kept as guidance, the sets they own, and the judgment work that places them to take on next. It carries no score.
 
@@ -153,13 +153,13 @@ Templates for both files are in [templates/](../templates/README.md). People sta
 |---|---|
 | `position` | Derives the target (what the business needs to sustain itself, or the chosen share of the market if that is larger), reports survive, sustain or grow, walks the part of the target that must be sold anew back through the selling chain, and names the constraint |
 | `plan` | Shows the cascade and the drift between intended and actual effort |
-| `log <folder> effort --item ITEM --hours N` | Records a person's hours on an item. Agent runs carry `--item` the same way |
-| `checkpoint --goal G --decision continue\|change\|stop\|pivot` | A named person answers a drift flag. A pivot moves the intended effort to another goal with `--to` |
-| `allocate --amount N --currency money\|tokens` | Proposes where new money or compute goes by the plan's shares. `--decide` records it and sets seat budgets |
+| `log <folder> effort --item ITEM --hours N --by NAME` | Records a person's hours on an item. Agent runs carry `--item` the same way |
+| `checkpoint --goal G --decision continue\|change\|stop\|pivot --by NAME` | A named person answers a drift flag. A pivot moves the intended effort to another goal with `--to` |
+| `allocate --amount N --currency money\|tokens --by NAME` | Proposes where new money or compute goes by the plan's shares. `--decide` records it and sets seat budgets |
 | `signal list\|read` | Vital signs and market readings with safe bands. A seat cannot record one |
 | `experiment list\|result\|decide` | Split tests, campaigns and research bets in one shape |
 | `score --item I --by NAME` | A second person confirms the figures another person stated on an item (a team judgment, a stated input, the signals it answers, units of the constraint, a claim to add capacity). The proposer cannot, and a figure changed afterwards is confirmed again |
-| `close-forecast --item I --realized N` | Records what an item on the list brought against what was forecast, under the item's lever. The person closing it is not its proposer, and an item is closed once. The record keeps the lever and not the proposer. How forecasts on a lever have turned out is shown beside each item on that lever and does not move its score |
+| `close-forecast --item I --realized N --by NAME` | Records what an item on the list brought against what was forecast, under the item's lever. The person closing it is not its proposer, and an item is closed once. The record keeps the lever and not the proposer. How forecasts on a lever have turned out is shown beside each item on that lever and does not move its score |
 | `owns list\|add\|remove` | The register of clients, commitments, systems, suppliers and obligations, each with one owner |
 
 `rank` treats a share of effort as a budget: each portfolio has its own ranking, and the `--json` list interleaves them in proportion to their shares. An item that consumes a binding constraint states `constraint_units` and is ranked by its yield per unit; one that adds capacity there states `relieves_constraint`. The role map may name who approves each governed document, under `approvers`.
@@ -207,13 +207,13 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 
 | Area | Commands |
 |---|---|
-| Setting up | `init` (`--lite` for the smallest start), `compass`, `pack`, `people`, `away`, `seat`, `retire`, `register`, `waive-second-approval`, `entry` |
+| Setting up | `init` (`--lite` for the smallest start), `compass`, `pack`, `people`, `away`, `seat`, `retire`, `register`, `waive-second-approval`, `entry`, `briefcase` |
 | Documents | `get`, `put`, `sign`, `attest`, `validate`, `conformance`, `ontology` |
-| The list | `rank` |
+| The list | `rank`, `score` |
 | Direction | `position`, `plan`, `checkpoint`, `allocate`, `signal`, `experiment`, `close-forecast`, `owns` |
 | The gate | `gate`, `act`, `brief`, `approve`, `ask`, `answer` |
 | Evidence and levels | `log`, `eval`, `trust`, `promote`, `demote`, `watch`, `ack` |
-| Learning | `lessons`, `carry` |
+| Learning | `lessons`, `carry`, `mine` |
 | Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality` |
 | The record | `verify`, `anchor`, `migrate` |
 | Extending | `layers` |

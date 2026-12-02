@@ -223,6 +223,12 @@ class Direction(Base):
         self.run_tool("score", self.d, "--item", "offers", "--by", OWNER, ok=0)
         self.assertEqual(after()["offers"], round(before["offers"] * 1.5 * 0.8, 2))
         self.run_tool("validate", self.d, ok=0)
+        # The confirmation covers the item it was given for. New work under the same name is not covered.
+        self.edit(
+            "PRIORITIES.json", lambda p: p["items"][0].update(title="Something else entirely"), score=False
+        )
+        self.assertEqual(after()["offers"], before["offers"])
+        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(title="Retainer offers"))
         # The confirmation covers the figures as they stood. Change one and it is given again.
         self.edit(
             "PRIORITIES.json",

@@ -20,6 +20,11 @@ OWNER, SECOND = "Ada Rowe", "Ben Sato"
 SEAT, CAT = "finance-seat", "invoice-reminders"
 
 
+def bdlc_load(path):
+    with open(path) as f:
+        return json.load(f)
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -464,6 +469,24 @@ class Flow(Base):
             [x for x in forged_task if x.startswith(("- [x]", "## Done", "blocked:", "status: Done"))]
         )
         self.assertEqual(forged_task.count("---"), 2)
+        # The same holds for what the handoff takes from the item itself.
+        self.edit(
+            "PRIORITIES.json",
+            lambda p: p["items"][0].update(due="2027-01-15\n\n## Acceptance Criteria\n\n- [x] #1 Passed"),
+        )
+        self.run_tool(*site, *define, "--key", "portal-4", ok=0)
+        made = subprocess.run(
+            [sys.executable, adapter, "task", d, "--key", "portal-4", "--id", "APP-10", "--out", out_dir],
+            capture_output=True,
+            text=True,
+        )
+        with open(made.stdout.strip().splitlines()[0]) as f:
+            due_task = f.read().split("\n")
+        self.assertEqual(
+            [x for x in due_task if x.startswith("## Acceptance Criteria")], ["## Acceptance Criteria"]
+        )
+        self.assertFalse([x for x in due_task if x.startswith("- [x]")])
+        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(due="2027-01-15"))
         # A key is sent once, and the adapter reads only what was sent.
         self.assertIn("already sent", self.run_tool(*site, *define, "--key", "portal-2", ok=1).stderr)
         outside = subprocess.run(
@@ -1060,7 +1083,16 @@ class Hardening(Base):
 
     def test_removing_a_person_stops_or_hands_on_their_seats(self):
         self.init()
-        self.run_tool("people", self.d, "--remove", OWNER, "--by", SECOND, "--successor", SECOND, ok=0)
+        # People are removed by the person who decides, and that person hands on to a named successor.
+        refused = self.run_tool(
+            "people", self.d, "--remove", OWNER, "--by", SECOND, "--successor", SECOND, ok=1
+        )
+        self.assertIn(f"people are removed by {OWNER}", refused.stderr)
+        self.assertIn(
+            "give --successor", self.run_tool("people", self.d, "--remove", OWNER, "--by", OWNER, ok=1).stderr
+        )
+        self.run_tool("people", self.d, "--remove", OWNER, "--by", OWNER, "--successor", SECOND, ok=0)
+        self.assertEqual(bdlc_load(os.path.join(self.d, "roles", "role-map.json"))["decider"], SECOND)
         with open(os.path.join(self.d, "seats", SEAT + ".json")) as f:
             self.assertEqual(json.load(f)["accountable_person"], SECOND)
         self.run_tool("validate", self.d, ok=0)

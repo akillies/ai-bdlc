@@ -73,19 +73,19 @@
           },
           "stand_in": {
             "type": "object",
-            "description": "Set while no person holds the role: the seat that keeps its routines running and the person it answers to.",
+            "description": "Set when a role was left with no person: the seats that keep its routines running. Each answers to its own accountable person. It is in effect only while no listed person holds the role.",
             "required": [
-              "seat",
-              "answers_to"
+              "seats"
             ],
             "properties": {
-              "seat": {
-                "type": "string"
+              "seats": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
               },
               "for": {
-                "type": "string"
-              },
-              "answers_to": {
                 "type": "string"
               },
               "since": {

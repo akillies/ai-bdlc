@@ -14,6 +14,7 @@ from .base import (
     now,
     people,
     person,
+    reopened,
     save,
     seat_path,
     seats,
@@ -22,7 +23,7 @@ from .base import (
 )
 from .gate import open_asks
 from .packs import ACTIONS_NOTE, apply_pack, new_category, seat_actions
-from .record import append, pending, read_record, recorded_levels
+from .record import append, pending, read_record, recorded_levels, unchanged_since
 
 
 def cmd_seat(a):
@@ -108,7 +109,7 @@ def cmd_seat(a):
     bnd = load(os.path.join(d, "BOUNDARIES.json"))
     bnd["workspaces"][sid] = f"workspace/{sid}/"
     os.makedirs(os.path.join(d, "workspace", sid), exist_ok=True)
-    save(os.path.join(d, "BOUNDARIES.json"), bnd)
+    save(os.path.join(d, "BOUNDARIES.json"), reopened(bnd, "BOUNDARIES.json", "a seat's workspace was added"))
     for r in rm["roles"]:
         if r["id"] == a.role and sid not in r["held_by"]:
             r["held_by"].append(sid)
@@ -164,12 +165,8 @@ def reassign(d, old, new):
             moved = [x for x in doc[key] if x.get("owner") == old]
             for x in moved:
                 x["owner"] = new
-            if moved and (doc.get("approval") or {}).get("approved_by"):
-                # The kit changed an approved document, so it waits for a person's approval again.
-                doc["approval"] = {"approved_by": "", "approved_on": ""}
-                print(f"{fn}: what {old} owned passed to {new}, so it waits for approval again (`sign`)")
             if moved:
-                save(path, doc)
+                save(path, reopened(doc, fn, f"what {old} owned passed to {new}"))
 
 
 def register_flags(d):
@@ -242,23 +239,116 @@ def add_person(d, a, rm, path, names):
         person(d, a.by, "add a person")
         if rm.get("decider") and a.by != rm["decider"]:
             fail(f"people are added by {rm['decider']}, who decides for this business")
-    if a.name in names:
-        fail("that person is already listed")
-    rm["people"].append({"name": a.name, "approval_cap": a.approval_cap})
+    if re.search(r"[\x00-\x1f\x7f]", a.name) or not a.name.strip() or len(a.name) > 80:
+        fail("a person's name is one line of up to 80 characters")
+    listed = a.name in names
+    if listed and not a.role:
+        fail("that person is already listed. To put them in a role, give --role")
     role = next((r for r in rm["roles"] if r["id"] == a.role), None) if a.role else None
     if a.role and not role:
         fail(f"the role map has no role called '{a.role}'")
+    if not listed:
+        rm["people"].append({"name": a.name, "approval_cap": a.approval_cap})
     ended = role.pop("stand_in", None) if role else None
-    if role:
+    if role and a.name not in role["held_by"]:
         role["held_by"].insert(0, a.name)
     save(path, rm)
-    e = append(d, "person_added", name=a.name, by=a.by, role=a.role)
-    print(f"{e['id']}: added {a.name}" + (f", who now holds the role '{a.role}'" if role else ""))
+    e = append(d, "person_added" if not listed else "role_taken", name=a.name, by=a.by, role=a.role)
+    took = f", who now holds the role '{a.role}'" if role else ""
+    print(f"{e['id']}: {'added ' if not listed else ''}{a.name}{took}")
     if ended:
-        append(d, "stand_in_ended", role=a.role, seat=ended["seat"], person=a.name, by=a.by)
-        print(
-            f"The seat {ended['seat']} no longer stands in for the role. It keeps its routines and its levels."
+        append(d, "stand_in_ended", role=a.role, seats=ended.get("seats", []), person=a.name, by=a.by)
+        print("The role's seats no longer stand in for it. They keep their routines and their levels.")
+
+
+def remove_person(d, a, rm, path, names):
+    """Remove a person: their approvals stop counting, what they owned and answered for passes on,
+    and a role left with no person is carried by its seats."""
+    person(d, a.by, "remove a person")
+    decider = rm.get("decider")
+    if decider and a.by != decider:
+        fail(f"people are removed by {decider}, who decides for this business")
+    if a.remove not in names:
+        fail("that person is not listed")
+    if a.successor and (a.successor not in names or a.successor == a.remove):
+        fail("--successor must be another listed person")
+    if a.remove == decider and not a.successor:
+        fail("the person who decides hands on to a named person: give --successor")
+    # Nothing a business depends on is left without a named owner when someone leaves.
+    owed = owned_by(d, a.remove)
+    if owed and not a.successor:
+        fail(
+            f"{a.remove} still owns: "
+            + "; ".join(owed[:8])
+            + (f"; and {len(owed) - 8} more" if len(owed) > 8 else "")
+            + ". Name who takes them with --successor, or reassign each first"
         )
+    if owed:
+        reassign(d, a.remove, a.successor)
+    rm["people"] = [p for p in rm["people"] if p["name"] != a.remove]
+    left = {p["name"] for p in rm["people"]}
+    standing = []
+    for r in rm["roles"]:
+        held = a.remove in r["held_by"]
+        r["held_by"] = [h for h in r["held_by"] if h != a.remove]
+        if r["reports_to"] == a.remove:
+            r["reports_to"] = a.successor or ""
+        # A role left with no person keeps running through its seats. Each answers to its own
+        # accountable person, which is the successor where the person leaving held that too.
+        covered = [
+            h
+            for h in r["held_by"]
+            if os.path.exists(seat_path(d, h))
+            and (a.successor or load(seat_path(d, h))["accountable_person"] in left)
+        ]
+        if held and not left.intersection(r["held_by"]) and covered:
+            r["stand_in"] = {"seats": covered, "for": a.remove, "since": today().isoformat()}
+            standing.append(r)
+        elif held and not left.intersection(r["held_by"]):
+            print(
+                f"Role '{r['id']}' now has no person and no seat that answers to anyone. Name who holds it."
+            )
+    if rm.get("decider") == a.remove:
+        rm["decider"] = a.successor or ""
+    save(path, rm)
+    moved, stopped = [], []
+    for s_ in seats(d):
+        if s_["accountable_person"] == a.remove:
+            if a.successor:
+                s_["accountable_person"] = a.successor
+                moved.append(s_["id"])
+            else:
+                s_["stopped"] = True  # a seat with no accountable person stops
+                stopped.append(s_["id"])
+            save(seat_path(d, s_["id"]), s_)
+    for p_ in glob.glob(os.path.join(d, "evaluations", "*.json")):
+        es = load(p_)
+        if es["owner"] == a.remove:
+            es["owner"] = a.successor or ""
+            save(p_, es)
+    e = append(
+        d,
+        "person_removed",
+        name=a.remove,
+        by=a.by,
+        successor=a.successor,
+        seats_moved=moved,
+        seats_stopped=stopped,
+    )
+    for r in standing:
+        answer = sorted({load(seat_path(d, s))["accountable_person"] for s in r["stand_in"]["seats"]})
+        append(d, "stand_in", role=r["id"], seats=r["stand_in"]["seats"], answers_to=answer, by=a.by)
+        print(
+            f"Role '{r['id']}' has no person. Its seat{'s' if len(r['stand_in']['seats']) > 1 else ''} "
+            f"{', '.join(r['stand_in']['seats'])} stand{'' if len(r['stand_in']['seats']) > 1 else 's'} in: "
+            f"the role's routines run at the level each has earned, answering to {' and '.join(answer)}. "
+            f"The decisions the role owns pass to them until a person holds the role "
+            f"(`briefcase --role {r['id']}`)."
+        )
+    print(
+        f"{e['id']}: removed {a.remove}. Their unspent approvals no longer count. "
+        f"Seats moved to {a.successor or 'nobody'}: {moved or 'none'}. Seats stopped: {stopped or 'none'}."
+    )
 
 
 def cmd_people(a):
@@ -271,81 +361,7 @@ def cmd_people(a):
     rm = load(path)
     names = {p["name"] for p in rm["people"]}
     if a.remove:
-        person(d, a.by, "remove a person")
-        if a.remove not in names:
-            fail("that person is not listed")
-        if a.successor and (a.successor not in names or a.successor == a.remove):
-            fail("--successor must be another listed person")
-        # Nothing a business depends on is left without a named owner when someone leaves.
-        owed = owned_by(d, a.remove)
-        if owed and not a.successor:
-            fail(
-                f"{a.remove} still owns: "
-                + "; ".join(owed[:8])
-                + (f"; and {len(owed) - 8} more" if len(owed) > 8 else "")
-                + ". Name who takes them with --successor, or reassign each first"
-            )
-        if owed:
-            reassign(d, a.remove, a.successor)
-        rm["people"] = [p for p in rm["people"] if p["name"] != a.remove]
-        left = {p["name"] for p in rm["people"]}
-        standing = []
-        for r in rm["roles"]:
-            held = a.remove in r["held_by"]
-            r["held_by"] = [h for h in r["held_by"] if h != a.remove]
-            if r["reports_to"] == a.remove:
-                r["reports_to"] = a.successor or ""
-            # A role left with no person keeps running through its seat, which answers to the successor.
-            seat_ids = [h for h in r["held_by"] if os.path.exists(seat_path(d, h))]
-            if held and not left.intersection(r["held_by"]) and seat_ids and a.successor:
-                r["stand_in"] = {
-                    "seat": seat_ids[0],
-                    "for": a.remove,
-                    "answers_to": a.successor,
-                    "since": today().isoformat(),
-                }
-                standing.append(r)
-            elif held and not left.intersection(r["held_by"]):
-                print(f"Role '{r['id']}' now has no person and nothing standing in. Name who holds it.")
-        if rm.get("decider") == a.remove:
-            rm["decider"] = a.successor or ""
-        save(path, rm)
-        moved, stopped = [], []
-        for s_ in seats(d):
-            if s_["accountable_person"] == a.remove:
-                if a.successor:
-                    s_["accountable_person"] = a.successor
-                    moved.append(s_["id"])
-                else:
-                    s_["stopped"] = True  # a seat with no accountable person stops
-                    stopped.append(s_["id"])
-                save(seat_path(d, s_["id"]), s_)
-        for p_ in glob.glob(os.path.join(d, "evaluations", "*.json")):
-            es = load(p_)
-            if es["owner"] == a.remove:
-                es["owner"] = a.successor or ""
-                save(p_, es)
-        e = append(
-            d,
-            "person_removed",
-            name=a.remove,
-            by=a.by,
-            successor=a.successor,
-            seats_moved=moved,
-            seats_stopped=stopped,
-        )
-        for r in standing:
-            s_in = r["stand_in"]
-            append(d, "stand_in", role=r["id"], seat=s_in["seat"], answers_to=s_in["answers_to"], by=a.by)
-            print(
-                f"Role '{r['id']}' has no person. Its seat {s_in['seat']} stands in: it runs the role's routines "
-                f"at the level it has earned in each, and answers to {a.successor}. The decisions the role "
-                f"owns pass to {a.successor} until a person holds the role (`briefcase --role {r['id']}`)."
-            )
-        print(
-            f"{e['id']}: removed {a.remove}. Their unspent approvals no longer count. "
-            f"Seats moved to {a.successor}: {moved or 'none'}. Seats stopped: {stopped or 'none'}."
-        )
+        remove_person(d, a, rm, path, names)
         return
     add_person(d, a, rm, path, names)
 
@@ -368,13 +384,27 @@ def cmd_briefcase(a):
         for c, v in load(seat_path(d, sid))["categories"].items():
             levels[c] = (sid, v["level"])
     approved = (pack.get("approval") or {}).get("approved_by")
+    as_signed = bool(approved) and unchanged_since(d, path, "document_approved", "role:" + a.role)
+    standing = role.get("stand_in") if not held else None
+    if standing:
+        standing = {
+            **standing,
+            "answers_to": sorted(
+                {
+                    load(seat_path(d, x))["accountable_person"]
+                    for x in standing.get("seats", [])
+                    if os.path.exists(seat_path(d, x))
+                }
+            ),
+        }
     out = {
         "role": a.role,
         "purpose": pack["purpose"],
         "held_by": held,
         "seats": seat_ids,
-        "stand_in": role.get("stand_in"),
-        "approved_by": approved or None,
+        "stand_in": standing,
+        "approved_by": approved if as_signed else None,
+        "changed_since_approved": bool(approved) and not as_signed,
         "decisions_a_person_keeps": pack["decisions"]["owns"],
         "routines": [
             {
@@ -396,9 +426,11 @@ def cmd_briefcase(a):
     if out["stand_in"]:
         s_in = out["stand_in"]
         print(
-            f"Standing in: seat {s_in['seat']}, answering to {s_in['answers_to']}, since {s_in.get('since', '')}"
+            f"Standing in: {', '.join(s_in['seats'])}, answering to {' and '.join(s_in['answers_to'])}, "
+            f"since {s_in.get('since', '')}"
         )
-    print("Pack " + (f"approved by {approved}" if approved else "not yet approved"))
+    state = f"approved by {approved}" if as_signed else "not yet approved"
+    print("Pack " + (f"changed since {approved} approved it" if out["changed_since_approved"] else state))
     print("Decisions a person keeps: " + ("; ".join(out["decisions_a_person_keeps"]) or "none listed"))
     print("Routines")
     for r in out["routines"]:
@@ -455,8 +487,9 @@ def cmd_retire(a):
         if os.path.exists(src):
             os.rename(src, os.path.join(d, "retired", f"{name}.{stamp}.json"))
     bnd = load(os.path.join(d, "BOUNDARIES.json"))
-    for s in gone:
-        bnd["workspaces"].pop(s, None)
+    had = [s for s in gone if bnd["workspaces"].pop(s, None)]
+    if had:
+        reopened(bnd, "BOUNDARIES.json", "a retired seat's workspace was removed")
     save(os.path.join(d, "BOUNDARIES.json"), bnd)
     save(path, rm)
     rec = read_record(d)

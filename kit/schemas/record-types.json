@@ -59,6 +59,7 @@
     "note": "A note a person added to the record",
     "scored": "A person confirmed the figures another person stated on a priority item",
     "stand_in": "A role was left with no person, and its seat stands in, answering to a named person",
-    "stand_in_ended": "A person took up a role a seat had been standing in for"
+    "stand_in_ended": "A person took up a role a seat had been standing in for",
+    "role_taken": "A listed person took up a role"
   }
 }

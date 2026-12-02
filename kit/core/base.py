@@ -193,6 +193,15 @@ def save(path, obj):
         f.write("\n")
 
 
+def reopened(doc, name, why):
+    """When a kit command itself changes an approved document, the approval is cleared and the
+    person is told, so the kit never reports its own change as somebody's hand edit (spec §3)."""
+    if (doc.get("approval") or {}).get("approved_by"):
+        doc["approval"] = {"approved_by": "", "approved_on": ""}
+        print(f"{name}: {why}, so it waits for approval again (`sign`).")
+    return doc
+
+
 def policy(d):
     p = dict(DEFAULT_POLICY)
     path = os.path.join(d, "policy.json")

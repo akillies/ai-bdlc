@@ -4,8 +4,8 @@
 import datetime as dt
 import os
 
-from .base import SCORE, fail, load, now, seat_path, seats, ts
-from .record import pending, read_record
+from .base import SCORE, clean, fail, load, now, seat_path, seats, ts
+from .record import pending, read_record, unchanged_since
 
 
 def cmd_entry(a):
@@ -19,17 +19,31 @@ def write_entry(d, seat_id):
     cats = "\n".join(f"  - {c}: level {v['level']} ({lv[v['level']]})" for c, v in s["categories"].items())
     rp = os.path.join(d, "roles", s["role"] + ".json")
     pack = load(rp) if os.path.exists(rp) else {"routines": [], "skills": []}
+    # A seat takes instructions from approved material. A pack nobody approved, or one changed since,
+    # hands over the names of its routines and nothing a seat could read as an instruction.
+    approved = (pack.get("approval") or {}).get("approved_by") and unchanged_since(
+        d, rp, "document_approved", "role:" + s["role"]
+    )
+
+    def line(x):
+        return " ".join(clean(x, 240).split())
+
     routines = "\n".join(
-        f"  - {r['id']} ({r['when'].get('cadence', '')}; task category {r['category']})"
-        + (f": uses {', '.join(r['uses'])}" if r.get("uses") else "")
+        f"  - {line(r['id'])} ({line(r['when'].get('cadence', ''))}; task category {line(r['category'])})"
+        + (f": uses {', '.join(line(u) for u in r['uses'])}" if r.get("uses") and approved else "")
         for r in pack["routines"]
         if r["category"] in s["categories"]
     )
     skills = "\n".join(
-        f"  - {k['id']}: {k['does']}"
-        + "".join(f"\n      {n}. {step}" for n, step in enumerate(k.get("steps", []), 1))
-        for k in pack.get("skills", [])
+        f"  - {line(k['id'])}: {line(k['does'])}"
+        + "".join(f"\n      {n}. {line(step)}" for n, step in enumerate(k.get("steps", []), 1))
+        for k in (pack.get("skills", []) if approved else [])
     )
+    if not approved:
+        skills = (
+            "  The role's pack is not approved as it stands, so its skills are not yours to follow yet.\n"
+            f"  Ask {s['accountable_person']} to approve it."
+        )
     text = f"""You are working in the seat "{s["id"]}" (role: {s["role"]}), reporting to {s["accountable_person"]}.
 Purpose: {s["purpose"]}
 

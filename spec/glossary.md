@@ -49,7 +49,7 @@ Definitions of the terms the core documents use. Terms used only in a guide or a
 | **Token budget** | The limit on model use per run and per period for a seat or routine, set by a person and enforced outside the agent. |
 | **Return on compute** | Contribution in dollars from a seat or routine divided by its compute cost, measured on outcomes. |
 | **Company memory** (knowledge store) | The durable store of the Compass, the decision record, playbooks and business facts, with human approval for anything treated as settled. |
-| **Playbook** (skill) | A written, reusable way of doing a task that an agent or a person can follow. |
+| **Playbook** | A written, reusable way of doing a whole task that an agent or a person can follow. A skill is a smaller step that several routines share. |
 | **Shadow mode** | An agent performs a task on live inputs without acting, and its outputs are compared with what people did. The primary evidence for granting autonomy. |
 | **Reversibility and reach** | How cleanly an action can be undone, and how far it travels (internal, one client, many clients, public). Sets which actions may run on silent consent. |
 | **Parked list** | Work blocked by a zero on Compass fit or capacity, kept visible with a reason and a re-check date. |

@@ -9,6 +9,7 @@ Accountable person: ___  Reports to: ___  Approved: ___
 | **Decisions it proposes** (and who decides) | |
 | **Decisions it hands up** | |
 | **Recurring tasks and their playbooks** | |
+| **Skills its routines call** (small steps several routines share: what each does, what it needs, its steps) | |
 | **When each runs** (daily, weekly, monthly, on what event) and its token budget | |
 | **Guidance.** What someone good at this role watches for, never does, and wishes they had been told | |
 | **Records it reads** | |

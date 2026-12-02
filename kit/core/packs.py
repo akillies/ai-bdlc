@@ -13,6 +13,7 @@ from .base import (
     load,
     now,
     person,
+    reopened,
     save,
     seat_path,
     seats,
@@ -26,6 +27,8 @@ def cmd_init(a):
     d = a.dir
     if not d.strip():
         fail("give the folder to create")
+    if not a.owner:
+        fail("--owner is required: a business has a named person who answers for it from the start")
     if os.path.exists(d) and os.listdir(d):
         fail(f"{d} is not empty")
     started = today().isoformat()
@@ -320,6 +323,7 @@ def apply_pack(d, pack, owner, by):
                 "categories": {},
             }
             bnd["workspaces"][sid] = f"workspace/{sid}/"
+            reopened(bnd, "BOUNDARIES.json", "a seat's workspace was added")
             os.makedirs(os.path.join(d, "workspace", sid), exist_ok=True)
         new = [c for c in cats if c not in seat["categories"]]
         for c in new:

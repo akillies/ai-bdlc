@@ -58,6 +58,7 @@ def validate(d):
         names = {p["name"] for p in rm["people"]}
         role_ids = {r["id"] for r in rm["roles"]}
         check_role_map(d, rm, names, errs)
+        check_decider_and_stand_ins(d, rm, names, errs)
         check_role_packs(d, role_ids, errs)
         check_signed_role_packs(d, errs)
         sets = check_evaluation_sets(d, names, errs)
@@ -82,6 +83,17 @@ def validate(d):
 
 def files(d, folder):
     return sorted(glob.glob(os.path.join(d, folder, "*.json")))
+
+
+def check_decider_and_stand_ins(d, rm, names, errs):
+    if rm["people"] and rm.get("decider") not in names:
+        errs.append("roles/role-map.json: no listed person is named to decide (decider)")
+    for r in rm["roles"]:
+        for s in (r.get("stand_in") or {}).get("seats", []):
+            if s not in r["held_by"] or not os.path.exists(seat_path(d, s)):
+                errs.append(
+                    f"roles/role-map.json: role '{r['id']}' names a stand-in seat '{s}' it does not have"
+                )
 
 
 def check_signed_role_packs(d, errs):

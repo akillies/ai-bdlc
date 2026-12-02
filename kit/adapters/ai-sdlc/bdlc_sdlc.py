@@ -225,6 +225,16 @@ def one_line(s):
     return re.sub(r"^[#>\-*+|=`~\s]+", "", text) or "(nothing stated)"
 
 
+def plain(v):
+    """Every string in what the business sent, as one line. Done once where the handoff is read, so no
+    field can be forgotten further down."""
+    if isinstance(v, dict):
+        return {k: plain(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [plain(x) for x in v]
+    return " ".join(str(v).split()) if isinstance(v, str) else v
+
+
 def named(v):
     """A value from the Compass as words: a name where an entry has one, never the raw structure."""
     if isinstance(v, dict):
@@ -295,7 +305,7 @@ def cmd_task(a):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}", a.key) or not os.path.exists(sent):
         sys.exit(f"error: nothing was sent to engineering with the key '{a.key}'. See {a.dir}/to-engineering")
     with open(sent) as f:
-        item = json.load(f)
+        item = plain(json.load(f))
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*-[0-9]+(\.[0-9]+)?", a.id):
         sys.exit("error: --id must look like PREFIX-123")
     title = re.sub(r"\s+", " ", item["title"]).strip()

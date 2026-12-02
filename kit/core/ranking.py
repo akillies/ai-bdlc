@@ -25,7 +25,7 @@ WEIGHTS = (
 def figures(item):
     """The figures a second person stands behind, as one fingerprint. Change any of them, or the
     proposer, and the confirmation no longer covers the item."""
-    stated = {k: item[k] for k in (*WEIGHTS, "proposed_by") if item.get(k)}
+    stated = {k: item[k] for k in ("id", "title", "proposed_by", *WEIGHTS) if item.get(k)}
     return hashlib.sha256(json.dumps(stated, sort_keys=True).encode()).hexdigest()
 
 
@@ -54,8 +54,8 @@ def cmd_score(a):
     item = next((i for i in pri["items"] if i["id"] == a.item), None) or fail(
         "no such item on the priority list"
     )
-    if item.get("proposed_by") not in known(d):
-        fail("the item must first name the person who proposed it (proposed_by)")
+    if item.get("proposed_by") not in people(d):
+        fail("the item must first name the listed person who proposed it (proposed_by)")
     if item["proposed_by"] == a.by:
         fail("the figures on an item are confirmed by someone other than the person who proposed it")
     stated = [k for k in WEIGHTS if item.get(k)]
@@ -65,6 +65,7 @@ def cmd_score(a):
     save(path, pri)
     e = append(d, "scored", item=item["id"], by=a.by, figures=figures(item), stated=stated)
     print(f"{e['id']}: {a.by} confirmed {', '.join(stated)} on {item['id']}")
+    print("The list changed, so it waits for its weekly review again.")
 
 
 def known(d):

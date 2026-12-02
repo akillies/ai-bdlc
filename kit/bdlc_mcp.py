@@ -962,6 +962,8 @@ def main():
     who.add_argument("--person", help="serve the tools for this named person")
     a = ap.parse_args()
     folder = os.path.abspath(a.dir)
+    if not os.path.exists(os.path.join(folder, "roles", "role-map.json")):
+        ap.error(f"'{a.dir}' is not a business folder. Check the name, or create one with `bdlc.py init`")
     if a.seat and not os.path.exists(os.path.join(folder, "seats", os.path.basename(a.seat) + ".json")):
         ap.error("no such seat in that folder")
     if a.person:
