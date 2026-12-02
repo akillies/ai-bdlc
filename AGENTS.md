@@ -4,7 +4,7 @@
 |:--|:--|:--|
 | Instructions for agents | 0.6 | 1 December 2026 |
 
-You have been pointed at this repository and asked to put a company onto it. This file tells you how. Read it fully before acting. If you are here to contribute to the framework itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
+You have been pointed at this repository and asked to put a company onto it. This file tells you how. Read it fully before acting. If you are here to contribute to the framework itself, read [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 Use of this file is at the adopter's own risk, under the licence. Nothing in it is legal advice.
 

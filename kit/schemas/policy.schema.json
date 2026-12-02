@@ -1,6 +1,131 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AI-BDLC policy",
+  "description": "A business's own figures. Each may be stricter than the default and never looser where the specification sets a floor.",
   "type": "object",
-  "properties": {}
+  "properties": {
+    "min_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hard_min_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "min_days_at_level": {
+      "type": "object"
+    },
+    "acceptance": {
+      "type": "number",
+      "minimum": 0
+    },
+    "acceptance_strict": {
+      "type": "number",
+      "minimum": 0
+    },
+    "reversal": {
+      "type": "number",
+      "minimum": 0
+    },
+    "reversal_level3": {
+      "type": "number",
+      "minimum": 0
+    },
+    "reversal_demote": {
+      "type": "number",
+      "minimum": 0
+    },
+    "review_rounds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "wilson_floor": {
+      "type": "number",
+      "minimum": 0
+    },
+    "shadow_agreement": {
+      "type": "number",
+      "minimum": 0
+    },
+    "cooldown_days_level0": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cooldown_days_one_level": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "person_caught_window_days": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "team_judgment_bound": {
+      "type": "number",
+      "minimum": 0
+    },
+    "horizon_weeks": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "review_max_age_days": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stop_test_max_age_days": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "revalidation_days": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "no_impact_days": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "default_approval_cap": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "min_held_back": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "min_held_back_to_act_alone": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "revalidation_days_internal": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_pending_per_seat": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "approval_valid_hours": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_open_lessons_per_seat": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_open_asks_per_seat": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_requests_per_hour": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_detail_chars": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reversal_window_days": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
 }

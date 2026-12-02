@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_bdlc  # noqa: E402
-from test_bdlc import Base, CAT, KIT, OWNER, SEAT, SECOND  # noqa: E402
+from test_bdlc import Base, CAT, KIT, OWNER, SEAT  # noqa: E402
 
 ROOT = os.path.dirname(KIT)
 sys.path.insert(0, KIT)

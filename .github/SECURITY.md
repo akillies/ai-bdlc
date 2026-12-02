@@ -14,7 +14,7 @@ AI-BDLC is a specification with a reference kit (`kit/`).
 ## Out of scope
 
 - Individual deployments and third-party platforms.
-- The limits the kit states for itself in [kit/README.md](kit/README.md) under "Trust model": it does not authenticate people or isolate an agent.
+- The limits the kit states for itself in [kit/README.md](../kit/README.md) under "Trust model": it does not authenticate people or isolate an agent.
 
 ## Reporting
 

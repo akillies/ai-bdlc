@@ -1,7 +1,9 @@
+<h1>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.svg">
-  <img src="assets/wordmark-light.svg" alt="AI-BDLC. An open framework for running a business with people and AI agents." width="880">
+  <img src="assets/wordmark-light.svg" alt="AI-BDLC" width="880">
 </picture>
+</h1>
 
 | Status | Version | Date | Licence | Tests |
 |:--|:--|:--|:--|:--|
@@ -178,7 +180,7 @@ Eighteen draft proposals say what needs clarity or rework, from calibrating the 
 
 ## Status
 
-Version 0.6, 1 December 2026: a specification, a reference kit whose tests include the refusals, and a thesis that names what would show it wrong. It is going into use first at the author's own firm, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). The project has one maintainer, and issues are read weekly. Contributions and challenges are welcome ([CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md)). If you are using it, add yourself to the [adopters list](community/ADOPTERS.md).
+Version 0.6, 1 December 2026: a specification, a reference kit whose tests include the refusals, and a thesis that names what would show it wrong. It is going into use first at the author's own firm, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). The project has one maintainer, and issues are read weekly. Contributions and challenges are welcome ([CONTRIBUTING.md](.github/CONTRIBUTING.md), [GOVERNANCE.md](.github/GOVERNANCE.md)). If you are using it, add yourself to the [adopters list](community/ADOPTERS.md).
 
 Nothing here is legal, tax, accounting, employment or financial advice. Statements about employment, privacy, records and the regulation of AI describe good practice in general terms. They are illustrative and dated, differ by country, and must be confirmed with qualified advisers for each jurisdiction. The kit is provided as is, under the licence, with no warranty.
 

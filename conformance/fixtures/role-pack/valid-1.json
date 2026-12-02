@@ -1,0 +1,83 @@
+{
+  "role": "delivery",
+  "accountable_person": "Pat Owner",
+  "purpose": "Do the work the client pays for, to the standard.",
+  "decisions": {
+    "owns": [
+      "The client work and its quality",
+      "Plan and status",
+      "Scope, and changes to it"
+    ],
+    "proposes": [],
+    "hands_up": []
+  },
+  "routines": [
+    {
+      "id": "status-update",
+      "category": "client-status-updates",
+      "token_budget": 15000,
+      "playbook": "",
+      "on_failure": "",
+      "when": {
+        "cadence": "weekly",
+        "day": "Friday"
+      }
+    },
+    {
+      "id": "time-check",
+      "category": "time-and-milestones",
+      "token_budget": 8000,
+      "playbook": "",
+      "on_failure": "",
+      "when": {
+        "cadence": "weekly",
+        "day": "Friday"
+      }
+    },
+    {
+      "id": "change-order",
+      "category": "change-orders",
+      "token_budget": 15000,
+      "playbook": "",
+      "on_failure": "",
+      "when": {
+        "cadence": "event",
+        "event": "client asks for work outside the agreed scope"
+      }
+    }
+  ],
+  "guidance": [],
+  "reads": [],
+  "keeps_true": [],
+  "handoffs": {
+    "receives": [
+      {
+        "from": "sales",
+        "fields": [
+          "scope",
+          "price",
+          "dates",
+          "promises_made",
+          "client_decision_maker"
+        ]
+      }
+    ],
+    "passes": [
+      {
+        "to": "finance",
+        "fields": [
+          "milestones_reached",
+          "time_spent",
+          "changes_agreed",
+          "in_dispute"
+        ]
+      }
+    ]
+  },
+  "measure": "Engagement margin and delivery on the promised date",
+  "counter_measure": "Rework and client requests for clarification",
+  "approval": {
+    "approved_by": "",
+    "approved_on": ""
+  }
+}
