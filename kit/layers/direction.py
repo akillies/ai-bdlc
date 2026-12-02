@@ -19,6 +19,15 @@ import datetime as dt
 import json
 import os
 
+RECORD_TYPES = {
+    "checkpoint": "A person's decision on a goal's drift: continue, change, stop or pivot",
+    "allocation": "A decision on where money or compute goes, by portfolio",
+    "signal": "A reading of a vital sign or market signal",
+    "experiment_result": "A result for one variant of an experiment",
+    "experiment_decided": "A person's decision to keep, change or stop an experiment",
+    "forecast_closed": "What an item was forecast to bring and what it brought"
+}
+
 PORTFOLIOS = ("run", "grow", "research", "reserve")
 HORIZONS = ("year", "quarter", "month", "week")
 UNALIGNED = ("lights-on", "obligation", "unplanned")

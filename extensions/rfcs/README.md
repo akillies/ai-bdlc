@@ -25,3 +25,5 @@ Each names something in version 0.6 that needs clarity or rework. They are draft
 | [RFC-0013](RFC-0013-verification-outstanding-for-version-0-6.md) | Verification outstanding for version 0.6 | Draft |
 | [RFC-0014](RFC-0014-kit-architecture-and-stable-contracts.md) | Kit architecture and stable contracts | Draft |
 | [RFC-0015](RFC-0015-operating-at-a-few-hundred-people.md) | Operating at a few hundred people | Draft |
+| [RFC-0016](RFC-0016-data-model-hygiene.md) | Data model hygiene | Draft |
+| [RFC-0017](RFC-0017-knowledge-store-and-retrieval.md) | The knowledge store and retrieval | Draft |

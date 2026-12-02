@@ -22,7 +22,8 @@
         "has_unit": "Function",
         "has_role": "Role",
         "guided_by": "Compass"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Compass",
@@ -33,7 +34,8 @@
       },
       "relates": {
         "approved_by": "Person"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Function",
@@ -44,7 +46,8 @@
       },
       "relates": {
         "unit_of": "Business"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Role",
@@ -56,7 +59,8 @@
       "relates": {
         "in_function": "Function",
         "reports_to": "Person"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Person",
@@ -68,7 +72,8 @@
       },
       "relates": {
         "holds": "Role"
-      }
+      },
+      "personal_data": true
     },
     {
       "kind": "Seat",
@@ -84,7 +89,8 @@
         "attached_to": "Role",
         "accountable_person": "Person",
         "runs_on": "Model"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Model",
@@ -93,7 +99,8 @@
           "prov:SoftwareAgent"
         ]
       },
-      "relates": {}
+      "relates": {},
+      "personal_data": false
     },
     {
       "kind": "Client",
@@ -108,7 +115,8 @@
       },
       "relates": {
         "account_owner": "Person"
-      }
+      },
+      "personal_data": true
     },
     {
       "kind": "Offer",
@@ -119,7 +127,8 @@
       },
       "relates": {
         "offered_by": "Business"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Deal",
@@ -127,7 +136,8 @@
       "relates": {
         "with_client": "Client",
         "for_offer": "Offer"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Order",
@@ -139,7 +149,8 @@
       "relates": {
         "from_deal": "Deal",
         "customer": "Client"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Commitment",
@@ -151,7 +162,8 @@
       "relates": {
         "made_to": "Client",
         "owned_by": "Person"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Invoice",
@@ -162,7 +174,8 @@
       },
       "relates": {
         "references_order": "Order"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "WorkItem",
@@ -174,7 +187,8 @@
       "relates": {
         "serves": "Compass",
         "owned_by": "Role"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "TaskCategory",
@@ -185,7 +199,8 @@
       },
       "relates": {
         "of_role": "Role"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Routine",
@@ -200,7 +215,8 @@
       "relates": {
         "of_role": "Role",
         "in_category": "TaskCategory"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Playbook",
@@ -211,7 +227,8 @@
       },
       "relates": {
         "for_routine": "Routine"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "EvaluationSet",
@@ -223,7 +240,8 @@
       "relates": {
         "tests": "TaskCategory",
         "owned_by": "Person"
-      }
+      },
+      "personal_data": true
     },
     {
       "kind": "Decision",
@@ -235,7 +253,8 @@
       "relates": {
         "made_by": "Person",
         "based_on": "Fact"
-      }
+      },
+      "personal_data": true
     },
     {
       "kind": "Fact",
@@ -247,7 +266,8 @@
       "relates": {
         "derived_from": "Signal",
         "approved_by": "Person"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Signal",
@@ -258,7 +278,8 @@
       },
       "relates": {
         "about": "Client"
-      }
+      },
+      "personal_data": true
     },
     {
       "kind": "Pattern",
@@ -269,7 +290,8 @@
       },
       "relates": {
         "derived_from": "Fact"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Outcome",
@@ -280,7 +302,8 @@
       },
       "relates": {
         "generated_by": "WorkItem"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Incident",
@@ -291,7 +314,8 @@
       },
       "relates": {
         "involves": "Seat"
-      }
+      },
+      "personal_data": true
     },
     {
       "kind": "Checkpoint",
@@ -302,7 +326,8 @@
       },
       "relates": {
         "guards": "TaskCategory"
-      }
+      },
+      "personal_data": false
     },
     {
       "kind": "Handoff",
@@ -314,7 +339,282 @@
       "relates": {
         "from_role": "Role",
         "to_role": "Role"
-      }
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Line",
+      "match": {
+        "broad": [
+          "org:OrganizationalUnit"
+        ]
+      },
+      "relates": {
+        "line_of": "Business"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Product",
+      "match": {
+        "close": [
+          "schema:Product"
+        ]
+      },
+      "relates": {
+        "offered_as": "Offer"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Service",
+      "match": {
+        "close": [
+          "schema:Service"
+        ]
+      },
+      "relates": {
+        "offered_as": "Offer"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Market",
+      "match": {
+        "related": [
+          "schema:Audience"
+        ]
+      },
+      "relates": {
+        "served_by": "Business"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Persona",
+      "match": {
+        "close": [
+          "schema:Audience"
+        ]
+      },
+      "relates": {
+        "within": "Market"
+      },
+      "personal_data": true
+    },
+    {
+      "kind": "Competitor",
+      "match": {
+        "broad": [
+          "schema:Organization"
+        ]
+      },
+      "relates": {
+        "competes_in": "Market"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "ValueProposition",
+      "match": {
+        "related": [
+          "schema:CreativeWork"
+        ]
+      },
+      "relates": {
+        "for_persona": "Persona",
+        "approved_by": "Person"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Advantage",
+      "match": {
+        "broad": [
+          "skos:Concept"
+        ]
+      },
+      "relates": {
+        "held_by": "Business"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Position",
+      "match": {
+        "related": [
+          "schema:CreativeWork"
+        ]
+      },
+      "relates": {
+        "states": "ValueProposition",
+        "approved_by": "Person"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Goal",
+      "match": {
+        "broad": [
+          "prov:Plan"
+        ]
+      },
+      "relates": {
+        "parent": "Goal",
+        "answers_to": "Compass",
+        "owned_by": "Person",
+        "builds": "Advantage"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Portfolio",
+      "match": {
+        "broad": [
+          "skos:Concept"
+        ]
+      },
+      "relates": {
+        "funds": "Role"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Lever",
+      "match": {
+        "broad": [
+          "skos:Concept"
+        ]
+      },
+      "relates": {
+        "works_on": "Stage"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Stage",
+      "match": {
+        "broad": [
+          "skos:Concept"
+        ]
+      },
+      "relates": {
+        "precedes": "Stage"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Measure",
+      "match": {
+        "close": [
+          "sosa:ObservableProperty"
+        ]
+      },
+      "relates": {
+        "of_goal": "Goal"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Experiment",
+      "match": {
+        "broad": [
+          "prov:Activity"
+        ]
+      },
+      "relates": {
+        "tests": "Goal",
+        "owned_by": "Person"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Campaign",
+      "match": {
+        "broad": [
+          "prov:Activity"
+        ]
+      },
+      "relates": {
+        "kind_of": "Experiment",
+        "addresses": "Persona"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Allocation",
+      "match": {
+        "broad": [
+          "prov:Activity"
+        ]
+      },
+      "relates": {
+        "decided_by": "Person",
+        "to_portfolio": "Portfolio"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Supplier",
+      "match": {
+        "broad": [
+          "schema:Organization"
+        ]
+      },
+      "relates": {
+        "owned_by": "Person"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "System",
+      "match": {
+        "close": [
+          "schema:SoftwareApplication"
+        ]
+      },
+      "relates": {
+        "owned_by": "Person"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Obligation",
+      "match": {
+        "close": [
+          "odrl:Duty"
+        ]
+      },
+      "relates": {
+        "owned_by": "Person"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Contract",
+      "match": {
+        "related": [
+          "odrl:Agreement"
+        ]
+      },
+      "relates": {
+        "with_client": "Client",
+        "creates": "Commitment"
+      },
+      "personal_data": false
+    },
+    {
+      "kind": "Lesson",
+      "match": {
+        "broad": [
+          "prov:Entity"
+        ]
+      },
+      "relates": {
+        "derived_from": "Decision",
+        "approved_by": "Person"
+      },
+      "personal_data": true
     }
   ],
   "relations": {

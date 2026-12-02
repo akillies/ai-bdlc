@@ -202,6 +202,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 | Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality` |
 | The record | `verify`, `anchor`, `migrate` |
 | Extending | `layers` |
+| Data | `data` (the data dictionary: kinds, file schemas, record entry types), `ontology` |
 | Engineering | `to-engineering`, `from-engineering`, and the [AI-SDLC adapter](adapters/ai-sdlc/) |
 
 Which tests meet which requirement of the specification is in [conformance/requirements.json](../conformance/requirements.json).

@@ -314,9 +314,24 @@ def entry_hash(e):
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 
+_RECORD_TYPES = None
+
+
+def record_types():
+    """Every kind of entry the record may hold: the core's, and each layer's."""
+    global _RECORD_TYPES
+    if _RECORD_TYPES is None:
+        _RECORD_TYPES = dict(load(os.path.join(HERE, "schemas", "record-types.json"))["types"])
+        for m in LAYERS:
+            _RECORD_TYPES.update(getattr(m, "RECORD_TYPES", {}))
+    return _RECORD_TYPES
+
+
 def append(d, type_, **fields):
     """Append one entry. Each entry carries the hash of the one before it,
     so an edit or deletion anywhere in the file is detectable (spec §9)."""
+    if type_ not in record_types():
+        fail(f"'{type_}' is not a declared kind of record entry. Declare it in schemas/record-types.json, or in the layer's RECORD_TYPES")
     os.makedirs(os.path.dirname(record_path(d)), exist_ok=True)
     with open(record_path(d), "a+") as f:
         if fcntl:
@@ -1782,6 +1797,8 @@ def cmd_log(a):
         person(d, a.by, "record effort")
         if not a.item or a.hours is None or a.hours < 0 or a.hours != a.hours:
             fail("give --item (a priority item) and --hours")
+        if a.item not in {i["id"] for i in load(os.path.join(d, "PRIORITIES.json"))["items"]}:
+            fail(f"'{a.item}' is not on the priority list. Effort is counted against items on the list")
         print(append(d, "effort", item=a.item, hours=a.hours, by=a.by, note=a.note)["id"])
         return
     if a.what == "second-opinion":
@@ -2750,6 +2767,22 @@ def conformance(d):
     return level, L
 
 
+def cmd_data(a):
+    """The data dictionary: every kind of thing the folder holds, every file with
+    its schema, and every kind of record entry. For whoever loads this elsewhere."""
+    d = a.dir
+    onto = load(os.path.join(d, "ONTOLOGY.json")) if os.path.exists(os.path.join(d, "ONTOLOGY.json")) else load(os.path.join(HERE, "domains", "core.json"))
+    out = {"specification": SPEC_VERSION,
+           "kinds": [{"kind": k["kind"], "personal_data": bool(k.get("personal_data")), "match": k.get("match", {}), "relates": k.get("relates", {})} for k in onto["kinds"]],
+           "files": {os.path.basename(p)[:-12]: "schemas/" + os.path.basename(p) for p in sorted(glob.glob(os.path.join(HERE, "schemas", "*.schema.json")))},
+           "record": {"envelope": load(os.path.join(HERE, "schemas", "record-types.json"))["envelope"], "types": record_types()}}
+    if a.json:
+        print(json.dumps(out, indent=2))
+        return
+    print(f"{len(out['kinds'])} kinds of thing ({sum(k['personal_data'] for k in out['kinds'])} may hold personal data), "
+          f"{len(out['files'])} file schemas, {len(out['record']['types'])} kinds of record entry. Use --json for the full dictionary.")
+
+
 HOOKS = ("register", "validate", "watch", "score", "order", "brief", "levers")
 
 
@@ -3041,6 +3074,8 @@ def main():
     cmd("verify", cmd_verify, "check the decision record has not been altered")
     for fn in each("register"):
         fn(core(), cmd)
+    p = cmd("data", cmd_data, "the data dictionary: kinds, file schemas and record entry types")
+    p.add_argument("--json", action="store_true")
     p = cmd("layers", cmd_layers, "list the layers this kit has loaded and what each adds")
     p = cmd("migrate", cmd_migrate, "bring a business folder up to this kit's specification version")
     p.add_argument("--by", required=True)

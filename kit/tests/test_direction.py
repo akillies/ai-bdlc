@@ -407,3 +407,25 @@ def score(core, d, item):
         self.assertIn("now at specification 0.6", self.run_tool("migrate", self.d, "--by", OWNER, ok=0).stdout)
         self.edit("bdlc.json", lambda m: m.update(specification="9.0"))
         self.assertIn("newer than this kit", self.run_tool("validate", self.d, ok=1).stdout)
+
+    def test_the_record_holds_only_declared_kinds_of_entry_and_the_dictionary_lists_them(self):
+        self.init()
+        import re
+        kit = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        written = set()
+        for f in ("bdlc.py", os.path.join("layers", "direction.py")):
+            with open(os.path.join(kit, f)) as fh:
+                src = fh.read()
+                written |= set(re.findall(r'append\(d, "([a-z_]+)"', src)) | set(re.findall(r'append\(d, "[a-z_]+" if [^,]+ else "([a-z_]+)"', src))
+        data = json.loads(self.run_tool("data", self.d, "--json", ok=0).stdout)
+        self.assertEqual(written - set(data["record"]["types"]), set())      # nothing is written that is not declared
+        kinds = {k["kind"]: k for k in data["kinds"]}
+        for k in ("Goal", "Position", "Advantage", "Market", "Persona", "Competitor", "Experiment", "Supplier", "Obligation", "Lever"):
+            self.assertIn(k, kinds)
+        self.assertTrue(kinds["Client"]["personal_data"] and not kinds["Goal"]["personal_data"])
+        for k in kinds.values():                                             # every relation points at a kind that exists
+            for target in k["relates"].values():
+                self.assertIn(target, kinds, f"{k['kind']} relates to an unknown kind {target}")
+        self.assertIn("plan", data["files"])
+        self.assertNotEqual(self.run_tool("log", self.d, "effort", "--seat", SEAT, "--category", CAT, "--by", OWNER,
+                                          "--item", "not-on-the-list", "--hours", "2").returncode, 0)

@@ -293,6 +293,9 @@
           },
           "relates": {
             "type": "object"
+          },
+          "personal_data": {
+            "type": "boolean"
           }
         }
       }

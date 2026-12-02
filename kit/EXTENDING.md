@@ -29,8 +29,9 @@ Rules a layer keeps:
 1. It writes the record only through `core.append`, and takes a person's name only through `core.person`.
 2. A file it introduces has a schema in `kit/schemas/` and is checked in `validate`.
 3. A dimension it adds to the score has one source and does not repeat a dimension another layer covers ([direction](../spec/direction.md) §8).
-4. It has tests, and any requirement it implements is listed in `conformance/requirements.json`.
-5. Layers load only from the kit's own folder. A business folder cannot add code.
+4. Every kind of record entry it writes is declared in its `RECORD_TYPES`, with a one-line description. The kit refuses an undeclared entry.
+5. It has tests, and any requirement it implements is listed in `conformance/requirements.json`.
+6. Layers load only from the kit's own folder. A business folder cannot add code.
 
 ## What is stable
 
