@@ -911,6 +911,12 @@ class Hardening(Base):
         self.assertNotEqual(
             self.run_tool("away", self.d, "--person", OWNER, "--deputy", SECOND, "--by", OWNER).returncode, 0
         )  # no end date
+        # Nobody appoints themselves to decide for a colleague: the person away records it, or the decider does.
+        self.edit(os.path.join("roles", "role-map.json"), lambda m: m.update(decider=OWNER))
+        grab = self.run_tool(
+            "away", self.d, "--person", OWNER, "--deputy", SECOND, "--until", "2099-01-01", "--by", SECOND
+        )
+        self.assertIn("by the person who is away", grab.stdout + grab.stderr)
         self.run_tool(
             "away",
             self.d,
@@ -1133,6 +1139,15 @@ class Hook(Base):
         self.edit("BOUNDARIES.json", lambda b: b["closed"].append("roles/payroll"))
         w = lambda path: {"tool_name": "Write", "tool_input": {"file_path": path}}
         self.assertEqual(self.hook(w("workspace/finance-seat/draft.md")), 0)
+        # A call that names two locations has both checked, whichever comes first and whatever they are called.
+        inside, outside = "workspace/finance-seat/draft.md", "/etc/cron.d/job"
+        for tool_input in (
+            {"file_path": inside, "destination_path": outside},
+            {"destination_path": outside, "file_path": inside},
+            {"file_path": inside, "destination": outside},
+            {"file_path": inside, "target_dir": outside},
+        ):
+            self.assertEqual(self.hook({"tool_name": "Write", "tool_input": tool_input}), 2)
         self.assertEqual(self.hook(w("workspace/finance-seat/../../seats/finance-seat.json")), 2)
         self.assertEqual(self.hook(w("workspace/../record/decisions.jsonl")), 2)
         self.assertEqual(self.hook(w("workspace/sales-seat/draft.md")), 2)

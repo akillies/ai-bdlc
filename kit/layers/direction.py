@@ -171,6 +171,18 @@ def check_constraint(core, d, errs):
                 f"PRIORITIES: '{it['id']}' works on the constraint ({c['stage']}). It must state the units of "
                 "it that it consumes (constraint_units), or that it adds capacity there (relieves_constraint)"
             )
+        if not it.get("relieves_constraint"):
+            continue
+        if not on_it:
+            errs.append(
+                f"PRIORITIES: '{it['id']}' says it adds capacity at the constraint and is not on its lever "
+                f"({c['lever']})"
+            )
+        if not it.get("scored_by") or it.get("scored_by") == it.get("proposed_by"):
+            errs.append(
+                f"PRIORITIES: '{it['id']}' says it adds capacity at the constraint. Someone other than its "
+                "proposer must confirm that (scored_by)"
+            )
 
 
 def check_alignment(core, d, by, errs):
@@ -491,7 +503,7 @@ def focus_of(item, c):
         return 1.0, "neutral"
     if item.get("constraint_units"):  # stated units win: the constraint is counted once, in the value
         return 1.0, "neutral: the constraint is already counted in this item's value"
-    if item.get("relieves_constraint"):
+    if item.get("relieves_constraint") and item.get("lever") == c["lever"]:
         return 1.5, f"adds capacity at the constraint ({c['stage']})"
     if item.get("lever") in c["upstream"]:
         return 0.75, f"adds work upstream of the constraint ({c['stage']})"
@@ -520,7 +532,7 @@ def track_record(core, d, item):
         for e in (core.read_record(d) if who else [])
         if e["type"] == "forecast_closed" and e.get("proposed_by") == who and e.get("forecast")
     ]
-    if len(pairs) < 3:
+    if len(pairs) < 3 or sum(f for f, _ in pairs) <= 0:
         return 1.0, "neutral: fewer than three past forecasts to judge by"
     ratio = sum(r for _, r in pairs) / sum(f for f, _ in pairs)
     return (
@@ -530,16 +542,23 @@ def track_record(core, d, item):
 
 
 def cmd_close_forecast(core, a):
-    """When an item's outcome is known, record what was forecast and what was
-    realized. This is what calibration is computed from."""
+    """When an item's outcome is known, record what was forecast and what was realized. This is
+    what calibration is computed from, so the figures cannot be typed in freely: the item is on
+    the priority list, the forecast and the proposer are the item's own, the person closing it is
+    not the proposer, and an item is closed once."""
     d = a.dir
     core.person(d, a.by, "close a forecast")
     pri = core.load(os.path.join(d, "PRIORITIES.json"))
     it = next((x for x in pri["items"] if x["id"] == a.item), None)
-    forecast = a.forecast if a.forecast is not None else (it or {}).get("contribution")
-    who = a.proposed_by or (it or {}).get("proposed_by")
-    if forecast is None or not who:
-        core.fail("give --forecast and --proposed-by, or name an item on the list that carries both")
+    if not it or not it.get("proposed_by") or not (it.get("contribution") or 0) > 0:
+        core.fail(f"'{a.item}' must be on the priority list with a proposer and a forecast of its value")
+    if it["proposed_by"] == a.by:
+        core.fail("a forecast is closed by someone other than the person who made it")
+    if not 0 <= a.realized < float("inf"):
+        core.fail("--realized is what the item brought: a finite number, zero or more")
+    if any(e["type"] == "forecast_closed" and e.get("item") == a.item for e in core.read_record(d)):
+        core.fail(f"the forecast for '{a.item}' is already closed")
+    forecast, who = it["contribution"], it["proposed_by"]
     e = core.append(
         d, "forecast_closed", item=a.item, proposed_by=who, forecast=forecast, realized=a.realized, by=a.by
     )
@@ -600,14 +619,18 @@ def order(core, d, first, ranked, parked):
     for q in queues.values():
         q.sort(key=lambda it: -(it.get("priority") or 0))
     out, taken = [], dict.fromkeys(PORTFOLIOS, 0)
-    while any(queues.values()):
-        # the portfolio furthest behind its share of the places takes the next one
-        behind = max(
-            (p for p in PORTFOLIOS if queues[p]),
-            key=lambda p: (shares.get(p, 0) * (len(out) + 1) - taken[p], shares.get(p, 0)),
+    funded = [p for p in PORTFOLIOS if shares.get(p, 0) > 0]
+    while any(queues[p] for p in funded):
+        # The next place goes to the portfolio that has had least for its share (Sainte-Lague). Only
+        # portfolios with work waiting take part, so an empty one does not distort the rest.
+        behind = min(
+            (p for p in funded if queues[p]),
+            key=lambda p: ((taken[p] + 0.5) / shares[p], -shares[p]),
         )
         out.append(queues[behind].pop(0))
         taken[behind] += 1
+    for p in PORTFOLIOS:  # work in a portfolio given no share comes last
+        out += queues[p]
     return first, out, parked
 
 
@@ -1064,8 +1087,6 @@ def register(core, cmd):
     )
     p.add_argument("--item", required=True)
     p.add_argument("--realized", type=float, required=True)
-    p.add_argument("--forecast", type=float)
-    p.add_argument("--proposed-by")
     p.add_argument("--by", required=True)
     p = cmd("signal", wrap(cmd_signal), "vital signs with safe bands: list them, or record a reading")
     p.add_argument("action", choices=["list", "read"])

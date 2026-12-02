@@ -73,7 +73,8 @@
           "type": "number",
           "minimum": 0
         }
-      }
+      },
+      "additionalProperties": false
     },
     "value_proposition": {
       "type": "object",

@@ -34,3 +34,5 @@ Step 1 puts the business record on the same substrate as the engineering record,
 ## Evidence
 
 None from use. Depends on RFC-0005 for identity, RFC-0002 for figures from systems of record and RFC-0014 for stable contracts.
+
+Measured on 1 December 2026 on one laptop: with 20,000 record entries a gate decision takes 0.26 seconds, and with 200,000 it takes 2.15 seconds, because every command reads and verifies the whole record under one lock on the folder. The time grows in step with the record, so near three million entries the pre-tool hook's 30-second limit would fail every call. A kept head of the chain, verification from a checkpoint, and a shared lock for commands that only read are the first changes this proposal needs. An entry interrupted between the record and its anchor also blocks the gate until a person anchors again, which wants a recovery step of its own.

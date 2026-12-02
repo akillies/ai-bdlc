@@ -68,6 +68,34 @@ class Direction(Base):
         p.update(over)
         return p
 
+    def close_forecasts(self, tag, forecast, realized, proposer=SECOND, n=3):
+        """Three pieces of earlier work by one proposer, each on the list and then closed by someone else."""
+        for i in range(n):
+            self.tick()
+            item = {
+                "id": f"{tag}-{i}",
+                "title": "Earlier work",
+                "lane": "keep-the-lights-on",
+                "serves": "lights-on",
+                "compass_fit": 1,
+                "contribution": forecast,
+                "capacity": 1,
+                "proposed_by": proposer,
+            }
+            self.edit("PRIORITIES.json", lambda p, item=item: p["items"].append(item))
+            self.run_tool(
+                "close-forecast",
+                self.d,
+                "--item",
+                item["id"],
+                "--realized",
+                str(realized),
+                "--by",
+                OWNER,
+                ok=0,
+            )
+            self.edit("PRIORITIES.json", lambda p: p["items"].pop())
+
     def setup_business(self, **over):
         self.init()
         self.edit(
@@ -496,23 +524,7 @@ class Direction(Base):
         self.assertEqual(offers()["priority"], 13500.0)
         self.assertIn("outside its band", offers()["inputs"]["customer_voice"]["from"])
         # The proposer's forecasts have been running at half of what was promised: the score is discounted.
-        for n in range(3):
-            self.tick()
-            self.run_tool(
-                "close-forecast",
-                self.d,
-                "--item",
-                f"past-{n}",
-                "--forecast",
-                "1000",
-                "--realized",
-                "500",
-                "--proposed-by",
-                SECOND,
-                "--by",
-                OWNER,
-                ok=0,
-            )
+        self.close_forecasts("past", 1000, 500)
         self.assertEqual(offers()["inputs"]["calibration"]["value"], 0.5)
         self.assertEqual(offers()["priority"], round(13500.0 * 0.5, 2))
         # A person may still state an input, and that is recorded as stated.
@@ -691,23 +703,7 @@ class Direction(Base):
         # A proposer whose forecasts have realized a tenth gains nothing by forecasting ten times as much.
         self.edit("PRIORITIES.json", lambda p: p["items"][0].update(contribution=4800, proposed_by=SECOND))
         honest = offers()["priority"]
-        for n in range(3):
-            self.tick()
-            self.run_tool(
-                "close-forecast",
-                self.d,
-                "--item",
-                f"past-{n}",
-                "--forecast",
-                "1000",
-                "--realized",
-                "100",
-                "--proposed-by",
-                SECOND,
-                "--by",
-                OWNER,
-                ok=0,
-            )
+        self.close_forecasts("past", 1000, 100)
         self.edit("PRIORITIES.json", lambda p: p["items"][0].update(contribution=48000))
         self.assertEqual(offers()["inputs"]["calibration"]["value"], 0.1)
         self.assertEqual(offers()["priority"], honest)
@@ -751,6 +747,64 @@ class Direction(Base):
         self.assertIn(f"approved by {OWNER}", refused.stdout + refused.stderr)
         self.run_tool("sign", self.d, "position", "--by", OWNER, ok=0)
         self.run_tool("sign", self.d, "plan", "--by", SECOND, ok=0)  # no approver is named for the plan
+        # The person a rule binds cannot lift it: who approves is changed only by the decider.
+        path = os.path.join(self.d, "roles", "role-map.json")
+        with open(path) as f:
+            role_map = json.load(f)
+        role_map["approvers"] = {"position": [SECOND]}
+        refused = self.run_tool("put", self.d, "role-map", "--by", SECOND, stdin=json.dumps(role_map), ok=1)
+        self.assertIn(f"changed only by {OWNER}", refused.stdout + refused.stderr)
+        # A rule may name one document or a kind of document, and the weekly review is covered too.
+        role_map["approvers"] = {"role:leadership": [OWNER], "priorities": [OWNER]}
+        self.run_tool("put", self.d, "role-map", "--by", OWNER, stdin=json.dumps(role_map), ok=0)
+        self.run_tool("sign", self.d, "role:leadership", "--by", SECOND, ok=1)
+        self.run_tool("sign", self.d, "priorities", "--by", SECOND, ok=1)
+        self.run_tool("sign", self.d, "priorities", "--by", OWNER, ok=0)
+        self.edit(os.path.join("roles", "role-map.json"), lambda m: m.update(approvers={"invoices": [OWNER]}))
+        self.assertIn(
+            "not a document that carries an approval", self.run_tool("validate", self.d, ok=1).stdout
+        )
+        self.edit(
+            os.path.join("roles", "role-map.json"), lambda m: (m.pop("approvers"), m.update(approver={}))
+        )
+        self.assertIn("Check the spelling", self.run_tool("validate", self.d, ok=1).stdout)
+
+    def test_a_forecast_is_closed_once_for_listed_work_by_someone_else(self):
+        self.setup_business()
+        self.edit("PRIORITIES.json", lambda p: p["items"][0].update(proposed_by=SECOND))
+
+        def close(item, by, realized="100"):
+            p = self.run_tool("close-forecast", self.d, "--item", item, "--realized", realized, "--by", by)
+            return p.returncode, p.stdout + p.stderr
+
+        self.assertIn("must be on the priority list", close("invented", OWNER)[1])
+        self.assertIn("someone other than", close("offers", SECOND)[1])
+        self.assertIn("finite number", close("offers", OWNER, "inf")[1])
+        self.assertEqual(close("offers", OWNER)[0], 0)
+        self.assertIn("already closed", close("offers", OWNER)[1])
+        self.run_tool("rank", self.d, ok=0)
+
+    def test_an_empty_portfolio_does_not_distort_the_shares_of_the_rest(self):
+        self.setup_business()
+
+        def item(n, serves, lane):
+            return {
+                "id": f"{serves}-{n}",
+                "title": "Work",
+                "lane": lane,
+                "serves": serves,
+                "compass_fit": 1,
+                "contribution": 1000 - n,
+                "capacity": 1,
+            }
+
+        items = [item(n, "lights-on", "keep-the-lights-on") for n in range(40)]
+        items += [item(n, "w-offers", "grow-the-business") for n in range(40)]
+        items += [item(n, "unplanned", "grow-the-business") for n in range(40)]
+        self.edit("PRIORITIES.json", lambda p: p.update(items=items))  # nothing in research
+        top = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)["ranked"][:32]
+        count = {name: sum(1 for i in top if i["portfolio"] == name) for name in ("run", "grow", "reserve")}
+        self.assertEqual(count, {"run": 20, "grow": 10, "reserve": 2})  # 0.50 : 0.25 : 0.05
 
     def test_effort_goes_to_the_constraint_and_to_what_builds_advantage(self):
         self.setup_business()
@@ -762,7 +816,7 @@ class Direction(Base):
         self.edit(
             "PRIORITIES.json",
             lambda p: [
-                p["items"][0].update(lever="sales", relieves_constraint=True),
+                p["items"][0].update(lever="sales", relieves_constraint=True, scored_by=OWNER),
                 p["items"][1].update(lever="marketing"),
             ],
         )
@@ -792,6 +846,17 @@ class Direction(Base):
         self.assertIn("must state the units", self.run_tool("validate", self.d, ok=1).stdout)
         self.edit("PRIORITIES.json", lambda p: p["items"][0].update(constraint_units=3))
         self.run_tool("validate", self.d, ok=0)
+        # Claiming to add capacity there is not free: it is on the constraint's lever, and a second person says so.
+        self.edit(
+            "PRIORITIES.json", lambda p: p["items"][2].update(lever="research", relieves_constraint=True)
+        )
+        out = self.run_tool("validate", self.d, ok=1).stdout
+        self.assertIn("is not on its lever", out)
+        self.assertIn("Someone other than its proposer must confirm", out)
+        self.assertEqual(scores()["books"]["inputs"]["focus"]["value"], 1.0)
+        self.edit(
+            "PRIORITIES.json", lambda p: [p["items"][2].pop(k) for k in ("lever", "relieves_constraint")]
+        )
         used = scores()["offers"]
         self.assertEqual(used["inputs"]["focus"]["value"], 1.0)
         self.assertEqual(used["priority"], round(before["offers"]["priority"] / 3, 2))
@@ -890,6 +955,7 @@ class Direction(Base):
                 responds_to=["asks", "rival"],
                 lever="sales",
                 relieves_constraint=True,
+                scored_by=OWNER,
                 owner=OWNER,
                 proposed_by=SECOND,
             ),
@@ -924,23 +990,7 @@ class Direction(Base):
         self.run_tool("signal", self.d, "read", "--id", "rival", "--value", "0.5", "--by", OWNER, ok=0)
         only("market_force", inputs())
         self.run_tool("signal", self.d, "read", "--id", "rival", "--value", "1", "--by", OWNER, ok=0)
-        for n in range(3):
-            self.tick()
-            self.run_tool(
-                "close-forecast",
-                self.d,
-                "--item",
-                f"old-{n}",
-                "--forecast",
-                "100",
-                "--realized",
-                "50",
-                "--proposed-by",
-                SECOND,
-                "--by",
-                OWNER,
-                ok=0,
-            )
+        self.close_forecasts("old", 100, 50)
         only("calibration", inputs())
         # An item that already divides its value by the constraint is not credited for the constraint a second time.
         self.edit("PRIORITIES.json", lambda p: p["items"][0].update(constraint_units=2))

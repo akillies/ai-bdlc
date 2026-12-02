@@ -11,7 +11,7 @@ A review of the kit as a data system found the foundations sound and several con
 
 1. **Identifiers are local.** Record entries are numbered within one folder, and clients, items and goals are short names. Two units' records cannot be merged without collisions.
 2. **Money has no currency.** Amounts are numbers in "the business's currency", stated nowhere.
-3. **Time has no zone marker.** Timestamps are UTC by convention and do not say so.
+3. **Time has no zone marker.** Timestamps are UTC by convention and do not say so. A date a person signs is their local date, while a date typed as a limit (an absence's end, an emergency's end, the day an advantage is expected to erode) is read as midnight UTC, which on the Pacific coast is the afternoon before. One rule is needed for all of them.
 4. **Entry types are declared by name only.** Each type has a description and no schema for its fields.
 5. **Files have no envelope.** AI-SDLC's resources carry an API version, a kind and metadata. These files are bare, with one version marker for the whole folder.
 6. **Personal data is flagged by kind and nothing acts on the flag.** There is no retention period, no erasure procedure that respects the hash chain, and no rule on what a seat may read by class.

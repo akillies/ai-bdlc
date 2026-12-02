@@ -89,9 +89,16 @@ def cmd_put(a):
     if errs:
         fail("not saved:\n  " + "\n  ".join(errs))
     if rel == os.path.join("roles", "role-map.json") and os.path.exists(path):
-        before, after = ({p["name"] for p in x["people"]} for x in (load(path), new))
+        old = load(path)
+        before, after = ({p["name"] for p in x["people"]} for x in (old, new))
         if before != after:
             fail("add or remove people with the `people` command, so that approvals and seats are handled")
+        if old.get("approvers", {}) != new.get("approvers", {}) and a.by != old.get("decider"):
+            fail(
+                f"who may approve each document is changed only by {old.get('decider') or 'the named decider'}"
+            )
+        if old.get("decider") and new.get("decider") != old["decider"] and a.by != old["decider"]:
+            fail(f"the decider is changed only by {old['decider']}")
     if schema == "seat":
         fail("seat files change only by promotion, demotion and levers")
     old_hash = None
@@ -170,12 +177,22 @@ def compass_gaps(c):
     return gaps
 
 
+def may_approve(d, ref):
+    """The people the role map names to approve this document: by its full reference
+    (role:finance), or failing that by its kind (role). None when nobody is named."""
+    named = load(os.path.join(d, "roles", "role-map.json")).get("approvers", {})
+    return named.get(ref) or named.get(ref.partition(":")[0])
+
+
 def cmd_sign(a):
     """A named person approves a governed document as it stands. The approval is
     written into the file and into the record with the file's hash, so a later
     edit is distinguishable from what was approved."""
     d = a.dir
     person(d, a.by, "approve a document")
+    named = may_approve(d, a.doc)
+    if named and a.by not in named:
+        fail(f"{a.doc} is approved by {' or '.join(named)}, as the role map states")
     if a.doc == "priorities":  # the weekly review (spec §5)
         path = os.path.join(d, "PRIORITIES.json")
         pri = load(path)
@@ -190,9 +207,6 @@ def cmd_sign(a):
     path, rel, schema, approved = doc_ref(d, a.doc)
     if not approved:
         fail(f"{rel} does not carry an approval. Change it with `put`; the change is recorded")
-    named = load(os.path.join(d, "roles", "role-map.json")).get("approvers", {}).get(a.doc.partition(":")[0])
-    if named and a.by not in named:
-        fail(f"{rel} is approved by {' or '.join(named)}, as the role map states")
     doc = load(path)
     if schema == "compass" and compass_gaps(doc):
         fail(

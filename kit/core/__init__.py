@@ -38,5 +38,8 @@ MODULES = (
 
 for _module in MODULES:
     for _name, _value in vars(_module).items():
-        if not _name.startswith("_") and _name != "register" and not isinstance(_value, types.ModuleType):
-            globals()[_name] = _value
+        if _name.startswith("_") or _name == "register" or isinstance(_value, types.ModuleType):
+            continue
+        if globals().get(_name, _value) is not _value:
+            raise ImportError(f"core: '{_name}' is defined in more than one module")
+        globals()[_name] = _value

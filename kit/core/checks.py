@@ -72,7 +72,12 @@ def files(d, folder):
 
 
 def check_role_map(d, rm, names, errs):
+    kinds = ("compass", "boundaries", "priorities", "plan", "position", "voice", "role")
     for doc, who in rm.get("approvers", {}).items():
+        if doc.partition(":")[0] not in kinds:
+            errs.append(
+                f"role-map: approvers names '{doc}', which is not a document that carries an approval"
+            )
         for name in who:
             if name not in names:
                 errs.append(f"role-map: '{name}' is named to approve {doc} and is not a listed person")

@@ -21,7 +21,23 @@ def read_record(d):
     if not os.path.exists(p):
         return []
     with open(p) as f:
-        return [json.loads(line) for line in f if line.strip()]
+        return parse_lines(f)
+
+
+def parse_lines(f):
+    """A line cut short by a crash or a full disk is reported in one sentence, and never read past."""
+    out = []
+    for n, line in enumerate(f, 1):
+        if not line.strip():
+            continue
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            fail(
+                f"the decision record has a damaged line ({n}). Nothing is decided on a damaged record. "
+                "A person must look at record/decisions.jsonl before work goes on"
+            )
+    return out
 
 
 def entry_hash(e):
@@ -55,7 +71,7 @@ def append(d, type_, **fields):
         if fcntl:
             fcntl.flock(f, fcntl.LOCK_EX)  # one writer at a time; released when the file closes
         f.seek(0)
-        rec = [json.loads(line) for line in f if line.strip()]
+        rec = parse_lines(f)
         stamp = now().isoformat()
         if rec and stamp < rec[-1]["ts"]:
             stamp = rec[-1]["ts"]  # the clock stepped back; the record never does
@@ -64,8 +80,13 @@ def append(d, type_, **fields):
         e["prev"] = rec[-1]["hash"] if rec else ""
         e["hash"] = entry_hash(e)
         f.seek(0, 2)
-        f.write(json.dumps(e, sort_keys=True) + "\n")
+        try:
+            line = json.dumps(e, sort_keys=True, allow_nan=False)
+        except ValueError:
+            fail("a figure in that entry is not a finite number, so it is not recorded")
+        f.write(line + "\n")
         f.flush()
+        os.fsync(f.fileno())  # on disk before the anchor moves
         anchor = os.environ.get("BDLC_ANCHOR")
         if anchor:  # the head of the chain, kept where a seat cannot write
             tmp = anchor + ".tmp"

@@ -45,7 +45,7 @@ The MCP server and the adapters run the command line as a separate process. They
 
 ## 2. Modules of the core
 
-`core/` is a package of small modules. Each holds one concern and registers its own commands through a `register(cmd)` function, the same function a layer uses. Imports run one way, from the bottom of Figure 2 upward, and a test fails if a cycle appears.
+`core/` is a package of small modules. Each holds one concern and registers its own commands through a `register(cmd)` function, the same function a layer uses. Imports never form a cycle, and a test fails if one appears. Figure 2 groups the modules by concern and shows the usual direction of dependence. A few modules reach across a group where the dependence still runs one way: `roster` reads open questions from `gate`, and `levels` rewrites a seat's entry file through `entry`.
 
 ```mermaid
 %%{init: {'theme': 'neutral'}}%%
@@ -91,7 +91,7 @@ flowchart BT
   seeing --> cli
 ```
 
-**Figure 2.** The modules of the core, grouped by concern. Arrows show the direction of dependence.
+**Figure 2.** The modules of the core, grouped by concern. Arrows show the usual direction of dependence.
 
 **Table 1.** Modules of the core
 
@@ -120,7 +120,7 @@ flowchart BT
 | `engineering` | The handover to and from engineering | §13, [bridge](../spec/ai-sdlc-bridge.md) |
 | `cli` | Assembles the command line from each module and each layer | |
 
-The package re-exports every public name, so a layer that receives `core` reaches `core.load` or `core.append` without knowing which module holds it. A module and a function never share a name; a test keeps it so.
+The package re-exports every public name, so a layer that receives `core` reaches `core.load` or `core.append` without knowing which module holds it. A module and a function never share a name, and a name defined in two modules stops the package loading.
 
 ## 3. The gate
 
@@ -135,26 +135,26 @@ flowchart TB
   B -- no --> DENY
   B -- yes --> K{A kind no level<br/>permits?}
   K -- yes --> PD[person does]
-  K -- no --> S[Stakes: stated figure,<br/>raised to the floor the fixed rules set]
+  K -- no --> S[Stakes: the stated figure,<br/>raised to the floor the fixed rules set]
   S --> L0{Level 0?}
   L0 -- yes --> SH[shadow:<br/>compared, never acted on]
   L0 -- no --> M[Take the more cautious of<br/>what the stakes allow and<br/>what the level allows]
-  M --> C{Inside evaluation<br/>coverage?}
-  C -- no --> NA[needs approval]
-  C -- yes --> V{Verdict}
+  M --> C[An action that would be allowed,<br/>and is not shown to be inside<br/>evaluation coverage, needs approval]
+  C --> V{Verdict}
   V -- allow --> ALLOW[allow]
   V -- person does --> PD
-  V -- needs approval or person leads --> NA
-  NA --> E{A person already approved<br/>this exact content, in time,<br/>with no stop or demotion since?}
+  V -- person leads --> W
+  V -- needs approval --> E{A person already approved<br/>this exact content, in time,<br/>with no stop or demotion since?}
   E -- yes --> ALLOW
-  E -- no --> W{Room in the<br/>person's queue?}
-  W -- yes --> HOLD[hold for a person]
-  W -- no --> PAUSE[paused]
+  E -- no --> W{The person's queue}
+  W -- this request is already in it --> WAIT[waiting]
+  W -- there is room --> HOLD[hold for a person]
+  W -- it is full --> PAUSE[paused]
 ```
 
 **Figure 3.** The order of the gate's checks.
 
-Each box is one function: `admit`, `over_budget`, `from_stakes`, `released`, `queued`. The command `gate` calls `decide` and writes the result to the record; `stop-test` calls the same function to prove a stopped seat is refused.
+The steps are held in the functions `cautious`, `admit`, `over_budget`, `from_stakes`, `released` and `queued`, and `decide` combines them. An action a person must lead is never released to the seat by an earlier approval. The command `gate` calls `decide` and writes the result to the record; `stop-test` calls the same function to prove a stopped seat is refused. Each rule has a test on the function that holds it.
 
 ## 4. The data model
 
@@ -223,8 +223,8 @@ Current state is held in the files. History, evidence and every decision are hel
 
 1. **Standard library only.** The kit runs wherever Python 3.10 runs on a POSIX system, with nothing to install.
 2. **One writer of the record.** Every entry goes through `append`, which refuses a kind of entry no module or layer has declared.
-3. **One way to fail.** A command that refuses calls `fail`, prints one sentence a person can act on, and exits non-zero.
-4. **A person's name is checked in one place.** Any command that acts for a person calls `person`.
+3. **One way to refuse.** A command that refuses on a rule calls `fail`, prints one sentence a person can act on, and exits non-zero. A damaged record is refused the same way. A fault the kit did not foresee still ends in a Python error, and each one found is a defect to report.
+4. **A person's name is checked in one place.** A command given `--by` checks it with `person`, which also refuses a process running as a seat. `eval` and `promote`, which take no `--by`, refuse a seat directly.
 5. **No code from a business folder.** Layers load from the kit and from folders the operator names, never from the folder being governed.
-6. **Imports run one way.** A module imports only from modules beneath it in Figure 2.
+6. **Imports never form a cycle.** A test fails if one appears.
 7. **One style.** `ruff format kit` and `ruff check kit` pass, under the settings in `ruff.toml`. The formatter and linter are tools for contributors; the kit does not need them to run.

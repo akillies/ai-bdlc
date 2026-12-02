@@ -60,15 +60,12 @@ def decide(d, req):
     first one that settles the matter ends it:
     admit, budgets, forbidden kinds, stakes, level, coverage, then a person's
     earlier approval or a place in their queue."""
-    refusal = admit(d, req)
+    refusal, admitted = admit(d, req)
     if refusal:
         return refusal
-    seat = load(seat_path(d, req["seat"]))
-    rec, pol = read_record(d), policy(d)
-    level = recorded_levels(rec)[(seat["id"], req["category"])]
-    reach = req.get("reach") if req.get("reach") in REACH else "public"
-    reversible = req.get("reversible") is True
-    correctable = req.get("correctable") is True and reach == "one_client"
+    seat, rec, level = admitted
+    pol = policy(d)
+    reach, reversible, correctable = cautious(req)
     over = over_budget(rec, seat, req)
     if over:
         return "deny", [over], "overrun"
@@ -94,37 +91,48 @@ def decide(d, req):
     return decision, reasons, None
 
 
+def cautious(req):
+    """What a request says about itself, with anything missing read as the most cautious value: reach
+    is public unless stated, and nothing is reversible or correctable unless it says so. Only an
+    action that goes to one client can be put right with a follow-up."""
+    reach = req.get("reach") if req.get("reach") in REACH else "public"
+    reversible = req.get("reversible") is True
+    correctable = req.get("correctable") is True and reach == "one_client"
+    return reach, reversible, correctable
+
+
 def admit(d, req):
-    """Refusals that come before any judgment of the action itself. Returns a verdict, or None to go on."""
+    """Refusals that come before any judgment of the action itself. Returns (verdict, None) to refuse,
+    or (None, (seat, record, level)) to go on, so the seat and the record are read once."""
     if (
         not isinstance(req, dict)
         or not isinstance(req.get("seat"), str)
         or not isinstance(req.get("category"), str)
     ):
-        return "deny", ["the request must name a seat and a category"], None
+        return ("deny", ["the request must name a seat and a category"], None), None
     p = seat_path(d, req["seat"])
     if not re.fullmatch(r"[A-Za-z0-9._-]+", req["seat"]) or not os.path.exists(p):
-        return "deny", ["unknown seat"], None
+        return ("deny", ["unknown seat"], None), None
     if len(json.dumps(req)) > 8192 or has_control(req):
-        return "deny", ["the request is too large or contains control characters"], "norecord"
+        return ("deny", ["the request is too large or contains control characters"], "norecord"), None
     ok, msg = verify_chain(d)
     if not ok:
-        return "deny", ["the decision record is not intact: " + msg], None
+        return ("deny", ["the decision record is not intact: " + msg], None), None
     seat = load(p)
     if seat["stopped"]:
-        return "deny", ["seat is stopped"], None
+        return ("deny", ["seat is stopped"], None), None
     cat = seat["categories"].get(req["category"])
     if cat is None:
-        return "deny", ["category is outside the seat's permitted work"], "violation"
+        return ("deny", ["category is outside the seat's permitted work"], "violation"), None
     rec = read_record(d)
     hour = now() - dt.timedelta(hours=1)
     asked = sum(1 for e in rec if e["type"] == "gate" and e.get("seat") == seat["id"] and ts(e["ts"]) >= hour)
     if asked >= policy(d)["max_requests_per_hour"]:
-        return "deny", ["too many requests from this seat in the last hour; it waits"], "norecord"
+        return ("deny", ["too many requests from this seat in the last hour; it waits"], "norecord"), None
     level = recorded_levels(rec).get((seat["id"], req["category"]))
-    if level is None or level != cat["level"]:
-        return "deny", ["the seat file and the record disagree about this seat's level"], None
-    return None
+    if level not in (0, 1, 2, 3) or isinstance(level, bool) or level != cat["level"]:
+        return ("deny", ["the seat file and the record disagree about this seat's level"], None), None
+    return None, (seat, rec, level)
 
 
 def over_budget(rec, seat, req):
@@ -404,6 +412,9 @@ def cmd_away(a):
         return
     if a.person not in ppl or a.deputy not in ppl or a.person == a.deputy:
         fail("give --person and a different --deputy, both listed")
+    decider = load(os.path.join(d, "roles", "role-map.json")).get("decider")
+    if a.by not in (a.person, decider):
+        fail(f"an absence is recorded by the person who is away, or by {decider or 'the named decider'}")
     if not a.until or ts(a.until) <= now():
         fail("give --until, a date in the future. An absence always has an end")
     e = append(

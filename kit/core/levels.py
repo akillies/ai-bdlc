@@ -22,6 +22,8 @@ def cmd_eval(a):
     """Record the result of running an evaluation set. The scoring itself is done
     by a fixed rule, a person, or a separate model; this command checks the result
     against the set and refuses a seat scoring itself (spec §7)."""
+    if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+        fail("an evaluation is recorded by a person, never by a seat")
     d = a.dir
     if not re.fullmatch(r"[A-Za-z0-9._-]+", a.seat) or not os.path.exists(seat_path(d, a.seat)):
         fail("no such seat")

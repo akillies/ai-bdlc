@@ -20,7 +20,7 @@ The kit will be extended, by its maintainer and by others. At the time of writin
 
 ## Progress
 
-As of 1 December 2026, items 1, 2, 4 and 5 are in the kit. The core is a package of modules, each registering its own commands ([architecture](../kit/ARCHITECTURE.md)); the names a layer may call are listed in [Extending the kit](../kit/EXTENDING.md) and held by a test. Items 3 and 6 remain: the MCP server still reads the command line's text output, and no contract has yet been changed under the deprecation rule.
+As of 1 December 2026, items 1, 2, 4 and 5 are in the kit. The core is a package of modules, each registering its own commands ([architecture](../kit/ARCHITECTURE.md)); the names a layer may call are listed in [Extending the kit](../kit/EXTENDING.md) and held by a test. Items 3 and 6 remain: the MCP server still reads the command line's text output, and no contract has yet been changed under the deprecation rule. Two further points came from review: no function carries type annotations, so the object a layer receives is described only by a table, and importing the core loads every layer, which each hooked tool call pays for.
 
 ## Alternatives considered
 

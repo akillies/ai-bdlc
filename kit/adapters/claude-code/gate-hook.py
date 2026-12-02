@@ -59,6 +59,11 @@ def inside(path, root, fold=False):
     return path == root or path.startswith(root + os.sep)
 
 
+# An argument whose name suggests a location. A call may name several (move, copy, upload), and the
+# seat chooses their order, so every one is checked against closed zones and against a rule's prefix.
+LOCATION = re.compile(r"path|file|dir|folder|dest|target|source|location", re.IGNORECASE)
+
+
 def bad_text(text, limit):
     return len(text.encode()) > limit or any(not c.isprintable() for c in text)
 
@@ -67,9 +72,7 @@ def decide(payload, folder, seat, rules):
     tool, tin = payload.get("tool_name", ""), payload.get("tool_input") or {}
     if not isinstance(tool, str) or not isinstance(tin, dict):
         return 2, "malformed payload"
-    paths = [
-        v for k, v in tin.items() if k in ("file_path", "path") or k.endswith("_path") or k.endswith("Path")
-    ]
+    paths = [v for k, v in tin.items() if LOCATION.search(k)]
     command = tin.get("command", "")
     if any(not isinstance(v, str) for v in paths) or not isinstance(command, str):
         return 2, "malformed path or command"
@@ -86,7 +89,6 @@ def decide(payload, folder, seat, rules):
     def absolute(x):
         return os.path.join(folder, x) if x and not os.path.isabs(x) else x
 
-    target = absolute(raw)
     with open(os.path.join(folder, "BOUNDARIES.json")) as f:
         closed = json.load(f).get("closed", [])
     for x in paths:  # every path the call names is checked, whatever its argument is called
@@ -97,7 +99,7 @@ def decide(payload, folder, seat, rules):
         ):
             return 2, "that location is closed to every seat."
     for r in rules:
-        if not matches(r, tool, tin, command, target, folder):
+        if not matches(r, tool, tin, command, [absolute(x) for x in paths], folder):
             continue
         if r.get("skip"):
             return 0, ""
@@ -105,13 +107,16 @@ def decide(payload, folder, seat, rules):
     return 2, f"no rule covers this use of '{tool}' for this seat."
 
 
-def matches(r, tool, tin, command, target, folder):
+def matches(r, tool, tin, command, targets, folder):
     """Whether one rule of the hook map covers this call."""
     if not re.fullmatch(r["tool"], tool):
         return False
-    # Resolve links and ".." before comparing, so a path cannot climb out.
-    if "path_prefix" in r and (not target or not inside(target, os.path.join(folder, r["path_prefix"]))):
-        return False
+    if "path_prefix" in r:
+        # Every location the call names must sit under the prefix. Links and ".." are resolved
+        # before comparing, so a path cannot climb out.
+        allowed = os.path.join(folder, r["path_prefix"])
+        if not targets or not all(t and inside(t, allowed) for t in targets):
+            return False
     if "command" in r and not re.fullmatch(r["command"], command):  # the exact string the shell would run
         return False
     if "arg_match" in r:  # for connector tools: match on an argument, such as a channel or a folder id

@@ -78,7 +78,7 @@ def cmd_log(a):
 def log_effort(d, a):
     """A person's hours on a priority item. With the plan, this is what shows where effort went."""
     person(d, a.by, "record effort")
-    if not a.item or a.hours is None or a.hours < 0 or a.hours != a.hours:
+    if not a.item or a.hours is None or not 0 <= a.hours < float("inf"):
         fail("give --item (a priority item) and --hours")
     if a.item not in {i["id"] for i in load(os.path.join(d, "PRIORITIES.json"))["items"]}:
         fail(f"'{a.item}' is not on the priority list. Effort is counted against items on the list")

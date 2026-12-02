@@ -83,6 +83,10 @@
         },
         "minItems": 1
       }
+    },
+    "second_approval_waived": {
+      "type": "object"
     }
-  }
+  },
+  "additionalProperties": false
 }

@@ -50,6 +50,8 @@ def check(obj, schema, path, errs):
                 check(v, props[k], f"{path}.{k}", errs)
             elif isinstance(schema.get("additionalProperties"), dict):
                 check(v, schema["additionalProperties"], f"{path}.{k}", errs)
+            elif schema.get("additionalProperties") is False:
+                errs.append(f"{path}: '{k}' is not a field this file has. Check the spelling")
     if isinstance(obj, list):
         if len(obj) < schema.get("minItems", 0):
             errs.append(f"{path}: needs at least {schema['minItems']}")

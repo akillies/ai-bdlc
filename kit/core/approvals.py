@@ -26,7 +26,9 @@ def risk_line(req):
     }.get(req.get("reach"), "its reach was not stated, so it is treated as public")
     undo = "can be undone" if req.get("reversible") is True else "cannot be undone"
     fix = "; a wrong one can be put right with a follow-up" if req.get("correctable") is True else ""
-    return f"{reach}; {undo}{fix}. Stakes {req.get('stakes', 10)} of 10."
+    given = req.get("stakes")
+    stated = isinstance(given, int) and not isinstance(given, bool) and 1 <= given <= 10
+    return f"{reach}; {undo}{fix}. Stakes {given if stated else '10 (none stated)'} of 10."
 
 
 def cmd_brief(a):

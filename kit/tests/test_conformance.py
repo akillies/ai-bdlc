@@ -10,6 +10,8 @@ import json
 import os
 import re
 import sys
+import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_bdlc  # noqa: E402
@@ -277,3 +279,123 @@ class EveryRequirementIsTestedOrAttested(Base):
                 )
                 if r.get("attestation"):
                     self.assertIn(r["attestation"], {**bdlc.ATTESTATIONS, **bdlc.PRACTICES})
+
+
+class GateRules(unittest.TestCase):
+    """One row for each rule of the gate, tested on the function that holds it, so a rule that is
+    weakened fails a test that names it."""
+
+    def setUp(self):
+        self.env = unittest.mock.patch.dict(os.environ, BDLC_TEST="1", BDLC_NOW="2027-01-04T09:00:00")
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def test_what_a_request_leaves_out_is_read_as_the_most_cautious_value(self):
+        self.assertEqual(bdlc.cautious({}), ("public", False, False))
+        self.assertEqual(bdlc.cautious({"reach": "everywhere"})[0], "public")
+        self.assertEqual(
+            bdlc.cautious({"reach": "internal", "reversible": "yes"}), ("internal", False, False)
+        )
+        # Only an action that goes to one client can be put right with a follow-up.
+        self.assertTrue(bdlc.cautious({"reach": "one_client", "correctable": True})[2])
+        for reach in ("internal", "many_clients", "public"):
+            self.assertFalse(bdlc.cautious({"reach": reach, "correctable": True})[2])
+
+    def test_the_fixed_rules_set_a_floor_under_the_stakes_a_caller_states(self):
+        def stakes(req, reach="internal", reversible=True, correctable=False):
+            return bdlc.from_stakes(req, reach, reversible, correctable)[0]
+
+        self.assertEqual(stakes({"stakes": 2}), "allow")
+        self.assertEqual(stakes({"stakes": 2, "data_beyond_need": True}), "person_leads")
+        self.assertEqual(stakes({"stakes": 2}, reach="public"), "person_leads")
+        self.assertEqual(stakes({"stakes": 2}, reversible=False), "person_leads")
+        for not_a_figure in (True, "1", 0, 11, None, 2.5):  # read as 10, never as a low figure
+            self.assertEqual(stakes({"stakes": not_a_figure}), "person_does")
+
+    def test_a_seat_is_held_to_its_run_and_weekly_limits(self):
+        seat = {"id": "s", "limits": {"tokens_per_run": 1000, "tokens_per_week": 5000, "spend_per_week": 20}}
+        ran = {"type": "run", "seat": "s", "ts": "2027-01-03T09:00:00", "tokens": 4500, "cost": 5}
+        self.assertIsNone(bdlc.over_budget([ran], seat, {"tokens": 400}))
+        self.assertIn("per-run", bdlc.over_budget([], seat, {"tokens": 1001}))
+        self.assertIn("weekly token", bdlc.over_budget([ran], seat, {"tokens": 600}))
+        self.assertIn("spending", bdlc.over_budget([dict(ran, cost=21)], seat, {"tokens": 1}))
+        last_month = dict(ran, ts="2026-12-01T09:00:00", cost=500)
+        self.assertIsNone(bdlc.over_budget([last_month], seat, {"tokens": 900}))  # outside the week
+
+    def test_an_edited_approval_releases_that_seat_and_that_action_only(self):
+        pol = bdlc.DEFAULT_POLICY
+        seat = {"id": "s"}
+        asked = {"seat": "s", "category": "c", "action": "send", "action_hash": "as-drafted"}
+        gate = {
+            "id": "r000001",
+            "type": "gate",
+            "seat": "s",
+            "ts": "2027-01-04T08:00:00",
+            "decision": "needs_approval",
+            "request": asked,
+            "request_hash": bdlc.request_hash(asked),
+        }
+        review = {
+            "id": "r000002",
+            "type": "review",
+            "ref": "r000001",
+            "ts": "2027-01-04T08:30:00",
+            "outcome": "minor_edit",
+            "edited_action_hash": "as-edited",
+            "by": "Ada Rowe",
+        }
+        rec = [gate, review]
+        edited = dict(asked, action_hash="as-edited")
+        self.assertEqual(bdlc.released(rec, pol, seat, edited)[0], "allow")
+        self.assertIsNone(bdlc.released(rec, pol, seat, asked))  # the unedited original is not approved
+        self.assertIsNone(bdlc.released(rec, pol, seat, dict(edited, action="pay")))  # another action
+        self.assertIsNone(bdlc.released(rec, pol, {"id": "t"}, dict(edited, seat="t")))  # another seat
+        stale = dict(review, ts="2027-01-01T08:30:00")
+        self.assertIsNone(bdlc.released([gate, stale], pol, seat, edited))  # out of time
+
+
+class GateLimits(Base):
+    def test_a_seat_that_asks_too_often_waits(self):
+        self.init()
+        self.edit("policy.json", lambda p: p.update(max_requests_per_hour=2))
+        for _ in range(2):
+            self.tick()
+            self.assertEqual(self.gate(reach="internal", stakes=2)[1]["decision"], "shadow")
+        self.tick()
+        code, out = self.gate(reach="internal", stakes=2)
+        self.assertEqual((code, out["decision"]), (3, "deny"))
+        self.assertIn("too many requests", out["reasons"][0])
+        self.tick(minutes=61)
+        self.assertEqual(self.gate(reach="internal", stakes=2)[1]["decision"], "shadow")
+
+    def test_a_damaged_record_is_reported_in_one_sentence_and_nothing_is_decided(self):
+        self.init()
+        with open(os.path.join(self.d, "record", "decisions.jsonl"), "a") as f:
+            f.write('{"id": "r9999')  # a write cut short
+        for command in ("verify", "brief", "watch"):
+            p = self.run_tool(command, self.d)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertIn("damaged line", p.stdout + p.stderr)
+            self.assertNotIn("Traceback", p.stderr)
+        p = self.run_tool("gate", self.d, "--request", json.dumps({"seat": SEAT, "category": CAT}))
+        self.assertNotEqual(p.returncode, 0)
+        self.assertNotIn("Traceback", p.stderr)
+
+    def test_a_figure_that_is_not_a_number_is_never_recorded(self):
+        self.init()
+        self.edit(
+            "PRIORITIES.json",
+            lambda p: p["items"].append({"id": "x", "title": "X", "lane": "grow-the-business"}),
+        )
+        for hours in ("inf", "nan", "-1"):
+            self.run_tool("log", self.d, "effort", "--item", "x", "--hours", hours, "--by", OWNER, ok=1)
+        with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
+            self.assertNotIn("Infinity", f.read())
+
+    def test_a_seat_cannot_record_its_own_evaluation(self):
+        self.init()
+        self.build_set()
+        self.env = {"BDLC_ACTOR": "seat:" + SEAT}
+        p = self.evaluate()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("never by a seat", p.stdout + p.stderr)

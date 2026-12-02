@@ -82,7 +82,7 @@ A seat is offered no tool that approves, promotes, signs or moves a lever. What 
 
 **Time.** Autonomy is earned over calendar time as well as evidence. The suggested minimums are 14 days as an Observer, 28 as a Junior and 56 as a Senior. A business may lengthen them and cannot shorten them. `BDLC_TEST=1` with `BDLC_NOW` moves the clock for rehearsal and tests only.
 
-**Who may decide.** A waiting item belongs to its approver. Only they can decide it, or a deputy recorded with `away --person P --deputy D --until DATE` while they are absent. An approver who wants a change can approve their own version in one step with `approve --outcome minor_edit --edited-args '{...}'`: the seat may then send exactly that content once.
+**Who may decide.** A waiting item belongs to its approver. Only they can decide it, or a deputy recorded with `away --person P --deputy D --until DATE` while they are absent. An absence is recorded by the person who is away or by the business's decider, so nobody appoints themselves. An approver who wants a change can approve their own version in one step with `approve --outcome minor_edit --edited-args '{...}'`: the seat may then send exactly that content once.
 
 **What the gate answers.** `request_action`, `act` and `gate` return a decision and an exit code:
 
@@ -152,7 +152,7 @@ Templates for both files are in [templates/](../templates/README.md). People sta
 | `allocate --amount N --currency money\|tokens` | Proposes where new money or compute goes by the plan's shares. `--decide` records it and sets seat budgets |
 | `signal list\|read` | Vital signs and market readings with safe bands. A seat cannot record one |
 | `experiment list\|result\|decide` | Split tests, campaigns and research bets in one shape |
-| `close-forecast --item I --realized N` | Records what an item brought against what was forecast. Calibration is computed from these |
+| `close-forecast --item I --realized N` | Records what an item on the list brought against what was forecast. The forecast and the proposer are the item's own, the person closing it is not the proposer, and an item is closed once. Calibration is computed from these |
 | `owns list\|add\|remove` | The register of clients, commitments, systems, suppliers and obligations, each with one owner |
 
 `rank` treats a share of effort as a budget: each portfolio has its own ranking, and the `--json` list interleaves them in proportion to their shares. An item that consumes a binding constraint states `constraint_units` and is ranked by its yield per unit; one that adds capacity there states `relieves_constraint`. The role map may name who approves each governed document, under `approvers`.

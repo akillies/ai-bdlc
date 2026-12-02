@@ -379,7 +379,7 @@ class Kit:
                 if a.get(k) is not None:
                     args += ["--" + k, a[k]]
             return self.run(*args)
-        raise KeyError(name)
+        raise UnknownTool(name)
 
     # ---------------------------------------------------------- person tools
 
@@ -750,7 +750,7 @@ class Kit:
     def call(self, name, arguments):
         names = {t["name"]: t for t in self.tools()}
         if name not in names:
-            raise KeyError(name)
+            raise UnknownTool(name)
         schema = names[name]["inputSchema"]
         if not isinstance(arguments, dict):
             raise ValueError("arguments must be an object")
@@ -789,6 +789,10 @@ class Kit:
 # ------------------------------------------------------------------ protocol
 
 
+class UnknownTool(Exception):
+    """The caller named a tool this connection does not offer."""
+
+
 class Reply(Exception):
     def __init__(self, code, message, data=None):
         self.code, self.message, self.data = code, message, data
@@ -800,7 +804,7 @@ def call_tool(kit, params):
         raise Reply(-32602, "Invalid params: name must be a string")
     try:
         text, is_error = kit.call(name, params.get("arguments") or {})
-    except KeyError:
+    except UnknownTool:
         raise Reply(-32602, f"Unknown tool: {name}") from None
     except ValueError as e:
         raise Reply(-32602, f"Invalid arguments for {name}: {e}") from None
