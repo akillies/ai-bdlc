@@ -35,6 +35,7 @@ RULE_KEYS = {
     "kind",
     "in_coverage",
     "data_beyond_need",
+    "data_class",
     "tokens",
 }
 PASS_ON = (
@@ -46,6 +47,7 @@ PASS_ON = (
     "kind",
     "in_coverage",
     "data_beyond_need",
+    "data_class",
     "tokens",
 )
 

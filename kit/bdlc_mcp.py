@@ -470,6 +470,7 @@ class Kit:
                                 "runway_band",
                                 "baseline",
                                 "model_version",
+                                "runs_in",
                                 "min_count",
                                 "wilson_floor",
                                 "acceptance",

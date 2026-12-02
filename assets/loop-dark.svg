@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="222" viewBox="0 0 881 222" role="img" aria-label="The loop from purpose to ranked work and back.">
+<defs><marker id="head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 z" fill="#58BFAE"/></marker></defs>
+<rect x="0.5" y="8.5" width="196" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<rect x="8" y="16" width="7" height="7" fill="#F2B632"/>
+<text x="98" y="34" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">Purpose</text>
+<text x="98" y="52" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">why we are in business</text>
+<rect x="228.5" y="8.5" width="196" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="326" y="34" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">Signals</text>
+<text x="326" y="52" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">customers, market, competitors</text>
+<rect x="456.5" y="8.5" width="196" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<rect x="464" y="16" width="7" height="7" fill="#F2B632"/>
+<text x="554" y="34" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">Position</text>
+<text x="554" y="52" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">value, advantage, market, share</text>
+<rect x="684.5" y="8.5" width="196" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<rect x="692" y="16" width="7" height="7" fill="#58BFAE"/>
+<text x="782" y="34" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">Targets</text>
+<text x="782" y="52" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">sustain first, then grow</text>
+<rect x="684.5" y="132.5" width="196" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<rect x="692" y="140" width="7" height="7" fill="#F2B632"/>
+<text x="782" y="158" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">Goals and shares</text>
+<text x="782" y="176" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">year to week</text>
+<rect x="456.5" y="132.5" width="196" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<rect x="464" y="140" width="7" height="7" fill="#58BFAE"/>
+<text x="554" y="158" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">Constraint</text>
+<text x="554" y="176" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">where effort counts</text>
+<rect x="228.5" y="132.5" width="196" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<rect x="236" y="140" width="7" height="7" fill="#58BFAE"/>
+<text x="326" y="158" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">Ranked work</text>
+<text x="326" y="176" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">today</text>
+<rect x="0.5" y="132.5" width="196" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<rect x="8" y="140" width="7" height="7" fill="#58BFAE"/>
+<text x="98" y="158" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">Metabolism</text>
+<text x="98" y="176" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">cost and return by lever</text>
+<polyline points="196,36 227,36" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="193" y="33" width="6" height="6" fill="#F2B632"/>
+<polyline points="684,160 654,160" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="681" y="157" width="6" height="6" fill="#F2B632"/>
+<polyline points="424,36 455,36" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="421" y="33" width="6" height="6" fill="#F2B632"/>
+<polyline points="456,160 426,160" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="453" y="157" width="6" height="6" fill="#F2B632"/>
+<polyline points="652,36 683,36" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="649" y="33" width="6" height="6" fill="#F2B632"/>
+<polyline points="228,160 198,160" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="225" y="157" width="6" height="6" fill="#F2B632"/>
+<polyline points="822,64 822,131" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="819" y="61" width="6" height="6" fill="#F2B632"/>
+<polyline points="98,132 98,98 742,98 742,66" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="95" y="129" width="6" height="6" fill="#F2B632"/>
+<polyline points="326,98 326,66" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<text x="110" y="112" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#A9B2C3">COST AND RETURN</text>
+<rect x="0" y="206" width="7" height="7" fill="#F2B632"/>
+<text x="14" y="214" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#A9B2C3">A PERSON STATES IT</text>
+<rect x="190" y="206" width="7" height="7" fill="#58BFAE"/>
+<text x="204" y="214" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#A9B2C3">THE KIT COMPUTES IT</text>
+</svg>

@@ -23,6 +23,7 @@ LEVERS = {  # name: (where, tighter means lower?)
     "runway_band": ("priorities", None),
     "baseline": ("category", None),
     "model_version": ("seat", None),
+    "runs_in": ("seat", None),
     "min_count": ("policy", False),
     "wilson_floor": ("policy", False),
     "acceptance": ("policy", False),
@@ -157,7 +158,7 @@ def cmd_set(a):
     d = a.dir
     person(d, a.by, "move a lever")
     where, lower_is_tighter = LEVERS[a.lever]
-    if a.lever in ("baseline", "model_version"):
+    if a.lever in ("baseline", "model_version", "runs_in"):
         path = seat_path(d, a.seat or fail("--seat is required"))
         obj = load(path)
         if a.lever == "baseline":  # recorded during the Observer period (spec §8)
@@ -166,6 +167,12 @@ def cmd_set(a):
             cm["baseline"] = new
             if a.margin is not None:
                 cm["margin"] = a.margin
+        elif a.lever == "runs_in":  # where the seat's model runs, a place the boundaries declare
+            rules = load(os.path.join(d, "BOUNDARIES.json")).get("inference") or {}
+            if a.value not in (rules.get("places") or {}):
+                fail("--value must be a place the boundaries declare under inference")
+            old, new = obj["model"].get("runs_in"), a.value
+            obj["model"]["runs_in"] = new
         else:  # a person confirms the model a seat now runs on; evidence must be rebuilt on it
             old, new = obj["model"]["version"], a.value
             obj["model"]["version"] = new

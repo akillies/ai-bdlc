@@ -53,6 +53,11 @@
             "mid",
             "capable"
           ]
+        },
+        "runs_in": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The place this model runs, as named in the boundaries."
         }
       }
     },

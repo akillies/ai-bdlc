@@ -56,6 +56,7 @@ def validate(d):
     sets = check_evaluation_sets(d, names, errs)
     check_seats(d, names, role_ids, sets, errs)
     check_actions(d, errs)
+    check_inference(d, errs)
     check_priorities(d, pri, errs)
     check_register(d, errs)
     check_version(d, errs)
@@ -152,6 +153,35 @@ def check_seats(d, names, role_ids, sets, errs):
                 errs.append(f"{n}: '{cat}' is at level {c['level']} with no evaluation set (spec §7)")
             if c["level"] > c.get("max_level", 3):
                 errs.append(f"{n}: '{cat}' is above its cap of level {c['max_level']}")
+
+
+def check_inference(d, errs):
+    """The places inference may run: every place a class, a seat or an action names is declared."""
+    rules = load(os.path.join(d, "BOUNDARIES.json")).get("inference")
+    if not isinstance(rules, dict) or not isinstance(rules.get("classes"), dict):
+        return
+    places = rules.get("places") or {}
+    for c, allowed in rules["classes"].items():
+        for place in allowed:
+            if place not in places:
+                errs.append(f"BOUNDARIES.json: class '{c}' names the place '{place}', which is not declared")
+    for p in files(d, "seats"):
+        place = (load(p).get("model") or {}).get("runs_in")
+        if place not in places:
+            errs.append(
+                f"{os.path.basename(p)}: the boundaries name where inference may run, and this seat "
+                f"{'runs in an undeclared place ' + repr(place) if place else 'does not say where it runs'}. "
+                "Set it with `set runs_in`"
+            )
+    for p in files(d, "actions"):
+        catalogue = load(p)
+        for x in catalogue.get("actions", []) if isinstance(catalogue, dict) else []:
+            named = x.get("data_class") if isinstance(x, dict) else None
+            if named and named not in rules["classes"]:
+                errs.append(
+                    f"actions/{os.path.basename(p)}: '{x.get('name')}' names the data class '{named}', "
+                    "which the boundaries do not name"
+                )
 
 
 def check_actions(d, errs):

@@ -22,7 +22,7 @@ Before any seat observes live work, a business should have done the following. T
 2. **Mapped who is affected**, by role: whose routine changes, who will review, who will be asked for their knowledge, who is worried and why.
 3. **Said what it intends for roles that change** ([specification](../../spec/spec.md) R-PPL-2), in plain words, before people hear it another way.
 4. **Completed the privacy assessment and any consultation required** ([specification](../../spec/spec.md) R-PPL-4). The schedule follows these.
-5. **Told everyone what will be recorded and what it will never be used for** ([specification](../../spec/spec.md) R-PPL-1 and R-PPL-3).
+5. **Told everyone what will be recorded, what it will be used for and what it will never be used for** ([specification](../../spec/spec.md) R-PPL-1 and R-PPL-3).
 
 ## 3. As each function starts
 

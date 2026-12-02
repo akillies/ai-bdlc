@@ -70,6 +70,35 @@
           "type": "string"
         }
       }
+    },
+    "inference": {
+      "type": "object",
+      "description": "Where inference may run for each class of data. Optional: a business that names no places is held to none.",
+      "required": [
+        "places",
+        "classes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "places": {
+          "type": "object",
+          "description": "Each place a model runs, with a line saying what it is.",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "classes": {
+          "type": "object",
+          "description": "For each class of data, the places that may process it.",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
     }
   }
 }

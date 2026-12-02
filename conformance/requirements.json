@@ -321,7 +321,7 @@
       "attestation": "roles-statement"
     },
     "R-PPL-3": {
-      "attestation": "record-not-for-rating"
+      "attestation": "record-use-about-people"
     },
     "R-PPL-4": {
       "attestation": "privacy-and-consultation"
@@ -460,6 +460,11 @@
     "R-DIR-20": {
       "tests": [
         "Hardening.test_nothing_is_left_without_an_owner_when_a_person_leaves"
+      ]
+    },
+    "R-CTX-4": {
+      "tests": [
+        "GateLimits.test_data_is_processed_only_where_the_boundaries_allow_its_class"
       ]
     }
   }

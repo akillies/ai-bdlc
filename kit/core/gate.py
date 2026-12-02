@@ -124,6 +124,9 @@ def admit(d, req):
     cat = seat["categories"].get(req["category"])
     if cat is None:
         return ("deny", ["category is outside the seat's permitted work"], "violation"), None
+    wrong_place = misplaced(d, seat, req)
+    if wrong_place:
+        return ("deny", [wrong_place], None), None
     rec = read_record(d)
     hour = now() - dt.timedelta(hours=1)
     asked = sum(1 for e in rec if e["type"] == "gate" and e.get("seat") == seat["id"] and ts(e["ts"]) >= hour)
@@ -133,6 +136,24 @@ def admit(d, req):
     if level not in (0, 1, 2, 3) or isinstance(level, bool) or level != cat["level"]:
         return ("deny", ["the seat file and the record disagree about this seat's level"], None), None
     return None, (seat, rec, level)
+
+
+def misplaced(d, seat, req):
+    """Where the seat's model runs, against the class of data the action touches (spec §10.1). A
+    business that names no places is held to none. A class the request leaves out, or one the
+    boundaries do not name, is read as every class."""
+    path = os.path.join(d, "BOUNDARIES.json")
+    rules = load(path).get("inference") if os.path.exists(path) else None
+    if not rules:
+        return None
+    place = seat["model"].get("runs_in")
+    named = req.get("data_class")
+    touched = [named] if isinstance(named, str) and named in rules["classes"] else list(rules["classes"])
+    for c in touched:
+        if place not in rules["classes"][c]:
+            where = f"in '{place}'" if place else "in a place its file does not state"
+            return f"data of class '{c}' may not be processed where this seat runs ({where}) (spec §10.1)"
+    return None
 
 
 def over_budget(rec, seat, req):
@@ -331,6 +352,7 @@ def cmd_act(a):
             "stakes",
             "kind",
             "data_beyond_need",
+            "data_class",
             "tokens",
         )
         if k in entry

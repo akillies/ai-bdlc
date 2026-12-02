@@ -103,21 +103,10 @@ No assistant or model is needed to try it. To put an agent in the seat, connect 
 
 A business as a handful of connected parts: a one-page Compass that says why it exists and what it will refuse; one priority list across every function; a record of who decided what; a set of real cases that agent work must pass before it is trusted; a role map agents attach to; and a catalogue of what each agent may ask to do. "Business development" here means developing the business itself, across strategy, sales, delivery, operations, finance and people.
 
-```mermaid
-%%{init: {'theme': 'neutral'}}%%
-flowchart TB
-  C[Compass<br/>why, for whom, what we refuse] --> D[Direction<br/>position, targets, goals, shares]
-  D --> L[One priority list]
-  L --> S[Agent seats] & H[People]
-  S -- asks --> G{Gate}
-  G -- allowed --> W[Work]
-  G -- needs a person --> H
-  H --> W
-  W --> R[(Record)]
-  R -- evidence --> A[Autonomy<br/>earned per kind of task]
-  R -- cost and return --> D
-  A --> G
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/overview-dark.svg">
+  <img src="assets/overview-light.svg" alt="The Compass sets direction, direction sets one priority list for agent seats and people. A seat asks the gate before it acts; the gate allows the work or sends it to a person. Work is recorded. The record is the evidence for autonomy, which sets what the gate allows, and returns cost and return to direction." width="880">
+</picture>
 
 **Figure 1.** How the parts connect.
 
@@ -151,7 +140,7 @@ AI-BDLC is an independent project. AI-SDLC has not reviewed or adopted any of it
 | Document | What it is | Status |
 |:--|:--|:--|
 | [THESIS.md](THESIS.md) | The argument, with six dated ways to be shown wrong | Hypothesis |
-| [spec/spec.md](spec/spec.md) | The specification. 68 requirements, each tested, or attested in the record by a named person | Normative |
+| [spec/spec.md](spec/spec.md) | The specification. 69 requirements, each tested, or attested in the record by a named person | Normative |
 | [spec/direction.md](spec/direction.md) | The Business Priority Algorithm. 20 tested requirements | Normative, optional |
 | [spec/ai-sdlc-bridge.md](spec/ai-sdlc-bridge.md) | How it works alongside AI-SDLC | Informative |
 | [spec/primer.md](spec/primer.md), [spec/glossary.md](spec/glossary.md) | The ten-minute version, and the terms | Informative |

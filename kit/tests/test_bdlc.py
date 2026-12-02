@@ -383,7 +383,7 @@ class Flow(Base):
         for what in (
             "staff-told",
             "roles-statement",
-            "record-not-for-rating",
+            "record-use-about-people",
             "privacy-and-consultation",
             "knowledge-with-consent",
         ):

@@ -131,6 +131,13 @@ def cmd_init(a):
             a.owner,
             "init",
         )
+    if a.owner:  # with or without a pack, the owner is a listed person and decides
+        path = os.path.join(d, "roles", "role-map.json")
+        rm = load(path)
+        if a.owner not in {p["name"] for p in rm["people"]}:
+            rm["people"].append({"name": a.owner, "approval_cap": DEFAULT_POLICY["default_approval_cap"]})
+        rm["decider"] = rm.get("decider") or a.owner
+        save(path, rm)
     n_roles = len(load(os.path.join(d, "roles", "role-map.json"))["roles"])
     n_seats, n_sets = len(seats(d)), len(glob.glob(os.path.join(d, "evaluations", "*.json")))
     print(

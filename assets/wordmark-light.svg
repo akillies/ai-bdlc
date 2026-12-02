@@ -1,8 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="150" viewBox="0 0 880 150" role="img" aria-label="AI-BDLC. An open framework for running a business with people and AI agents.">
-  <rect x="0" y="23" width="33" height="33" fill="#D52B1E"/>
-  <text x="50" y="56" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="46" font-weight="700" letter-spacing="-0.5" fill="#111111">AI-BDLC</text>
-  <text x="872" y="56" text-anchor="end" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" letter-spacing="1.5" fill="#6B6B6B">VERSION 0.6</text>
-  <rect x="0" y="78" width="880" height="1" fill="#111111"/>
-  <text x="0" y="108" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#111111">An open framework for running a business with people and AI agents.</text>
-  <text x="0" y="134" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" letter-spacing="1.5" fill="#6B6B6B">TESTS · EARNED AUTONOMY · NAMED ACCOUNTABILITY</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="170" viewBox="0 0 880 170" role="img" aria-label="AI-BDLC. An open framework for running a business with people and AI agents.">
+  <defs>
+    <pattern id="bars" x="0" y="20" width="8" height="7.5" patternUnits="userSpaceOnUse"><rect width="8" height="5.2" fill="#fff"/></pattern>
+    <mask id="cut"><rect x="0" y="0" width="620" height="100" fill="url(#bars)"/></mask>
+  </defs>
+  <text x="0" y="80" mask="url(#cut)" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="84" font-weight="700" letter-spacing="1" fill="#14284B">AI-BDLC</text>
+  <rect x="628" y="26" width="244" height="1" fill="#55627A" opacity="0.28"/><rect x="628" y="44" width="244" height="1" fill="#55627A" opacity="0.28"/><rect x="628" y="62" width="244" height="1" fill="#55627A" opacity="0.28"/><rect x="628" y="80" width="244" height="1" fill="#55627A" opacity="0.28"/>
+  <polyline points="628,80 689,80 689,62 750,62 750,44 811,44 811,26 872,26" fill="none" stroke="#1F7A6C" stroke-width="2"/>
+  <rect x="625" y="77" width="6" height="6" fill="#D9930A"/><rect x="686" y="59" width="6" height="6" fill="#D9930A"/><rect x="747" y="41" width="6" height="6" fill="#D9930A"/><rect x="808" y="23" width="6" height="6" fill="#D9930A"/>
+  <text x="658" y="94" text-anchor="middle" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" letter-spacing="1" fill="#55627A">L0</text><text x="719" y="76" text-anchor="middle" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" letter-spacing="1" fill="#55627A">L1</text><text x="780" y="58" text-anchor="middle" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" letter-spacing="1" fill="#55627A">L2</text><text x="841" y="40" text-anchor="middle" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" letter-spacing="1" fill="#55627A">L3</text>
+  <rect x="0" y="104" width="880" height="3" fill="#14284B"/>
+  <rect x="0" y="110" width="880" height="1" fill="#14284B"/>
+  <text x="0" y="138" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#14284B">An open framework for running a business with people and AI agents.</text>
+  <text x="0" y="162" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" letter-spacing="1.6" fill="#55627A">TESTS · EARNED AUTONOMY · NAMED ACCOUNTABILITY</text>
+  <text x="880" y="162" text-anchor="end" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" letter-spacing="1.6" fill="#55627A">VERSION 0.6</text>
 </svg>

@@ -12,19 +12,10 @@ The keywords MUST, SHOULD and MAY are used as in [spec.md §1.2](spec.md). Every
 
 ## 1. The loop
 
-```mermaid
-%%{init: {'theme': 'neutral'}}%%
-flowchart LR
-  P[Purpose<br/>why we are in business] --> S[Signals<br/>customers, market, competitors]
-  S --> O[Position<br/>value proposition, advantage,<br/>market and share]
-  O --> T[Targets<br/>sustain first, then grow]
-  T --> G[Goals and shares<br/>year to week]
-  G --> C[Constraint<br/>where effort counts]
-  C --> R[Ranked work<br/>today]
-  R --> M[Metabolism<br/>cost and return by lever]
-  M --> S
-  M --> T
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/loop-dark.svg">
+  <img src="../assets/loop-light.svg" alt="Purpose, signals, position, targets, goals and shares, constraint, ranked work and metabolism in a loop. Metabolism returns cost and return to signals and to targets. People state purpose, position, and goals and shares; the kit computes targets, the constraint, ranked work and metabolism." width="880">
+</picture>
 
 **Figure 1.** The loop from purpose to ranked work and back.
 

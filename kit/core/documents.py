@@ -230,9 +230,11 @@ ATTESTATIONS = {
         "recorded and why (or the business has no staff)"
     ),
     "roles-statement": "The business has told its people how it intends to treat roles the change affects",
-    "record-not-for-rating": (
-        "What the record shows about an individual is used only to run the process, never to rate, "
-        "pay, promote, discipline or dismiss"
+    "record-use-about-people": (
+        "What the record shows about a person is used to run the process and to develop that person, "
+        "never to rate, rank or pay; it informs discipline or dismissal only for a specific incident or "
+        "where the law requires, with notice given beforehand, a named person deciding on more than the "
+        "record, and the person concerned shown the record and heard"
     ),
     "privacy-and-consultation": (
         "The effect on people's privacy has been assessed, and any notice or consultation the "

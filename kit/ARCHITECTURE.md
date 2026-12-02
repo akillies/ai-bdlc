@@ -18,26 +18,10 @@ How the kit is put together, for someone who will read, change or build on its c
 
 The kit has one way in for each kind of caller and one place where rules live. Every caller ends at the same commands, so a rule holds whoever asks.
 
-```mermaid
-%%{init: {'theme': 'neutral'}}%%
-flowchart TB
-  subgraph callers [Callers]
-    P[A person at a terminal]
-    A[An agent or a person<br/>through an assistant]
-    H[An agent harness<br/>before each tool call]
-  end
-  P --> CLI[bdlc.py<br/>command line]
-  A --> MCP[bdlc_mcp.py<br/>MCP server]
-  H --> AD[adapters/<br/>hook, AI-SDLC, policy export]
-  MCP --> CLI
-  AD --> CLI
-  CLI --> CORE[core/<br/>the rules, as modules]
-  LAYERS[layers/<br/>optional modules] -. hooks .-> CORE
-  PACKS[domains/<br/>packs: roles, tasks, vocabulary] --> CORE
-  SCHEMAS[schemas/<br/>one per file] --> CORE
-  CORE --> F[(Business folder<br/>JSON and Markdown files)]
-  CORE --> R[(Decision record<br/>append-only, hash-chained)]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/figure-1-dark.svg">
+  <img src="../assets/figure-1-light.svg" alt="Three kinds of caller reach the kit by the command line, the MCP server or an adapter. The MCP server and the adapters run the command line. The command line calls the core, which reads layers, packs and schemas and writes the business folder and the decision record." width="880">
+</picture>
 
 **Figure 1.** The parts of the kit and what calls what.
 
@@ -45,53 +29,14 @@ The MCP server and the adapters run the command line as a separate process. They
 
 ## 2. Modules of the core
 
-`core/` is a package of small modules. Each holds one concern and registers its own commands through a `register(cmd)` function, the same function a layer uses. Imports never form a cycle, and a test fails if one appears. Figure 2 groups the modules by concern and shows the usual direction of dependence. A few modules reach across a group where the dependence still runs one way: `roster` reads open questions from `gate`, and `levels` rewrites a seat's entry file through `entry`.
+`core/` is a package of small modules. Each holds one concern and registers its own commands through a `register(cmd)` function, the same function a layer uses. Imports never form a cycle, and a test fails if one appears. Figure 2 places each module on the lowest tier its imports allow, so every import in the core points down the page. The figure is drawn from the imports themselves.
 
-```mermaid
-%%{init: {'theme': 'neutral'}}%%
-flowchart BT
-  subgraph foundation [Foundation]
-    base[base<br/>constants, clock, files, lock, people]
-    schemas[schemas]
-    extend[extend<br/>loads layers]
-    record[record<br/>the decision record]
-  end
-  subgraph setup [Setting up]
-    packs[packs]
-    documents[documents]
-    roster[roster]
-  end
-  subgraph deciding [Deciding]
-    ranking[ranking]
-    gate[gate]
-    approvals[approvals]
-    stop[stop]
-  end
-  subgraph earning [Earning autonomy]
-    levels[levels]
-    log[log]
-    learning[learning]
-    metering[metering]
-  end
-  subgraph seeing [Seeing the whole]
-    checks[checks]
-    adoption[adoption]
-    levers[levers]
-    inventory[inventory]
-    entry[entry]
-    engineering[engineering]
-  end
-  cli[cli<br/>builds the command line]
-  foundation --> setup
-  foundation --> deciding
-  setup --> deciding
-  deciding --> earning
-  earning --> seeing
-  setup --> seeing
-  seeing --> cli
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/figure-2-dark.svg">
+  <img src="../assets/figure-2-light.svg" alt="The modules of the core arranged in tiers, base at the bottom and cli at the top. Each module sits on the lowest tier its imports allow." width="880">
+</picture>
 
-**Figure 2.** The modules of the core, grouped by concern. Arrows show the usual direction of dependence.
+**Figure 2.** The modules of the core by tier. A module imports only from tiers below its own.
 
 **Table 1.** Modules of the core
 
@@ -126,79 +71,25 @@ The package re-exports every public name, so a layer that receives `core` reache
 
 Every action a seat proposes passes through one function, `decide` in `core/gate.py`. Its steps run in a fixed order and the first that settles the matter ends it. Anything the caller leaves out is read as the most cautious value.
 
-```mermaid
-%%{init: {'theme': 'neutral'}}%%
-flowchart TB
-  Q[Request from a seat] --> A{Admitted?<br/>well formed, known seat, record intact,<br/>not stopped, in its work, within rate,<br/>level agrees with the record}
-  A -- no --> DENY[deny]
-  A -- yes --> B{Within token and<br/>spending limits?}
-  B -- no --> DENY
-  B -- yes --> K{A kind no level<br/>permits?}
-  K -- yes --> PD[person does]
-  K -- no --> S[Stakes: the stated figure,<br/>raised to the floor the fixed rules set]
-  S --> L0{Level 0?}
-  L0 -- yes --> SH[shadow:<br/>compared, never acted on]
-  L0 -- no --> M[Take the more cautious of<br/>what the stakes allow and<br/>what the level allows]
-  M --> C[An action that would be allowed,<br/>and is not shown to be inside<br/>evaluation coverage, needs approval]
-  C --> V{Verdict}
-  V -- allow --> ALLOW[allow]
-  V -- person does --> PD
-  V -- person leads --> W
-  V -- needs approval --> E{A person already approved<br/>this exact content, in time,<br/>with no stop or demotion since?}
-  E -- yes --> ALLOW
-  E -- no --> W{The person's queue}
-  W -- this request is already in it --> WAIT[waiting]
-  W -- there is room --> HOLD[hold for a person]
-  W -- it is full --> PAUSE[paused]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/figure-3-dark.svg">
+  <img src="../assets/figure-3-light.svg" alt="Eight checks in order: admitted, within limits, a kind no level permits, the stakes, Level 0, the more cautious of stakes and level, an earlier approval, and the person's queue. Each shows the verdict it can end on." width="880">
+</picture>
 
-**Figure 3.** The order of the gate's checks.
+**Figure 3.** The order of the gate's checks, the function that holds each, and the verdicts each can end on.
 
-The steps are held in the functions `cautious`, `admit`, `over_budget`, `from_stakes`, `released` and `queued`, and `decide` combines them. An action a person must lead is never released to the seat by an earlier approval. The command `gate` calls `decide` and writes the result to the record; `stop-test` calls the same function to prove a stopped seat is refused. Each rule has a test on the function that holds it.
+The steps are held in the functions `cautious`, `admit` (with `misplaced`, for where data may be processed), `over_budget`, `from_stakes`, `released` and `queued`, and `decide` combines them. An action a person must lead is never released to the seat by an earlier approval. The command `gate` calls `decide` and writes the result to the record; `stop-test` calls the same function to prove a stopped seat is refused. Each rule has a test on the function that holds it.
 
 ## 4. The data model
 
-A business folder is a set of plain files, each with a schema in `schemas/`, and one record. Figure 4 shows the files and the references the kit checks between them. `bdlc.py data --json` prints the same model for a given folder, with every kind of record entry.
+A business folder is a set of plain files, each with a schema in `schemas/`, and one record. Figure 4 shows the files, what each holds, and the references the kit checks between them. `bdlc.py data --json` prints the same model for a given folder, with every kind of record entry.
 
-```mermaid
-%%{init: {'theme': 'neutral'}}%%
-erDiagram
-  COMPASS ||--o{ BET : states
-  ROLE_MAP ||--|{ PERSON : lists
-  ROLE_MAP ||--|{ ROLE : lists
-  ROLE }o--o| PERSON : "reports to"
-  ROLE }o--o{ PERSON : "held by"
-  ROLE ||--o| ROLE_PACK : "described by"
-  ROLE ||--o{ SEAT : "held by"
-  PERSON ||--o{ SEAT : "accountable for"
-  SEAT ||--|{ CATEGORY : "works in"
-  SEAT ||--o| ACTION_CATALOGUE : has
-  ACTION_CATALOGUE ||--|{ ACTION : lists
-  ACTION }o--|| CATEGORY : "belongs to"
-  CATEGORY }o--o| EVALUATION_SET : "tested by"
-  EVALUATION_SET ||--o{ CASE : holds
-  PERSON ||--o{ EVALUATION_SET : owns
-  BOUNDARIES ||--o{ ZONE : closes
-  REGISTER ||--o{ REGISTER_ENTRY : lists
-  PERSON ||--o{ REGISTER_ENTRY : "answers for"
-  PRIORITIES ||--o{ ITEM : ranks
-  PLAN ||--o{ GOAL : sets
-  GOAL }o--o| GOAL : "sits under"
-  GOAL }o--o| BET : "year goal answers to"
-  PERSON ||--o{ GOAL : owns
-  ITEM }o--o| GOAL : serves
-  POSITION ||--o{ ADVANTAGE : lists
-  GOAL }o--o| ADVANTAGE : builds
-  SIGNALS ||--o{ SIGNAL : tracks
-  EXPERIMENTS ||--o{ EXPERIMENT : runs
-  PERSON ||--o{ EXPERIMENT : owns
-  RECORD ||--o{ ENTRY : chains
-  ENTRY }o--o| SEAT : about
-  ENTRY }o--o| PERSON : by
-  ENTRY }o--o| ENTRY : "refers to"
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/figure-4-dark.svg">
+  <img src="../assets/figure-4-light.svg" alt="The files of a business folder in three groups, people and roles, seats and work, and direction, with the decision record. Each card lists what the file holds and what it refers to." width="880">
+</picture>
 
-**Figure 4.** Files of a business folder and the references between them. `PLAN`, `POSITION`, `SIGNALS` and `EXPERIMENTS` belong to the direction layer.
+**Figure 4.** Files of a business folder, what each holds and what each refers to. The files with a dashed border belong to the direction layer.
 
 **Table 2.** Where each entity lives
 
@@ -228,3 +119,4 @@ Current state is held in the files. History, evidence and every decision are hel
 5. **No code from a business folder.** Layers load from the kit and from folders the operator names, never from the folder being governed.
 6. **Imports never form a cycle.** A test fails if one appears.
 7. **One style.** `ruff format kit` and `ruff check kit` pass, under the settings in `ruff.toml`. The formatter and linter are tools for contributors; the kit does not need them to run.
+8. **Figures are drawn by a script.** `python3 assets/draw.py` redraws the four figures on this page, and Figure 2 from the imports in `core/`. Run it after a change to the modules, the gate or the files.

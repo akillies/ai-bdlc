@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="404" viewBox="0 0 881 404" role="img" aria-label="The parts of the kit: three kinds of caller, three ways in, one core, two stores.">
+<defs><marker id="head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 z" fill="#58BFAE"/></marker></defs>
+<text x="0" y="40" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#A9B2C3">CALLERS</text>
+<text x="0" y="142" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#A9B2C3">WAYS IN</text>
+<text x="0" y="262" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#A9B2C3">RULES</text>
+<text x="0" y="370" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#A9B2C3">STATE</text>
+<rect x="0" y="87" width="880" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="0" y="210" width="880" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="0" y="313" width="880" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="124.5" y="8.5" width="239" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="244" y="32" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">A person</text>
+<text x="244" y="50" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">at a terminal</text>
+<polyline points="244,64 244,109" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="241" y="61" width="6" height="6" fill="#F2B632"/>
+<rect x="124.5" y="110.5" width="239" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="244" y="134" font-family="Menlo, Consolas, Courier New, monospace" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">bdlc.py</text>
+<text x="244" y="152" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">command line</text>
+<rect x="382.5" y="8.5" width="239" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="502" y="32" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">An agent, or a person</text>
+<text x="502" y="50" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">through an assistant</text>
+<polyline points="502,64 502,109" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="499" y="61" width="6" height="6" fill="#F2B632"/>
+<rect x="382.5" y="110.5" width="239" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="502" y="134" font-family="Menlo, Consolas, Courier New, monospace" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">bdlc_mcp.py</text>
+<text x="502" y="152" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">MCP server</text>
+<rect x="640.5" y="8.5" width="239" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="760" y="32" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">An agent harness</text>
+<text x="760" y="50" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">before each tool call</text>
+<polyline points="760,64 760,109" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="757" y="61" width="6" height="6" fill="#F2B632"/>
+<rect x="640.5" y="110.5" width="239" height="56" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="760" y="134" font-family="Menlo, Consolas, Courier New, monospace" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">adapters/</text>
+<text x="760" y="152" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">hook, AI-SDLC, policy export</text>
+<polyline points="760,166 760,186 244,186" fill="none" stroke="#58BFAE" stroke-width="1.75"/>
+<rect x="757" y="163" width="6" height="6" fill="#F2B632"/>
+<polyline points="502,166 502,186" fill="none" stroke="#58BFAE" stroke-width="1.75"/>
+<rect x="499" y="163" width="6" height="6" fill="#F2B632"/>
+<polyline points="244,166 244,225" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="241" y="163" width="6" height="6" fill="#F2B632"/>
+<text x="260" y="201" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#A9B2C3">RUN THE COMMAND LINE AS A SEPARATE PROCESS</text>
+<rect x="124.5" y="226.5" width="480" height="64" fill="#EFE7D2" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="144" y="264" font-family="Menlo, Consolas, Courier New, monospace" font-size="17" font-weight="700" letter-spacing="0" text-anchor="start" fill="#0D1117">core/</text>
+<text x="208" y="264" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" letter-spacing="0" text-anchor="start" fill="#0D1117">the rules, as modules. Every caller ends here.</text>
+<rect x="640.5" y="226.5" width="239" height="18" fill="none" stroke="#EFE7D2" stroke-width="1.25" stroke-dasharray="4 3"/>
+<text x="648" y="239" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">layers/</text>
+<text x="710" y="239" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">optional, by hooks</text>
+<polyline points="640,235 607,235" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)" stroke-dasharray="4 3"/>
+<rect x="640.5" y="249.5" width="239" height="18" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="648" y="262" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">domains/</text>
+<text x="710" y="262" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">roles, tasks, vocabulary</text>
+<polyline points="640,258 607,258" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="640.5" y="272.5" width="239" height="18" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="648" y="285" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">schemas/</text>
+<text x="710" y="285" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">one per file</text>
+<polyline points="640,281 607,281" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<polyline points="239,290 239,335" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="236" y="287" width="6" height="6" fill="#F2B632"/>
+<rect x="124.5" y="336.5" width="231" height="60" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="239" y="362" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">Business folder</text>
+<text x="239" y="380" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">JSON and Markdown files</text>
+<polyline points="488,290 488,335" fill="none" stroke="#58BFAE" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="485" y="287" width="6" height="6" fill="#F2B632"/>
+<rect x="373.5" y="336.5" width="231" height="60" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="488" y="362" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#EFE7D2">Decision record</text>
+<text x="488" y="380" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#A9B2C3">append-only, hash-chained</text>
+</svg>

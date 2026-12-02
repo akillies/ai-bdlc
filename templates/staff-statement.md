@@ -16,7 +16,7 @@ ___
 
 ## What we are not doing
 
-*Example: We are not using this to watch you. The system records who approved what so that we can check the agents. That record will never be used to rate, pay, promote, discipline or dismiss anyone.*
+*Example: We are not using this to watch you. The system records who approved what so that we can check the agents and help each of us grow into the work agents cannot do. That record will never be used to rate, rank or pay anyone. It could inform a disciplinary decision only for a specific incident or where the law requires it, a named person would decide on more than the record, and you would see what it shows and be heard first.*
 
 ___
 

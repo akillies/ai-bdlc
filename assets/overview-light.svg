@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="344" viewBox="0 0 881 344" role="img" aria-label="How the parts connect, from the Compass to the record and back.">
+<defs><marker id="head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 z" fill="#1F7A6C"/></marker></defs>
+<text x="0" y="40" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">DIRECTION</text>
+<text x="0" y="178" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">WORK</text>
+<text x="0" y="312" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">EVIDENCE</text>
+<rect x="124.5" y="8.5" width="200" height="56" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="224" y="32" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">Compass</text>
+<text x="224" y="50" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#55627A">why, for whom, what we refuse</text>
+<rect x="402.5" y="8.5" width="200" height="56" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="502" y="32" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">Direction</text>
+<text x="502" y="50" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#55627A">position, targets, goals, shares</text>
+<rect x="680.5" y="8.5" width="200" height="56" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="780" y="32" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">One priority list</text>
+<text x="780" y="50" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#55627A">across every function</text>
+<rect x="680.5" y="118.5" width="200" height="56" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="780" y="142" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">Agent seats</text>
+<text x="780" y="160" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#55627A">ask before they act</text>
+<rect x="680.5" y="174.5" width="200" height="56" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="780" y="198" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">People</text>
+<text x="780" y="216" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#55627A">decide, approve, do</text>
+<rect x="402.5" y="118.5" width="200" height="56" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="502" y="142" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">Gate</text>
+<text x="502" y="160" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">runs outside the agent</text>
+<rect x="124.5" y="118.5" width="200" height="56" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="224" y="142" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">Work</text>
+<text x="224" y="160" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#55627A">by a seat or a person</text>
+<rect x="124.5" y="280.5" width="200" height="56" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="224" y="304" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">Record</text>
+<text x="224" y="322" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#55627A">every decision and its evidence</text>
+<rect x="402.5" y="280.5" width="200" height="56" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="502" y="304" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#14284B">Autonomy</text>
+<text x="502" y="322" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="middle" fill="#55627A">earned per kind of task</text>
+<polyline points="324,36 401,36" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="321" y="33" width="6" height="6" fill="#D9930A"/>
+<polyline points="602,36 679,36" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="599" y="33" width="6" height="6" fill="#D9930A"/>
+<polyline points="780,64 780,117" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="777" y="61" width="6" height="6" fill="#D9930A"/>
+<polyline points="680,146 604,146" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="677" y="143" width="6" height="6" fill="#D9930A"/>
+<text x="630" y="140" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">ASKS</text>
+<polyline points="402,146 326,146" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="399" y="143" width="6" height="6" fill="#D9930A"/>
+<text x="336" y="140" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">ALLOWED</text>
+<polyline points="542,174 542,202 679,202" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="539" y="171" width="6" height="6" fill="#D9930A"/>
+<text x="552" y="197" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">NEEDS A PERSON</text>
+<polyline points="780,230 780,250 264,250 264,176" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="777" y="227" width="6" height="6" fill="#D9930A"/>
+<text x="280" y="264" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">APPROVES, OR DOES IT</text>
+<polyline points="184,174 184,279" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="181" y="171" width="6" height="6" fill="#D9930A"/>
+<polyline points="324,308 401,308" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="321" y="305" width="6" height="6" fill="#D9930A"/>
+<text x="332" y="300" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">EVIDENCE</text>
+<rect x="456" y="244" width="12" height="12" fill="#FFFFFF"/>
+<polyline points="462,280 462,176" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="459" y="277" width="6" height="6" fill="#D9930A"/>
+<text x="474" y="272" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">THE LEVEL IT HAS EARNED</text>
+<polyline points="124,308 104,308 104,86 462,86 462,66" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="121" y="305" width="6" height="6" fill="#D9930A"/>
+<text x="132" y="100" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">COST AND RETURN</text>
+</svg>

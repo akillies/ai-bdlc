@@ -11,7 +11,10 @@ Sources for statements about the outside world. Each was checked on 2026-12-01 u
 - AI-SDLC framework. https://github.com/ai-sdlc-framework/ai-sdlc (main branch at commit 1b3bb0d, 2026-11-30; RFC statuses in the bridge document are as of that date)
 - Cloud Security Alliance, Agentic Trust Framework (2026). https://cloudsecurityalliance.org/blog/2026/02/02/the-agentic-trust-framework-zero-trust-governance-for-ai-agents
 - Feng, McDonald and Zhang, "Levels of Autonomy for AI Agents", Knight First Amendment Institute at Columbia University (2025). https://knightcolumbia.org/research/levels-of-autonomy-for-ai-agents
-- ISO/IEC 42001:2023, Artificial intelligence management system.
+- ISO/IEC 42001:2023, Artificial intelligence management system. https://www.iso.org/standard/42001
+- ISO/IEC 23894:2023, Artificial intelligence: guidance on risk management.
+- ISO/IEC 42005:2025, AI system impact assessment. https://www.iso.org/standard/42005
+- ISO/IEC 42006:2025, Requirements for bodies providing audit and certification of AI management systems. https://www.iso.org/standard/42006
 - NIST, AI Risk Management Framework (AI RMF 1.0).
 - W3C, PROV Data Model (2013). https://www.w3.org/TR/prov-dm/
 - Board of Governors of the Federal Reserve System, SR 11-7, Guidance on Model Risk Management (2011).
@@ -38,6 +41,17 @@ Sources for statements about the outside world. Each was checked on 2026-12-01 u
 - Anthropic, Project Vend, phase two (2025). https://www.anthropic.com/research/project-vend-2
 - OpenAI, GDPval. https://openai.com/index/gdpval
 - Mercor, APEX. https://www.mercor.com/apex/
+
+## People and the record
+
+- Regulation (EU) 2016/679 (General Data Protection Regulation), Articles 5, 13 and 22. https://eur-lex.europa.eu/eli/reg/2016/679/oj
+- Directive (EU) 2024/2831 on improving working conditions in platform work. https://eur-lex.europa.eu/eli/dir/2024/2831/oj
+- International Labour Office. (1997). *Protection of workers' personal data: An ILO code of practice*. https://www.ilo.org/publications/protection-workers%E2%80%99-personal-data-ilo-code-practice
+- Information Commissioner's Office (United Kingdom). (2023). *Employment practices and data protection: Monitoring workers*. https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2023/10/ico-publishes-guidance-to-ensure-lawful-monitoring-in-the-workplace
+- Employment Standards Act, 2000 (Ontario), Part XI.1, written policy on electronic monitoring of employees. https://www.ontario.ca/document/your-guide-employment-standards-act-0/written-policy-electronic-monitoring-employees
+- Reason, J. (1997). *Managing the risks of organizational accidents*. Ashgate.
+- Dekker, S. (2012). *Just culture: Balancing safety and accountability* (2nd ed.). Ashgate.
+- Brynjolfsson, E., Li, D., & Raymond, L. (2025). Generative AI at work. *The Quarterly Journal of Economics, 140*(2), 889-942. https://www.nber.org/papers/w31161
 
 ## Further reading on outcomes
 

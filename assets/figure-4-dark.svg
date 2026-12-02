@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="636" viewBox="0 0 881 636" role="img" aria-label="The files of a business folder, what each holds, and what each refers to.">
+<defs><marker id="head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 z" fill="#58BFAE"/></marker></defs>
+<text x="0" y="12" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="start" fill="#EFE7D2">PEOPLE AND ROLES</text>
+<rect x="0" y="18" width="280" height="2" fill="#EFE7D2"/>
+<rect x="0.5" y="30.5" width="279" height="137" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="12" y="49" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Role map</text>
+<text x="12" y="65" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">roles/role-map.json</text>
+<rect x="1" y="74" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="12" y="84" width="7" height="7" fill="#F2B632"/>
+<text x="28" y="92" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">PERSON</text>
+<rect x="12" y="101" width="7" height="7" fill="#F2B632"/>
+<text x="28" y="109" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">ROLE</text>
+<text x="28" y="126" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="46" y="126" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">PERSON</text>
+<text x="122" y="126" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">held by</text>
+<text x="28" y="143" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="46" y="143" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">PERSON</text>
+<text x="122" y="143" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">reports to</text>
+<text x="28" y="160" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="46" y="160" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">ROLE PACK</text>
+<text x="122" y="160" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">described by</text>
+<rect x="0.5" y="177.5" width="279" height="44" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="12" y="196" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Role pack</text>
+<text x="12" y="212" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">roles/&lt;role&gt;.json</text>
+<rect x="0.5" y="231.5" width="279" height="86" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="12" y="250" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Register</text>
+<text x="12" y="266" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">REGISTER.json</text>
+<rect x="1" y="275" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="12" y="285" width="7" height="7" fill="#F2B632"/>
+<text x="28" y="293" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">ENTRY</text>
+<text x="28" y="310" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="46" y="310" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">PERSON</text>
+<text x="122" y="310" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">answers for it</text>
+<text x="0" y="343" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="start" fill="#EFE7D2">RECORD</text>
+<rect x="0" y="349" width="280" height="2" fill="#EFE7D2"/>
+<rect x="0.5" y="361.5" width="279" height="120" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<rect x="0.5" y="361.5" width="279" height="44" fill="#EFE7D2" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="12" y="380" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#0D1117">Decision record</text>
+<text x="12" y="396" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#0D1117">record/decisions.jsonl</text>
+<rect x="12" y="415" width="7" height="7" fill="#F2B632"/>
+<text x="28" y="423" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">ENTRY</text>
+<text x="28" y="440" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="46" y="440" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">SEAT</text>
+<text x="122" y="440" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">about</text>
+<text x="28" y="457" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="46" y="457" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">PERSON</text>
+<text x="122" y="457" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">by</text>
+<text x="28" y="474" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="46" y="474" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">ENTRY</text>
+<text x="122" y="474" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">refers to</text>
+<text x="300" y="12" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="start" fill="#EFE7D2">SEATS AND WORK</text>
+<rect x="300" y="18" width="280" height="2" fill="#EFE7D2"/>
+<rect x="300.5" y="30.5" width="279" height="103" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="312" y="49" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Seat</text>
+<text x="312" y="65" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">seats/&lt;seat&gt;.json</text>
+<rect x="301" y="74" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<text x="312" y="92" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="330" y="92" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">ROLE</text>
+<text x="422" y="92" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">holds it</text>
+<text x="312" y="109" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="330" y="109" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">PERSON</text>
+<text x="422" y="109" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">accountable</text>
+<rect x="312" y="118" width="7" height="7" fill="#F2B632"/>
+<text x="328" y="126" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">CATEGORY</text>
+<rect x="300.5" y="143.5" width="279" height="103" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="312" y="162" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Action catalogue</text>
+<text x="312" y="178" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">actions/&lt;seat&gt;.json</text>
+<rect x="301" y="187" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<text x="312" y="205" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="330" y="205" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">SEAT</text>
+<text x="422" y="205" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">one for a seat</text>
+<rect x="312" y="214" width="7" height="7" fill="#F2B632"/>
+<text x="328" y="222" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">ACTION</text>
+<text x="328" y="239" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="346" y="239" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">CATEGORY</text>
+<text x="422" y="239" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">belongs to</text>
+<rect x="300.5" y="256.5" width="279" height="103" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="312" y="275" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Evaluation set</text>
+<text x="312" y="291" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">evaluations/&lt;category&gt;.json</text>
+<rect x="301" y="300" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<text x="312" y="318" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="330" y="318" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">CATEGORY</text>
+<text x="422" y="318" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">tests it</text>
+<text x="312" y="335" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="330" y="335" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">PERSON</text>
+<text x="422" y="335" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">owner</text>
+<rect x="312" y="344" width="7" height="7" fill="#F2B632"/>
+<text x="328" y="352" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">CASE</text>
+<rect x="300.5" y="369.5" width="279" height="69" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="312" y="388" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Boundaries</text>
+<text x="312" y="404" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">BOUNDARIES.json</text>
+<rect x="301" y="413" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="312" y="423" width="7" height="7" fill="#F2B632"/>
+<text x="328" y="431" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">ZONE</text>
+<text x="600" y="12" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="start" fill="#EFE7D2">DIRECTION</text>
+<rect x="600" y="18" width="280" height="2" fill="#EFE7D2"/>
+<rect x="600.5" y="30.5" width="279" height="69" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="612" y="49" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Compass</text>
+<text x="612" y="65" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">COMPASS.json</text>
+<rect x="601" y="74" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="612" y="84" width="7" height="7" fill="#F2B632"/>
+<text x="628" y="92" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">BET</text>
+<rect x="600.5" y="109.5" width="279" height="86" fill="none" stroke="#EFE7D2" stroke-width="1.25"/>
+<text x="612" y="128" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Priorities</text>
+<text x="612" y="144" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">PRIORITIES.json</text>
+<rect x="601" y="153" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="612" y="163" width="7" height="7" fill="#F2B632"/>
+<text x="628" y="171" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">ITEM</text>
+<text x="628" y="188" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="646" y="188" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">GOAL</text>
+<text x="722" y="188" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">serves</text>
+<rect x="600.5" y="205.5" width="279" height="137" fill="none" stroke="#EFE7D2" stroke-width="1.25" stroke-dasharray="4 3"/>
+<text x="612" y="224" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Plan</text>
+<text x="612" y="240" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">PLAN.json</text>
+<rect x="601" y="249" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="612" y="259" width="7" height="7" fill="#F2B632"/>
+<text x="628" y="267" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">GOAL</text>
+<text x="628" y="284" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="646" y="284" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">GOAL</text>
+<text x="722" y="284" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">sits under</text>
+<text x="628" y="301" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="646" y="301" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">BET</text>
+<text x="722" y="301" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">a year goal answers to</text>
+<text x="628" y="318" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="646" y="318" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">PERSON</text>
+<text x="722" y="318" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">owner</text>
+<text x="628" y="335" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="646" y="335" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">ADVANTAGE</text>
+<text x="722" y="335" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">builds</text>
+<rect x="600.5" y="352.5" width="279" height="69" fill="none" stroke="#EFE7D2" stroke-width="1.25" stroke-dasharray="4 3"/>
+<text x="612" y="371" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Position</text>
+<text x="612" y="387" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">POSITION.json</text>
+<rect x="601" y="396" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="612" y="406" width="7" height="7" fill="#F2B632"/>
+<text x="628" y="414" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">ADVANTAGE</text>
+<rect x="600.5" y="431.5" width="279" height="69" fill="none" stroke="#EFE7D2" stroke-width="1.25" stroke-dasharray="4 3"/>
+<text x="612" y="450" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Signals</text>
+<text x="612" y="466" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">SIGNALS.json</text>
+<rect x="601" y="475" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="612" y="485" width="7" height="7" fill="#F2B632"/>
+<text x="628" y="493" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">SIGNAL</text>
+<rect x="600.5" y="510.5" width="279" height="86" fill="none" stroke="#EFE7D2" stroke-width="1.25" stroke-dasharray="4 3"/>
+<text x="612" y="529" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">Experiments</text>
+<text x="612" y="545" font-family="Menlo, Consolas, Courier New, monospace" font-size="10.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">EXPERIMENTS.json</text>
+<rect x="601" y="554" width="278" height="1" fill="#A9B2C3" opacity="0.28"/>
+<rect x="612" y="564" width="7" height="7" fill="#F2B632"/>
+<text x="628" y="572" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#EFE7D2">EXPERIMENT</text>
+<text x="628" y="589" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="646" y="589" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#EFE7D2">PERSON</text>
+<text x="722" y="589" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#A9B2C3">owner</text>
+<rect x="0" y="618" width="7" height="7" fill="#F2B632"/>
+<text x="14" y="626" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#A9B2C3">HELD IN THE FILE</text>
+<text x="160" y="626" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#58BFAE">→</text>
+<text x="176" y="626" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#A9B2C3">REFERS TO, AND THE KIT CHECKS IT</text>
+<rect x="440.5" y="616.5" width="18" height="9" fill="none" stroke="#EFE7D2" stroke-width="1.25" stroke-dasharray="4 3"/>
+<text x="466" y="626" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#A9B2C3">DIRECTION LAYER</text>
+</svg>

@@ -55,6 +55,7 @@ def table(folder):
                     "stakes",
                     "kind",
                     "data_beyond_need",
+                    "data_class",
                 )
                 if k in act
             }

@@ -65,6 +65,11 @@
           },
           "tool": {
             "type": "string"
+          },
+          "data_class": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The class of data the action touches, as named in the boundaries."
           }
         }
       }

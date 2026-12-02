@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="686" viewBox="0 0 881 686" role="img" aria-label="The gate's checks in order. The first check that settles the matter ends it.">
+<defs><marker id="head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0.5 L8,4 L0,7.5 z" fill="#1F7A6C"/></marker></defs>
+<text x="0" y="14" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">FUNCTION</text>
+<text x="880" y="14" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="end" fill="#55627A">VERDICT</text>
+<rect x="124.5" y="24.5" width="430" height="70" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<rect x="124.5" y="24.5" width="22" height="22" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="135.5" y="40" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">1</text>
+<text x="158" y="47" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#14284B">Is the request admitted?</text>
+<text x="158" y="65" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#55627A">A known seat, the record intact, not stopped, inside its work,</text>
+<text x="158" y="81" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#55627A">its data allowed where it runs, within its rate, level as recorded.</text>
+<text x="0" y="47" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#1F7A6C">admit</text>
+<polyline points="555,59 712,59" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="552" y="56" width="6" height="6" fill="#D9930A"/>
+<text x="566" y="54" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">NO</text>
+<rect x="713.5" y="48.5" width="166" height="22" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="796" y="63" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="middle" fill="#FFFFFF">DENY</text>
+<polyline points="164,95 164,117" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="161" y="92" width="6" height="6" fill="#D9930A"/>
+<text x="176" y="110" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">YES</text>
+<rect x="124.5" y="118.5" width="430" height="38" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<rect x="124.5" y="118.5" width="22" height="22" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="135.5" y="134" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">2</text>
+<text x="158" y="141" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#14284B">Is it within its token and spending limits?</text>
+<text x="0" y="141" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#1F7A6C">over_budget</text>
+<polyline points="555,137 712,137" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="552" y="134" width="6" height="6" fill="#D9930A"/>
+<text x="566" y="132" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">NO</text>
+<rect x="713.5" y="126.5" width="166" height="22" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="796" y="141" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="middle" fill="#FFFFFF">DENY</text>
+<polyline points="164,157 164,179" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="161" y="154" width="6" height="6" fill="#D9930A"/>
+<text x="176" y="172" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">YES</text>
+<rect x="124.5" y="180.5" width="430" height="38" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<rect x="124.5" y="180.5" width="22" height="22" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="135.5" y="196" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">3</text>
+<text x="158" y="203" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#14284B">Is it a kind no level permits?</text>
+<polyline points="555,199 712,199" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="552" y="196" width="6" height="6" fill="#D9930A"/>
+<text x="566" y="194" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">YES</text>
+<rect x="713.5" y="188.5" width="166" height="22" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="796" y="203" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="middle" fill="#14284B">A PERSON DOES IT</text>
+<polyline points="164,219 164,241" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="161" y="216" width="6" height="6" fill="#D9930A"/>
+<text x="176" y="234" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">NO</text>
+<rect x="124.5" y="242.5" width="430" height="54" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<rect x="124.5" y="242.5" width="22" height="22" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="135.5" y="258" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">4</text>
+<text x="158" y="265" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#14284B">Set the stakes</text>
+<text x="158" y="283" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#55627A">The stated figure, raised to the floor the fixed rules set.</text>
+<text x="0" y="265" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#1F7A6C">from_stakes</text>
+<polyline points="164,297 164,319" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="161" y="294" width="6" height="6" fill="#D9930A"/>
+<rect x="124.5" y="320.5" width="430" height="54" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<rect x="124.5" y="320.5" width="22" height="22" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="135.5" y="336" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">5</text>
+<text x="158" y="343" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#14284B">Is the seat at Level 0?</text>
+<text x="158" y="361" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#55627A">Level 0 output is compared and never acted on.</text>
+<polyline points="555,347 712,347" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="552" y="344" width="6" height="6" fill="#D9930A"/>
+<text x="566" y="342" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">YES</text>
+<rect x="713.5" y="336.5" width="166" height="22" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="796" y="351" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="middle" fill="#14284B">SHADOW</text>
+<polyline points="164,375 164,397" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="161" y="372" width="6" height="6" fill="#D9930A"/>
+<text x="176" y="390" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">NO</text>
+<rect x="124.5" y="398.5" width="430" height="70" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<rect x="124.5" y="398.5" width="22" height="22" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="135.5" y="414" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">6</text>
+<text x="158" y="421" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#14284B">Take the more cautious of the stakes and the level</text>
+<text x="158" y="439" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#55627A">An action that would be allowed, and is not shown to be</text>
+<text x="158" y="455" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#55627A">inside evaluation coverage, needs approval.</text>
+<polyline points="555,419 712,419" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="552" y="416" width="6" height="6" fill="#D9930A"/>
+<text x="566" y="414" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">ALLOWED</text>
+<rect x="713.5" y="408.5" width="166" height="22" fill="#1F7A6C" stroke="#1F7A6C" stroke-width="1.25"/>
+<text x="796" y="423" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="middle" fill="#FFFFFF">ALLOW</text>
+<polyline points="555,447 712,447" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="552" y="444" width="6" height="6" fill="#D9930A"/>
+<text x="566" y="442" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">A PERSON DOES</text>
+<rect x="713.5" y="436.5" width="166" height="22" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="796" y="451" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="middle" fill="#14284B">A PERSON DOES IT</text>
+<polyline points="164,469 164,491" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="161" y="466" width="6" height="6" fill="#D9930A"/>
+<text x="176" y="484" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">NEEDS APPROVAL, OR A PERSON LEADS</text>
+<rect x="124.5" y="492.5" width="430" height="70" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<rect x="124.5" y="492.5" width="22" height="22" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="135.5" y="508" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">7</text>
+<text x="158" y="515" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#14284B">Has a person already approved this?</text>
+<text x="158" y="533" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#55627A">This exact content, in time, with no stop or demotion since.</text>
+<text x="158" y="549" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#55627A">Never applies to work a person must lead.</text>
+<text x="0" y="515" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#1F7A6C">released</text>
+<polyline points="555,527 712,527" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="552" y="524" width="6" height="6" fill="#D9930A"/>
+<text x="566" y="522" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">YES</text>
+<rect x="713.5" y="516.5" width="166" height="22" fill="#1F7A6C" stroke="#1F7A6C" stroke-width="1.25"/>
+<text x="796" y="531" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="middle" fill="#FFFFFF">ALLOW</text>
+<polyline points="164,563 164,585" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="161" y="560" width="6" height="6" fill="#D9930A"/>
+<text x="176" y="578" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">NO</text>
+<rect x="124.5" y="586.5" width="430" height="94" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<rect x="124.5" y="586.5" width="22" height="22" fill="#14284B" stroke="#14284B" stroke-width="1.25"/>
+<text x="135.5" y="602" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" font-weight="700" letter-spacing="0" text-anchor="middle" fill="#FFFFFF">8</text>
+<text x="158" y="609" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0" text-anchor="start" fill="#14284B">A place in the person's queue</text>
+<text x="158" y="627" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#55627A">One queue for each person, with a limit for each seat.</text>
+<text x="0" y="609" font-family="Menlo, Consolas, Courier New, monospace" font-size="11" font-weight="700" letter-spacing="0" text-anchor="start" fill="#1F7A6C">queued</text>
+<polyline points="555,605 712,605" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="552" y="602" width="6" height="6" fill="#D9930A"/>
+<text x="566" y="600" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">ALREADY IN IT</text>
+<rect x="713.5" y="594.5" width="166" height="22" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="796" y="609" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="middle" fill="#14284B">WAITING</text>
+<polyline points="555,633 712,633" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="552" y="630" width="6" height="6" fill="#D9930A"/>
+<text x="566" y="628" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">THERE IS ROOM</text>
+<rect x="713.5" y="622.5" width="166" height="22" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="796" y="637" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="middle" fill="#14284B">HOLD FOR A PERSON</text>
+<polyline points="555,661 712,661" fill="none" stroke="#1F7A6C" stroke-width="1.75" marker-end="url(#head)"/>
+<rect x="552" y="658" width="6" height="6" fill="#D9930A"/>
+<text x="566" y="656" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="400" letter-spacing="1.4" text-anchor="start" fill="#55627A">IT IS FULL</text>
+<rect x="713.5" y="650.5" width="166" height="22" fill="none" stroke="#14284B" stroke-width="1.25"/>
+<text x="796" y="665" font-family="Menlo, Consolas, Courier New, monospace" font-size="10" font-weight="700" letter-spacing="1.4" text-anchor="middle" fill="#14284B">PAUSED</text>
+</svg>

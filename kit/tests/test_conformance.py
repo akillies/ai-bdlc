@@ -368,6 +368,49 @@ class GateLimits(Base):
         self.tick(minutes=61)
         self.assertEqual(self.gate(reach="internal", stakes=2)[1]["decision"], "shadow")
 
+    def test_data_is_processed_only_where_the_boundaries_allow_its_class(self):
+        self.init()
+        ask = dict(reach="internal", stakes=2)
+        self.assertEqual(self.gate(**ask)[1]["decision"], "shadow")  # no places named: held to none
+        rules = {
+            "places": {"local": "Models on our own machines", "vendor": "A provider under contract"},
+            "classes": {"personal": ["local"], "internal": ["local", "vendor"]},
+        }
+        self.edit("BOUNDARIES.json", lambda b: b.update(inference=rules))
+        self.tick()
+        code, out = self.gate(**ask, data_class="internal")  # the seat does not say where it runs
+        self.assertEqual((code, out["decision"]), (3, "deny"))
+        self.assertIn("does not state", out["reasons"][0])
+        self.assertTrue(
+            any(e.startswith(SEAT + ".json") and "does not say" in e for e in bdlc.validate(self.d))
+        )
+        self.run_tool("set", self.d, "runs_in", "--seat", SEAT, "--value", "elsewhere", "--by", OWNER, ok=1)
+        self.run_tool("set", self.d, "runs_in", "--seat", SEAT, "--value", "vendor", "--by", OWNER, ok=0)
+        self.assertFalse(
+            any(e.startswith(SEAT + ".json") and "where it runs" in e for e in bdlc.validate(self.d))
+        )
+        self.tick()
+        self.assertEqual(self.gate(**ask, data_class="internal")[1]["decision"], "shadow")
+        for data_class in ("personal", "unheard-of", None, True):  # a class left out is read as every class
+            self.tick()
+            req = dict(ask) if data_class is None else dict(ask, data_class=data_class)
+            code, out = self.gate(**req)
+            self.assertEqual((code, out["decision"]), (3, "deny"), data_class)
+            self.assertIn("'personal' may not be processed", out["reasons"][0])
+        self.run_tool("set", self.d, "runs_in", "--seat", SEAT, "--value", "local", "--by", OWNER, ok=0)
+        self.tick()
+        self.assertEqual(self.gate(**ask)[1]["decision"], "shadow")
+        self.edit("BOUNDARIES.json", lambda b: b["inference"]["classes"].update(personal=["nowhere"]))
+        self.assertTrue(any("'nowhere', which is not declared" in e for e in bdlc.validate(self.d)))
+
+    def test_an_owner_named_at_the_start_is_listed_and_can_act_with_no_pack(self):
+        self.run_tool("init", self.d, "--name", "Bare Co", "--owner", OWNER, ok=0)
+        rm = bdlc.load(os.path.join(self.d, "roles", "role-map.json"))
+        self.assertEqual(([p["name"] for p in rm["people"]], rm["decider"]), ([OWNER], OWNER))
+        add = ("owns", self.d, "add", "--kind", "obligation", "--id", "iso-42001", "--owner", OWNER)
+        self.run_tool(*add, "--name", "ISO/IEC 42001", "--review-by", "2026-06-01", "--by", OWNER, ok=0)
+        self.assertIn("review date 2026-06-01 has passed", self.run_tool("owns", self.d, "list").stdout)
+
     def test_a_damaged_record_is_reported_in_one_sentence_and_nothing_is_decided(self):
         self.init()
         with open(os.path.join(self.d, "record", "decisions.jsonl"), "a") as f:

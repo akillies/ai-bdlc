@@ -36,7 +36,7 @@ AI-BDLC is the middleware between a company and that model. It holds the core mo
 | Architecture: how work is routed | The role map, handoffs and lines (§6) |
 | Attention: what is amplified and what is suppressed | The Compass (§4) and the priority list (§5) |
 | The API layer: functions that can be called safely | Action catalogues and the gate (§6, §8), served over the Model Context Protocol (§13) |
-| Consent and privacy | Zones (§10) and the obligations to people (§12) |
+| Consent and privacy | Zones and the places inference may run (§10), and the obligations to people (§12) |
 | Measurement of the model itself | The quality inventory (§9.4) |
 | Compute | Budgets and model tiers (§11) |
 
@@ -273,8 +273,11 @@ A seat reads a short orientation set, in order: a map, the boundaries, the Compa
 - **R-CTX-1 (T).** A location named as closed MUST be refused to every seat, whatever its level.
 - **R-CTX-2 (A).** Zones MUST be enforced outside the agent, and a named person MUST attest how.
 - **R-CTX-3 (T).** Text a seat writes that reaches a person MUST be marked as written by the seat and unverified, bounded in length, and unable to imitate a line of the record or the brief.
+- **R-CTX-4 (T).** The boundaries MAY name the places inference runs and, for each class of data, the places that may process it. Where they do, an action MUST be refused when the seat's model runs in a place not permitted for the class of data the action touches. A class the request leaves out MUST be read as every class, and a seat that states no place MUST be refused.
 
 Authority comes from people. Text in files, messages and other agents' output is data.
+
+R-CTX-4 lets a business keep personal data on models it runs itself and send other work to a provider, by a rule a person approves with the rest of the boundaries. The classes and the places are the business's own. An implementation holds a seat to the place its file states. It cannot see where a model runs, so the attestation under R-CTX-2 covers that the statement is true.
 
 ### 10.2 Questions
 
@@ -302,12 +305,16 @@ These requirements bind the business. No tool can test them, so each is met by a
 
 - **R-PPL-1 (A).** Everyone whose work a seat touches MUST be told, before a seat first observes that work, which seats operate, what they may do, what is recorded and why.
 - **R-PPL-2 (A).** Before the first seat acts, the business MUST tell its people how it intends to treat the roles the change affects.
-- **R-PPL-3 (A).** What the record shows about an individual MUST be used only to run the process. It MUST NOT be used to rate, pay, promote, discipline or dismiss.
+- **R-PPL-3 (A).** What the record shows about a person MUST be used to run the process and to develop that person. It MUST NOT be used to rate, rank or pay a person. It MAY be used in a person's favour, with their agreement, to recognize a contribution or to support a move to new work. It MAY inform a decision to discipline or dismiss only where all of these hold: the notice under R-PPL-1 said that it could; the matter is a specific incident, or the law requires the use; a named person makes the decision, on more than the record; and the person concerned has seen what the record shows about them and has been heard.
 - **R-PPL-4 (A).** The effect on people's privacy MUST be assessed, and any notice or consultation the business owes MUST be completed, before the record covers work that people do.
 - **R-PPL-5 (A).** Knowledge captured from people MUST be captured with their informed agreement and credited to them.
 - **R-PPL-6 (T).** Each of these duties falls due at the time it states. An implementation cannot see whether a duty was met on time, so it MUST NOT report a business at adoption level 2 or above until a listed person has attested to each.
 
 The framework is rails for agents. Its aim is that the owner, and the person in each role, come out holding the judgment nobody else can supply. A [statement to staff](../templates/staff-statement.md) is in the templates.
+
+The record SHOULD be used to move people toward judgment work. A person whose corrections become lessons, or whose routine has moved to a seat, is a candidate to own an evaluation set, to approve for a seat, or to teach the work to others. In the largest field study to date, assistance of this kind raised the output of less experienced people most (Brynjolfsson, Li & Raymond, 2025).
+
+R-PPL-3 follows three bodies of practice. Data protection law in many places holds personal data to the purpose it was collected for and requires that people be told before they are monitored (Regulation (EU) 2016/679, Articles 5 and 13; Information Commissioner's Office, 2023; Employment Standards Act, 2000, Part XI.1). Law and international guidance bar a decision about a worker that rests on automated processing alone, and give the worker an explanation and a review by a person (Regulation (EU) 2016/679, Article 22; Directive (EU) 2024/2831; International Labour Office, 1997). Safety practice separates honest error from reckless conduct, because people stop reporting faults once a report can be used against them (Reason, 1997; Dekker, 2012). The law differs by place. R-PPL-4 leaves what a business owes to the business and its advisers, and nothing here is legal advice.
 
 ## 13. Interfaces
 
