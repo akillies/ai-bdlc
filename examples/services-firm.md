@@ -4,7 +4,7 @@
 |:--|:--|:--|
 | Informative, fictional | 0.6 | 1 December 2026 |
 
-In plain terms: a ten-person firm writes its one page, ranks its work, and hands one routine job (chasing overdue invoices) to an agent over five months, with a person approving every message until the record shows the agent can be trusted with first reminders. The first year roughly breaks even, and the second returns about $4,850 on the upkeep assumed here, or close to nothing if upkeep runs at the higher figure given below. A firm starting out should use the simple tiered list in the templates and ignore the scoring shown here until it has the records to support it.
+In plain terms: a ten-person firm writes its one page, ranks its work, and hands one routine job (chasing overdue invoices) to an agent over five months, with a person approving every message until the record shows the agent can be trusted with first reminders. On the upkeep assumed here the first seat loses about $17,700 in its first year and about $1,800 in its second. It pays for the method, and the return comes from the seats that follow. A firm starting out should use the simple tiered list in the templates and ignore the scoring shown here until it has the records to support it.
 
 Informative. The firm, its clients and every figure below are fictional. The numbers show how the parts fit together. They are not results.
 
@@ -23,12 +23,12 @@ Quillhaven Advisory is a ten-person accounting and advisory practice. Its Compas
 | E. One-off tax return for a walk-in | 0 | $900 | 1 | 1 | 0 | 0 |
 
 How the values were calculated:
-- **A:** an expected write-off avoided of 5 percent of $38,000 ($1,900), plus a cost of delay of $600 a week over four weeks ($2,400). The $600 is the firm's own estimate of what each further week adds to the risk of a write-off and to partner time spent chasing.
+- **A:** an expected write-off avoided of 5 percent of $38,000 ($1,900), plus a cost of delay of $600 a week over four weeks ($2,400). The $600 is the firm's estimate of the partner time spent chasing for each further week the work waits, about six hours. It leaves out the risk of a write-off, which the first figure already carries.
 - **B:** a $24,000 engagement at a 50 percent margin, multiplied by the firm's 40 percent win rate with clients of this kind. A new reporting rule for contractors is the tailwind.
 - **C:** a $60,000 engagement at a 35 percent margin, multiplied by a 25 percent win rate. It has the highest value on the list and ranks fourth, because it fits the Compass poorly and the firm lacks half the capacity it needs.
 - **E:** sits in the "what we will not do" box, so its Compass fit is zero. It is parked with that reason.
 
-No item states the units of a constraint it consumes, because the firm has not yet named its constraint. Once it has, each item's value is divided by those units, and a day of webinar preparation is weighed against an hour of chasing on the same scale ([direction](../spec/direction.md) §8).
+No item states the units of a constraint it consumes, because the firm has not yet named its constraint. Once it has, the items that consume the constraint are compared by their yield per unit of it ([direction](../spec/direction.md) §8).
 
 The quarterly payroll filing due on Friday does not appear in the ranking. It is an obligation, scheduled ahead of everything above.
 
@@ -72,8 +72,8 @@ The benefit follows the ramp. The seat earns nothing while it observes, about ha
 |---|---|---|
 | Hours freed | Month 1: none. Months 2 to 4: 2.5 hours a week for 13 weeks. Months 5 to 12: 5 hours a week for 31 weeks. Total 187 hours | 5 hours a week for 48 weeks: 240 hours |
 | Benefit, at a 0.5 redeployment factor and a $95 shadow price | $8,900 | $11,400 |
-| Setup | Three days of technical work and seven hours of the owner's time, at $95: $2,950 | None |
-| Running cost | $1,800 tools, plus the time to hold the system (reading the brief, approving, scoring cases, re-validation): 9 hours a week for the 17 weeks of the ramp and 2.5 hours a week for the other 31, 230 hours at $95. Total $23,650 | $1,800 tools, plus 2.5 hours a week for 48 weeks at $95: $13,200 |
+| Setup | Three days of technical work and seven hours of the owner's time, at $95: $2,945 | None |
+| Running cost | $1,800 tools, plus the time to hold the system (reading the brief, approving, scoring cases, re-validation): 9 hours a week for the 17 weeks of the ramp and 2.5 hours a week for the other 31, 230.5 hours at $95. Total $23,700 | $1,800 tools, plus 2.5 hours a week for 48 weeks at $95: $13,200 |
 | Net | About minus $17,700 | About minus $1,800 |
 
 The first seat does not pay for itself in its first two years. Most of the time it costs is fixed: the brief, the approval routine and the habit of scoring cases are built once and serve every later seat, which also reuses the Compass and the harness. The first seat pays for the method, and the return comes from the seats that follow. A firm that expects to run one seat and no more should stay with the paper version. Half the freed hours are not counted at all, because the firm has not yet measured where they went, and the firm names who will use them before it starts. The hours to hold the system are the figure most likely to be wrong, in either direction, and are the first thing the firm measures. The cost lines include the approvers' time at each promotion. They leave out the weekly meeting, which the firm held before the seat existed.

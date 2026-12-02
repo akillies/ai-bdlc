@@ -65,7 +65,8 @@
     },
     "horizon_weeks": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 13
     },
     "review_max_age_days": {
       "type": "integer",
@@ -126,6 +127,11 @@
     "reversal_window_days": {
       "type": "integer",
       "minimum": 0
+    },
+    "portfolio_pass_fraction": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
     }
   }
 }

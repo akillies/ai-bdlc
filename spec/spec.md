@@ -84,21 +84,22 @@ One list ranks work across every function.
 
 ```
 priority = compass_fit × value × capacity × environment × (1 + team_judgment)
-value    = contribution + cost of delay, divided by the units of the binding
-           constraint the item consumes, where the constraint is known
+value    = contribution + cost of delay. Items that consume the binding
+           constraint are scaled by their yield per unit of it, against the
+           median yield of such items
 ```
 
-Where the [direction layer](direction.md) is in use, further factors computed from the record multiply this score: customer voice, market force, advantage, focus on the constraint, the load on the item's owner, and the proposer's calibration.
+Where the [direction layer](direction.md) is in use, further factors computed from the record multiply this score: customer voice, market force, advantage, focus on the constraint, the load on the item's owner, and how forecasts on the item's lever have turned out.
 
-Contribution is expected net value in the business's currency: cash in less cash out, weighted by likelihood and discounted. It is not the accounting term contribution margin. Cost of delay is what each week of waiting loses, over the weeks the item would wait if it were not started now (suggested: four). It is stated only where waiting destroys value the contribution figure does not already carry.
+Contribution is expected net value in the business's currency: cash in less cash out, weighted by likelihood and discounted. It is not the accounting term contribution margin. Cost of delay is what each week of waiting loses, over the weeks the item would wait if it were not started now (suggested: four, and never more than thirteen). It is stated only where waiting destroys value the contribution figure does not already carry.
 
 - **R-PRI-1 (T).** The combination MUST be multiplicative. An item with a Compass fit of zero or a capacity of zero MUST be parked whatever its value.
 - **R-PRI-2 (T).** Legal, regulatory and contractual obligations MUST be scheduled ahead of ranked work.
-- **R-PRI-3 (T).** Team judgment MUST be bounded (suggested ±0.3). An item that carries a team judgment MUST name who gave it, and the proposer of an item MUST NOT be its scorer.
-- **R-PRI-4 (T).** Where an item states the units of the binding constraint it consumes, value MUST be divided by them, so the list ranks by yield per scarce unit.
-- **R-PRI-5 (T).** A business without the records the formula needs MUST use the tiered list: must do, fits the Compass, parked. It MUST NOT use a computed input the record does not support. A forecast of value is stated by a person, with its evidence. An item whose value is zero or less MUST be parked.
+- **R-PRI-3 (T).** Team judgment MUST be bounded (suggested ±0.3). A figure a person states that moves an item's own place (a team judgment, a stated input, the units of the constraint it consumes, a claim to add capacity there) MUST name the listed person who proposed the item and a different listed person who stands behind the figure. A figure without both MUST NOT move the item.
+- **R-PRI-4 (T).** Where items state the units of the binding constraint they consume, each MUST be scaled by its yield per unit against the median yield of those items, within a bound (suggested 0.5 to 2), so that the better use of the scarce unit ranks higher whatever the unit is counted in.
+- **R-PRI-5 (T).** A business without the records the formula needs MUST use the tiered list: must do, fits the Compass, parked. It MUST NOT use a computed input the record does not support. A forecast of value is stated by a person, with its evidence. An item whose value is zero or less, or whose contribution is a loss, MUST be parked.
 - **R-PRI-6 (T).** A parked item MUST carry its reason.
-- **R-PRI-7 (T).** The list MUST be reviewed at least weekly and the review signed by a listed person, with one money figure and one trust figure.
+- **R-PRI-7 (T).** The list MUST be reviewed at least weekly and the review signed by a listed person, with one money figure and one trust figure. A list that fails validation MUST NOT be signed.
 
 A business with more than one line ranks within each line against that line's own constraint, and compares lines on a basis it states in advance (§6.4).
 
@@ -220,7 +221,7 @@ Every proposed action passes a gate that runs outside the agent. It answers allo
 - **R-AUT-13 (T).** A seat MUST NOT be able to improve its own measured rates by asking more often. Rates are counted over reviewed work and over actions that reached outside the business.
 - **R-AUT-14 (T).** A business MAY set any figure in this specification stricter. An implementation MUST refuse a looser one.
 
-With small samples a raw rate overstates confidence. At the suggested bound, promotion needs 29 of 30, 46 of 50 or 88 of 100. No reversals in 30 actions is consistent with a true rate of up to about 10 percent, so a reversal limit is a ceiling on what has been seen, and sampling continues at Level 3.
+With small samples a raw rate overstates confidence. At the suggested bound, promotion needs 29 of 30, 46 of 50 or 90 of 100, the last set by the acceptance rate and the others by the bound. No reversals in 30 actions is consistent with a true rate of up to about 10 percent, so a reversal limit is a ceiling on what has been seen, and sampling continues at Level 3.
 
 ### 8.5 Demotion
 

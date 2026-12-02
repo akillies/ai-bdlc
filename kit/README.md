@@ -152,7 +152,7 @@ Templates for both files are in [templates/](../templates/README.md). People sta
 | `allocate --amount N --currency money\|tokens` | Proposes where new money or compute goes by the plan's shares. `--decide` records it and sets seat budgets |
 | `signal list\|read` | Vital signs and market readings with safe bands. A seat cannot record one |
 | `experiment list\|result\|decide` | Split tests, campaigns and research bets in one shape |
-| `close-forecast --item I --realized N` | Records what an item on the list brought against what was forecast. The forecast and the proposer are the item's own, the person closing it is not the proposer, and an item is closed once. Calibration is computed from these |
+| `close-forecast --item I --realized N` | Records what an item on the list brought against what was forecast, under the item's lever. The person closing it is not its proposer, and an item is closed once. The record keeps the lever and not the proposer. Once ten forecasts have closed on a lever, a forecast there is discounted by how they turned out, and never raised |
 | `owns list\|add\|remove` | The register of clients, commitments, systems, suppliers and obligations, each with one owner |
 
 `rank` treats a share of effort as a budget: each portfolio has its own ranking, and the `--json` list interleaves them in proportion to their shares. An item that consumes a binding constraint states `constraint_units` and is ranked by its yield per unit; one that adds capacity there states `relieves_constraint`. The role map may name who approves each governed document, under `approvers`.

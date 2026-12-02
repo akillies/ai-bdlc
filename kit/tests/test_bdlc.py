@@ -179,6 +179,7 @@ class Flow(Base):
                     "capacity": 0.5,
                     "environment": 1.25,
                     "team_judgment": 0.1,
+                    "proposed_by": OWNER,
                     "scored_by": SECOND,
                 },
                 {
@@ -220,7 +221,10 @@ class Flow(Base):
         # Ranked by yield per unit of the binding constraint, a small quick job beats a large slow one.
         self.edit(
             "PRIORITIES.json",
-            lambda p: [i.update(constraint_units=u) for i, u in zip(p["items"], (400, None, None, 20))],
+            lambda p: [
+                i.update(constraint_units=u, proposed_by=OWNER, scored_by=SECOND)
+                for i, u in zip(p["items"], (400, None, None, 20))
+            ],
         )
         r = json.loads(self.run_tool("rank", d, "--json", ok=0).stdout)
         self.assertEqual([i["id"] for i in r["ranked"]], ["audit-prep", "portal"])

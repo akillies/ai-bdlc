@@ -9,6 +9,7 @@ import re
 import sys
 
 from .base import KIT, clean, fail, load, now, person, save, today
+from .checks import validate
 from .record import append, read_record
 from .schemas import check
 
@@ -113,7 +114,13 @@ def cmd_put(a):
         new["version"] = int(new.get("version", 1)) + 1
     save(path, new)
     e = append(
-        d, "document_changed", doc=a.doc, by=a.by, reason=a.reason, replaced=old_hash, hash=file_hash(path)
+        d,
+        "document_changed",
+        doc=a.doc,
+        by=a.by,
+        reason=a.reason,
+        replaced=old_hash,
+        file_hash=file_hash(path),
     )
     if schema == "compass" and compass_gaps(new):
         print(
@@ -195,13 +202,17 @@ def cmd_sign(a):
         fail(f"{a.doc} is approved by {' or '.join(named)}, as the role map states")
     if a.doc == "priorities":  # the weekly review (spec §5)
         path = os.path.join(d, "PRIORITIES.json")
+        wrong = [x for x in validate(d) if x.startswith("PRIORITIES")]
+        if wrong:
+            more = f" (and {len(wrong) - 1} more: run `validate`)" if len(wrong) > 1 else ""
+            fail(f"the list cannot be signed as it stands. {wrong[0]}{more}")
         pri = load(path)
         pri["reviewed_by"], pri["reviewed_on"] = a.by, today().isoformat()
         for k in ("money", "trust", "hours"):
             if getattr(a, k) is not None:
                 pri["scoreboard"][k] = getattr(a, k)
         save(path, pri)
-        e = append(d, "priorities_reviewed", by=a.by, scoreboard=pri["scoreboard"], hash=file_hash(path))
+        e = append(d, "priorities_reviewed", by=a.by, scoreboard=pri["scoreboard"], file_hash=file_hash(path))
         print(f"{e['id']}: priority list reviewed by {a.by}")
         return
     path, rel, schema, approved = doc_ref(d, a.doc)
@@ -218,7 +229,7 @@ def cmd_sign(a):
         doc["enforced_outside_agent"] = {"enforced": True, "mechanism": a.mechanism, "attested_by": a.by}
     doc["approval"] = {"approved_by": a.by, "approved_on": today().isoformat(), "reason": a.reason or ""}
     save(path, doc)
-    e = append(d, "document_approved", doc=a.doc, by=a.by, hash=file_hash(path), reason=a.reason)
+    e = append(d, "document_approved", doc=a.doc, by=a.by, file_hash=file_hash(path), reason=a.reason)
     print(f"{e['id']}: {rel} approved by {a.by}")
     if schema == "compass":
         print(f'This is now what every seat reads first: "{clean(doc["why_we_exist"]["text"], 200)}"')

@@ -7,6 +7,7 @@ import sys
 
 from .base import SPEC_VERSION, load, people, policy, seat_path
 from .extend import core, each
+from .ranking import WEIGHTS, confirmed
 from .record import read_record, recorded_levels, verify_chain
 from .schemas import validate_file
 
@@ -207,6 +208,7 @@ def check_priorities(d, pri, errs):
     if not pri:
         return
     tj = policy(d)["team_judgment_bound"]
+    names = set(people(d))
     for it in pri["items"]:
         if abs(it.get("team_judgment", 0)) > tj:
             errs.append(f"PRIORITIES: '{it['id']}' team judgment is outside ±{tj} (spec §5)")
@@ -215,6 +217,23 @@ def check_priorities(d, pri, errs):
         if it.get("team_judgment") and not it.get("scored_by"):
             errs.append(
                 f"PRIORITIES: '{it['id']}' carries a team judgment and does not say who gave it (spec §5)"
+            )
+        moved = [k for k in WEIGHTS if it.get(k) and k != "team_judgment"]
+        if moved and not confirmed(names, it):
+            errs.append(
+                f"PRIORITIES: '{it['id']}' states {', '.join(moved)}. A figure that moves an item's place "
+                "needs the listed person who proposed the item (proposed_by) and a different listed person "
+                "who stands behind the figure (scored_by) (spec §5)"
+            )
+        for field in ("proposed_by", "scored_by"):
+            if it.get(field) and it[field] not in names:
+                errs.append(
+                    f"PRIORITIES: '{it['id']}' names '{it[field]}' as {field}, who is not a listed person"
+                )
+        if "calibration" in it:
+            errs.append(
+                f"PRIORITIES: '{it['id']}' states a calibration. It is reported from closed forecasts "
+                "and cannot be stated"
             )
         if it.get("tier") == 3 and not it.get("parked_reason"):
             errs.append(f"PRIORITIES: '{it['id']}' is parked without a reason (spec §5)")

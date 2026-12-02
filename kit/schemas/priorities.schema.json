@@ -129,7 +129,8 @@
             "type": "number"
           },
           "urgency_per_week": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "capacity": {
             "type": "number",
@@ -167,22 +168,17 @@
               "number",
               "null"
             ],
-            "minimum": 0
+            "exclusiveMinimum": 0
           },
           "customer_voice": {
             "type": "number",
-            "minimum": 0,
+            "minimum": 1,
             "maximum": 1.5
           },
           "entropy_tax": {
             "type": "number",
             "minimum": 0,
-            "maximum": 1
-          },
-          "calibration": {
-            "type": "number",
-            "minimum": 0.05,
-            "maximum": 1.3
+            "maximum": 0.5
           },
           "responds_to": {
             "type": [

@@ -73,6 +73,12 @@ def validate(core, d, errs):
     checked("VOICE.json", "voice")
     pos_doc = checked("POSITION.json", "position")
     names = set(core.people(d))
+    econ = (pos_doc or {}).get("economics") or {}
+    if econ.get("recurring_revenue", 0) > econ.get("revenue_run_rate", 0):
+        errs.append(
+            "POSITION: recurring revenue is larger than the revenue run rate it is part of. "
+            "One of the two figures is wrong"
+        )
     if plan:
         by = {g["id"]: g for g in plan["goals"]}
         if len(by) != len(plan["goals"]):
@@ -151,6 +157,16 @@ def check_portfolios(core, plan, names, errs):
                 )
 
 
+def as_approved(core, d, pos):
+    """Approved by a person, and unchanged since: the file's hash is the one recorded when it was signed."""
+    if not (pos.get("approval") or {}).get("approved_by"):
+        return False
+    signed = [
+        e for e in core.read_record(d) if e["type"] == "document_approved" and e.get("doc") == "position"
+    ]
+    return bool(signed) and signed[-1].get("file_hash") == core.file_hash(os.path.join(d, "POSITION.json"))
+
+
 def check_constraint(core, d, errs):
     """When a stage of the chain is over capacity, work on that stage is comparable only by its
     yield per unit of the stage. An item there states the units it consumes, or that it adds capacity."""
@@ -166,6 +182,11 @@ def check_constraint(core, d, errs):
         return
     for it in pri["items"]:
         on_it = it.get("lever") == c["lever"] and not it.get("obligation")
+        if it.get("constraint_units") and not on_it:
+            errs.append(
+                f"PRIORITIES: '{it['id']}' states units of the constraint and is not on its lever "
+                f"({c['lever']}). Only work that consumes the constraint is ranked by its yield per unit"
+            )
         if on_it and not it.get("constraint_units") and not it.get("relieves_constraint"):
             errs.append(
                 f"PRIORITIES: '{it['id']}' works on the constraint ({c['stage']}). It must state the units of "
@@ -189,6 +210,11 @@ def check_alignment(core, d, by, errs):
     """Every priority item serves a goal, or says plainly that it does not."""
     for it in core.load(os.path.join(d, "PRIORITIES.json"))["items"]:
         s = it.get("serves")
+        if s == "obligation" and not it.get("obligation"):
+            errs.append(
+                f"PRIORITIES: '{it['id']}' serves an obligation and is not marked as one (obligation: true), "
+                "so it would be ranked and not scheduled first"
+            )
         if s is None and it.get("obligation") or s in by or s in UNALIGNED:
             continue
         errs.append(
@@ -228,7 +254,7 @@ def position(core, d):
     # has said it needs. Share of a market is one way to state a larger ambition.
     sustain = cost + econ.get("required_profit", 0) + econ.get("debt_service", 0)
     target = max(sustain, growth or 0)
-    net_month = (run - cost) / 12
+    net_month = (run - cost - econ.get("debt_service", 0)) / 12  # cash, after what lenders are owed
     runway = None if net_month >= 0 else round(econ.get("cash", 0) / -net_month, 1)
     floor = econ.get("runway_floor_months", 3)
     if runway is not None and runway < floor:
@@ -247,7 +273,7 @@ def position(core, d):
             "growth_needed_per_month": round((growth / run) ** (1 / months) - 1, 4),
         }
     out = {
-        "approved": bool((pos.get("approval") or {}).get("approved_by")),
+        "approved": as_approved(core, d, pos),
         "pace": pace,
         "mode": mode,
         "why": why,
@@ -427,33 +453,34 @@ def derived_inputs(core, d, item):
     advantage       the item's goal builds an advantage the approved position lists
     focus           the item adds capacity at the constraint, or adds work upstream of it
     entropy tax     the share of the owner's decision cap already waiting, halved
-    calibration     the proposer's realized value over forecast value, on three or more
-                    closed forecasts; applied in full below 1 and held at 1.3 above it
+    calibration     realized value over forecast value on the item's lever, once ten forecasts
+                    have closed there; shrunk toward 1 and never above it
     """
     sigs = answered_signals(core, d, item)
     pos = position(core, d)
     approved = bool(pos and pos["approved"])
+    # A figure a person states counts only with a second listed person behind it (core §5).
+    ok = core.confirmed(set(core.people(d)), item)
+    by = f"stated, confirmed by {item.get('scored_by')}"
     out = {}
-    if "customer_voice" in item:
-        out["customer_voice"] = (item["customer_voice"], "stated")
+    if "customer_voice" in item and ok:
+        out["customer_voice"] = (item["customer_voice"], by)
     else:
-        out["customer_voice"] = from_signals(sigs, "customer_voice", 1.5)
-    if "environment" in item:
-        out["market_force"] = (item["environment"], "stated")
-    elif item.get("urgency_per_week"):
-        # The cost of waiting is already in the item's value. A market signal would count it again.
+        out["customer_voice"] = from_signals(sigs, "customer_voice", 1.5, 1.0, 1.5)
+    if "environment" in item and ok:
+        out["market_force"] = (item["environment"], by)
+    else:
+        out["market_force"] = from_signals(sigs, "environment", 1.25, 0.5, 1.5)
+    if (item.get("urgency_per_week") or 0) > 0 and out["market_force"][0] > 1.0:
+        # The cost of waiting is already in the item's value. A tailwind would count it again.
         out["market_force"] = (1.0, "neutral: urgency is already counted in this item's value")
-    else:
-        out["market_force"] = from_signals(sigs, "environment", 1.25)
-    unapproved = "neutral: the position is not yet approved" if pos and not approved else "neutral"
+    unapproved = "neutral: the position is not approved as it stands" if pos and not approved else "neutral"
     out["advantage"] = advantage_of(core, d, item) if approved else (1.0, unapproved)
-    out["focus"] = focus_of(item, pos["constraint"]) if approved else (1.0, unapproved)
+    out["focus"] = focus_of(item, pos["constraint"], ok) if approved else (1.0, unapproved)
     out["entropy_tax"] = (
-        (item["entropy_tax"], "stated") if "entropy_tax" in item else owner_load(core, d, item)
+        (item["entropy_tax"], by) if "entropy_tax" in item and ok else owner_load(core, d, item)
     )
-    out["calibration"] = (
-        (item["calibration"], "stated") if "calibration" in item else track_record(core, d, item)
-    )
+    out["calibration"] = track_record(core, d, item)
     return out
 
 
@@ -466,20 +493,23 @@ def answered_signals(core, d, item):
     return [x for x in core.load(path)["signals"] if x["id"] in answers]
 
 
-def from_signals(sigs, moves, default):
-    """A signal outside its band moves the one dimension it is declared to move."""
-    v, why = 1.0, "neutral"
+def from_signals(sigs, moves, default, least, most):
+    """A signal outside its band moves the one dimension it is declared to move. Where an item answers
+    several, the most cautious applies, so a tailwind cannot erase a headwind."""
+    outside, why = [], "neutral"
     for sig in sigs:
         if sig.get("moves", "customer_voice") != moves or sig.get("reading") is None:
             continue
         band, r = sig.get("band") or {}, sig["reading"]
         low, high = band.get("low"), band.get("high")
         if (low is not None and r < low) or (high is not None and r > high):
-            v = max(0.5, min(1.5, sig.get("factor", default)))
-            why = f"signal {sig['id']} is outside its band"
+            outside.append((max(least, min(most, sig.get("factor", default))), sig["id"]))
         elif why == "neutral":
             why = f"signal {sig['id']} is inside its band"
-    return v, why
+    if not outside:
+        return 1.0, why
+    v, name = min(outside)
+    return v, f"signal {name} is outside its band"
 
 
 def advantage_of(core, d, item):
@@ -495,15 +525,16 @@ def advantage_of(core, d, item):
     return (1.3 if adv["kind"] == "structural" else 1.1), f"builds {adv['kind']} advantage '{adv['id']}'"
 
 
-def focus_of(item, c):
+def focus_of(item, c, ok):
     """After the theory of constraints. Work that adds capacity at the constraint raises what the whole
     chain produces. Work that consumes the constraint is ranked by its yield per unit, which its value
     already carries. Work upstream of the constraint adds to a queue that cannot get through."""
     if not c or not c["binding"]:
         return 1.0, "neutral"
-    if item.get("constraint_units"):  # stated units win: the constraint is counted once, in the value
+    on_it = item.get("lever") == c["lever"]
+    if item.get("constraint_units") and on_it and ok:  # counted once, in the item's value
         return 1.0, "neutral: the constraint is already counted in this item's value"
-    if item.get("relieves_constraint") and item.get("lever") == c["lever"]:
+    if item.get("relieves_constraint") and on_it and ok:
         return 1.5, f"adds capacity at the constraint ({c['stage']})"
     if item.get("lever") in c["upstream"]:
         return 0.75, f"adds work upstream of the constraint ({c['stage']})"
@@ -523,29 +554,35 @@ def owner_load(core, d, item):
     return tax, f"{waiting} of {cap} decisions already waiting on {owner}"
 
 
+ENOUGH_FORECASTS = 10
+
+
 def track_record(core, d, item):
-    """Applied in full on the way down, so a forecast inflated tenfold by someone whose forecasts
-    realize a tenth gains nothing. Never zero: a record alone stops no item."""
-    who = item.get("proposed_by")
+    """How forecasts on this lever have turned out. Kept by kind of work and never by person (core
+    R-PPL-3). It discounts a forecast only once ten have closed on the lever, is shrunk toward one,
+    and never raises a score, so chance and a few closures cannot move the list."""
+    lever = item.get("lever")
     pairs = [
         (e["forecast"], e["realized"])
-        for e in (core.read_record(d) if who else [])
-        if e["type"] == "forecast_closed" and e.get("proposed_by") == who and e.get("forecast")
+        for e in (core.read_record(d) if lever else [])
+        if e["type"] == "forecast_closed" and e.get("lever") == lever and e.get("forecast")
     ]
-    if len(pairs) < 3 or sum(f for f, _ in pairs) <= 0:
-        return 1.0, "neutral: fewer than three past forecasts to judge by"
-    ratio = sum(r for _, r in pairs) / sum(f for f, _ in pairs)
-    return (
-        round(max(0.05, min(1.3, ratio)), 3),
-        f"{who}'s last {len(pairs)} forecasts realized {ratio:.0%} of what was forecast",
-    )
+    forecast, realized, n = sum(f for f, _ in pairs), sum(r for _, r in pairs), len(pairs)
+    if not pairs or forecast <= 0:
+        return 1.0, "neutral: no closed forecasts on this lever yet"
+    count = f"{n} closed forecast{'s' if n != 1 else ''}"
+    said = f"{count} on {lever} realized {realized / forecast:.0%} of what was forecast"
+    if n < ENOUGH_FORECASTS:
+        return 1.0, f"neutral: {said}, and fewer than {ENOUGH_FORECASTS} cannot tell bias from chance"
+    # Shrunk toward one by as many forecasts again at par, and never above one.
+    prior = ENOUGH_FORECASTS * forecast / n
+    return round(min(1.0, (realized + prior) / (forecast + prior)), 3), said
 
 
 def cmd_close_forecast(core, a):
-    """When an item's outcome is known, record what was forecast and what was realized. This is
-    what calibration is computed from, so the figures cannot be typed in freely: the item is on
-    the priority list, the forecast and the proposer are the item's own, the person closing it is
-    not the proposer, and an item is closed once."""
+    """When an item's outcome is known, record what was forecast and what was realized, by lever.
+    The item is on the priority list, the forecast is the item's own, the person closing it is not
+    its proposer, and an item is closed once. The record keeps the lever and not the proposer."""
     d = a.dir
     core.person(d, a.by, "close a forecast")
     pri = core.load(os.path.join(d, "PRIORITIES.json"))
@@ -558,9 +595,15 @@ def cmd_close_forecast(core, a):
         core.fail("--realized is what the item brought: a finite number, zero or more")
     if any(e["type"] == "forecast_closed" and e.get("item") == a.item for e in core.read_record(d)):
         core.fail(f"the forecast for '{a.item}' is already closed")
-    forecast, who = it["contribution"], it["proposed_by"]
+    forecast = it["contribution"]
     e = core.append(
-        d, "forecast_closed", item=a.item, proposed_by=who, forecast=forecast, realized=a.realized, by=a.by
+        d,
+        "forecast_closed",
+        item=a.item,
+        lever=it.get("lever"),
+        forecast=forecast,
+        realized=a.realized,
+        by=a.by,
     )
     print(f"{e['id']}: {a.item}: forecast {forecast}, realized {a.realized}")
 
@@ -620,11 +663,15 @@ def order(core, d, first, ranked, parked):
         q.sort(key=lambda it: -(it.get("priority") or 0))
     out, taken = [], dict.fromkeys(PORTFOLIOS, 0)
     funded = [p for p in PORTFOLIOS if shares.get(p, 0) > 0]
+    passes = core.policy(d)["portfolio_pass_fraction"]
     while any(queues[p] for p in funded):
         # The next place goes to the portfolio that has had least for its share (Sainte-Lague). Only
-        # portfolios with work waiting take part, so an empty one does not distort the rest.
+        # portfolios with work waiting take part, so an empty one does not distort the rest. A share
+        # is a ceiling: a portfolio passes its turn while its best item is worth less than a stated
+        # fraction of the best item waiting anywhere, so a label cannot buy a place.
+        best = max(queues[p][0].get("priority") or 0 for p in funded if queues[p])
         behind = min(
-            (p for p in funded if queues[p]),
+            (p for p in funded if queues[p] and (queues[p][0].get("priority") or 0) >= passes * best),
             key=lambda p: ((taken[p] + 0.5) / shares[p], -shares[p]),
         )
         out.append(queues[behind].pop(0))

@@ -66,6 +66,9 @@ def append(d, type_, **fields):
             f"'{type_}' is not a declared kind of record entry. Declare it in "
             "schemas/record-types.json, or in the layer's RECORD_TYPES"
         )
+    taken = {"id", "ts", "type", "prev", "hash"} & set(fields)
+    if taken:  # the record sets these itself; a caller's value would be lost without a word
+        raise TypeError(f"a record entry cannot set {', '.join(sorted(taken))}")
     os.makedirs(os.path.dirname(record_path(d)), exist_ok=True)
     with open(record_path(d), "a+") as f:
         if fcntl:

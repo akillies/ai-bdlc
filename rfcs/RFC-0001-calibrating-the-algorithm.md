@@ -32,6 +32,14 @@ An adversarial review on 1 December 2026 led to corrections in version 0.6: shar
 6. **The position knows cash and runway only.** Receivables, payables and credit lines are not modelled.
 7. **Sensitivity.** Stated value varies far more than the adjustments, so a published sensitivity test should show how often an adjustment changes the order.
 
+A second review on 2 December 2026 led to further corrections: a stated figure needs a second listed person, forecasts are judged by lever on at least ten closures, yield on the constraint is compared without regard to the unit, a share of effort is a ceiling, cash is counted after debt, and an approval records the hash of what was signed. These points from it remain open.
+
+8. **What a forecast realized is typed in.** The person closing a forecast enters the figure. It should be taken from the outcomes recorded against the item, the item should be marked done first, and a closure should be correctable with a recorded reason.
+9. **A forecast can be changed before it closes.** The forecast is read from the list at closing. It should be fixed when the item first appears on a signed list, and an item that leaves the list with a forecast should be closed or written off.
+10. **Places are not effort.** The list has no measure of an item's size, so a share of places is only a proxy for a share of effort. An optional effort figure on each item would let the portfolios be interleaved on effort.
+11. **The discount upstream of the constraint is blunt.** It falls on any item on an upstream lever, including one that improves what reaches the constraint. It should fall only on work that adds volume there.
+12. **Smaller points.** A goal in a portfolio with no share deserves a flag. A firm with negative cash and a profit is told to sustain with no flag. An item's lane is not compared with its portfolio. Ties in the divisor sequence rest on floating-point equality.
+
 ## Effect on conformance
 
 R-DIR-12 and R-DIR-13 keep their wording. A requirement is added that every weight be stated in policy and that a change carry a reason.

@@ -415,7 +415,7 @@
     },
     "R-DIR-12": {
       "tests": [
-        "Direction.test_three_inputs_are_computed_from_the_record_unless_a_person_states_them",
+        "Direction.test_inputs_are_computed_from_the_record_and_forecasts_are_judged_by_lever_on_evidence",
         "Direction.test_work_aimed_at_an_overloaded_person_carries_a_tax",
         "Direction.test_the_score_weighs_customer_voice_entropy_and_calibration",
         "Direction.test_market_signals_move_the_list_and_each_lever_shows_its_return"

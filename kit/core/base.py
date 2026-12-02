@@ -39,7 +39,8 @@ DEFAULT_POLICY = {
     "cooldown_days_one_level": 14,
     "person_caught_window_days": 30,
     "team_judgment_bound": 0.3,
-    "horizon_weeks": 4,  # how long an item waits if it is not started now
+    "horizon_weeks": 4,  # how long an item waits if it is not started now; never more than a quarter
+    "portfolio_pass_fraction": 0.1,  # a portfolio passes its turn below this share of the best item waiting
     "review_max_age_days": 7,
     "stop_test_max_age_days": 90,
     "revalidation_days": 90,
@@ -208,6 +209,7 @@ def policy(d):
         p[k] = min(p[k], DEFAULT_POLICY[k])
     for k, v in DEFAULT_POLICY["min_days_at_level"].items():
         p["min_days_at_level"][k] = max(p["min_days_at_level"].get(k, v), v)
+    p["horizon_weeks"] = min(p["horizon_weeks"], 13)
     return p
 
 
