@@ -1,6 +1,10 @@
 # Research agenda
 
-Informative. What AI-BDLC must show with evidence, and how.
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative | 0.6 | 1 December 2026 |
+
+What AI-BDLC must show with evidence, and how.
 
 The framework makes design choices that evidence should confirm or correct. This agenda states each claim, the evidence that would support or refute it, and how to gather it. Results, including negative ones, will be published. The first round is exploratory: its purpose is to estimate effect sizes, so that later studies can be sized properly.
 

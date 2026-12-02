@@ -1,6 +1,11 @@
-# AI-BDLC
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.svg">
+  <img src="assets/wordmark-light.svg" alt="AI-BDLC. An open framework for running a business with people and AI agents." width="880">
+</picture>
 
-**An open framework for running a business with people and AI agents.**
+| Status | Version | Date | Licence | Tests |
+|:--|:--|:--|:--|:--|
+| First release | 0.6 | 1 December 2026 | [Apache 2.0](LICENSE) | [![tests](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml/badge.svg)](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml) |
 
 AI-BDLC (AI Business Development Lifecycle) gives every function of a business what software teams already have: tests for the work, autonomy that agents earn, and a named person who answers for each decision. Sales, finance, marketing, delivery and operations mostly have no test suite. This is one.
 
@@ -8,13 +13,27 @@ It turns on one rule. No agent acts alone in a kind of task until it has passed 
 
 Use it to set a business up to run with agents from the start, or to move an existing one over a kind of task at a time.
 
-Version 0.6, 1 December 2026. Written and maintained by [Alexander Kline](https://alexanderkline.com).
+| You are | Start here |
+|:--|:--|
+| An owner or executive | [Primer](spec/primer.md), ten minutes |
+| Implementing it | [Specification](spec/spec.md) and [kit](kit/README.md) |
+| Running AI-SDLC already | [Bridge](spec/ai-sdlc-bridge.md) |
+| An agent asked to set a business up | [AGENTS.md](AGENTS.md) |
+| Asking why | [Thesis](THESIS.md) |
 
-[![tests](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml/badge.svg)](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml) [![licence](https://img.shields.io/badge/licence-Apache%202.0-blue.svg)](LICENSE)
+Written and maintained by [Alexander Kline](https://alexanderkline.com).
 
-Owners: start with the [primer](spec/primer.md). Implementers: the [specification](spec/spec.md) and the [kit](kit/README.md). Agents: [AGENTS.md](AGENTS.md). The argument behind it is in the [thesis](THESIS.md).
+## Contents
 
----
+1. [See it work](#see-it-work)
+2. [What it describes](#what-it-describes)
+3. [What to expect](#what-to-expect)
+4. [Direction](#direction)
+5. [Alongside AI-SDLC](#alongside-ai-sdlc)
+6. [Documents](#documents)
+7. [Limits](#limits)
+8. [What is next](#what-is-next)
+9. [Status](#status)
 
 ## See it work
 
@@ -83,6 +102,7 @@ No assistant or model is needed to try it. To put an agent in the seat, connect 
 A business as a handful of connected parts: a one-page Compass that says why it exists and what it will refuse; one priority list across every function; a record of who decided what; a set of real cases that agent work must pass before it is trusted; a role map agents attach to; and a catalogue of what each agent may ask to do. "Business development" here means developing the business itself, across strategy, sales, delivery, operations, finance and people.
 
 ```mermaid
+%%{init: {'theme': 'neutral'}}%%
 flowchart TB
   C[Compass<br/>why, for whom, what we refuse] --> D[Direction<br/>position, targets, goals, shares]
   D --> L[One priority list]
@@ -97,13 +117,7 @@ flowchart TB
   A --> G
 ```
 
-| | |
-|---|---|
-| [THESIS.md](THESIS.md) | The argument, as a hypothesis with six dated ways to lose |
-| [spec/spec.md](spec/spec.md) | The specification. 68 requirements, each one tested, or attested in the record by a named person |
-| [spec/direction.md](spec/direction.md) | The Business Priority Algorithm. From why the business exists to what is done today, and what comes back. 20 tested requirements. Optional |
-| [spec/ai-sdlc-bridge.md](spec/ai-sdlc-bridge.md) | How it works alongside AI-SDLC, and where the two do not yet line up |
-| [kit/](kit/README.md) | A rules engine and an MCP server that apply the specification to a folder of plain files. It extends by packs, adapters and layers without a change to its core ([how](kit/EXTENDING.md)) |
+**Figure 1.** How the parts connect.
 
 It works for a services firm, a product company, or a business that is both. The kit's packs stack: the roles every business has, then one pack for each line of business, each with its own scarce resource and its own measures.
 
@@ -128,21 +142,30 @@ The core ranks this week's work. The direction layer says what the week is for. 
 
 AI-BDLC is an independent project. AI-SDLC has not reviewed or adopted any of it. Its author contributes to AI-SDLC and wrote the draft proposals there that this work builds on (RFC-0005, 0009, 0029 and 0032); the "executive layer" this framework offers a candidate for is described in one of those drafts, and is not part of AI-SDLC's specification.
 
-## Where to start
+## Documents
 
-| If you are | Read | Then |
-|---|---|---|
-| An owner or executive | [THESIS.md](THESIS.md), then the ten-minute [primer](spec/primer.md) | The [templates](templates/README.md): a Compass, a priority list and a weekly meeting need a word processor and about four hours in the first week |
-| Implementing it | [spec/spec.md](spec/spec.md), [kit/README.md](kit/README.md), [docs/implementation-paths.md](docs/implementation-paths.md) | [conformance/](conformance/README.md) for what an implementation must pass |
-| Already running AI-SDLC | [spec/ai-sdlc-bridge.md](spec/ai-sdlc-bridge.md) | [kit/adapters/](kit/adapters/README.md) |
-| An agent asked to set a business up | [AGENTS.md](AGENTS.md) | |
-| Wanting more depth | [extensions/](extensions/README.md) | Fuller treatments and proposals for later versions. Informative |
+**Table 1.** What is in this repository.
+
+| Document | What it is | Status |
+|:--|:--|:--|
+| [THESIS.md](THESIS.md) | The argument, with six dated ways to be shown wrong | Hypothesis |
+| [spec/spec.md](spec/spec.md) | The specification. 68 requirements, each tested, or attested in the record by a named person | Normative |
+| [spec/direction.md](spec/direction.md) | The Business Priority Algorithm. 20 tested requirements | Normative, optional |
+| [spec/ai-sdlc-bridge.md](spec/ai-sdlc-bridge.md) | How it works alongside AI-SDLC | Informative |
+| [spec/primer.md](spec/primer.md), [spec/glossary.md](spec/glossary.md) | The ten-minute version, and the terms | Informative |
+| [kit/](kit/README.md) | A rules engine and an MCP server. Extends by packs, adapters and layers ([how](kit/EXTENDING.md)) | Reference implementation |
+| [conformance/](conformance/README.md) | Fixtures, and the test or attestation behind every requirement | Normative |
+| [templates/](templates/README.md), [examples/](examples/README.md) | Paper forms for the first steps, and two worked examples | Informative |
+| [docs/](docs/guides/README.md) | Guides, [implementation paths](docs/implementation-paths.md), [references](docs/references.md), [research agenda](docs/research-agenda.md) | Informative |
+| [rfcs/](rfcs/README.md) | Eighteen draft proposals | Draft |
+
+The kit is standard-library Python and needs Linux, macOS or WSL. It applies the fixed rules of the specification within a stated trust model, and does not supply the agent or the connections to a business's systems.
 
 ## Limits
 
 Stated plainly, so nobody has to find them.
 
-- **One team, one machine.** The kit keeps a folder and a record on one computer. It does not yet serve a department working from many devices ([RFC-0015](extensions/rfcs/README.md)).
+- **One team, one machine.** The kit keeps a folder and a record on one computer. It does not yet serve a department working from many devices ([RFC-0015](rfcs/README.md)).
 - **It trusts the name it is given.** The kit applies rules. It does not sign anyone in or isolate an agent. Identity and isolation come from the platform it runs on ([kit trust model](kit/README.md), RFC-0005).
 - **No connections to your systems.** It does not read your accounting, client or support software. Figures are entered by a person or a program you write (RFC-0002).
 - **It does not supply the agent.** Any assistant or agent that speaks MCP, or can run a command, can sit in a seat.
@@ -151,11 +174,11 @@ Stated plainly, so nobody has to find them.
 
 ## What is next
 
-Eighteen draft proposals say what needs clarity or rework, from calibrating the algorithm's weights to operating at a few hundred people: [extensions/rfcs/](extensions/rfcs/README.md). Pick one to argue with.
+Eighteen draft proposals say what needs clarity or rework, from calibrating the algorithm's weights to operating at a few hundred people: [rfcs/](rfcs/README.md). Pick one to argue with.
 
 ## Status
 
-Version 0.6: a specification, a reference kit whose tests include the refusals, and a thesis that names what would show it wrong. It is going into use first at the author's own firm, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). The project has one maintainer, and issues are read weekly. Contributions and challenges are welcome ([CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md)). If you are using it, add yourself to the [adopters list](community/ADOPTERS.md).
+Version 0.6, 1 December 2026: a specification, a reference kit whose tests include the refusals, and a thesis that names what would show it wrong. It is going into use first at the author's own firm, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). The project has one maintainer, and issues are read weekly. Contributions and challenges are welcome ([CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md)). If you are using it, add yourself to the [adopters list](community/ADOPTERS.md).
 
 Nothing here is legal, tax, accounting, employment or financial advice. Statements about employment, privacy, records and the regulation of AI describe good practice in general terms. They are illustrative and dated, differ by country, and must be confirmed with qualified advisers for each jurisdiction. The kit is provided as is, under the licence, with no warranty.
 

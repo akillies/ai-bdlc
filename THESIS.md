@@ -1,6 +1,10 @@
 # Thesis
 
-Version 0.6, 1 December 2026. A hypothesis about where business is going, stated so that it can be tested.
+| Status | Version | Date |
+|:--|:--|:--|
+| Hypothesis | 0.6 | 1 December 2026 |
+
+A hypothesis about where business is going, stated so that it can be tested.
 
 ## A company is already a model
 
@@ -8,7 +12,7 @@ A partner reads a proposal and winces. Ask what is wrong with it and the answer 
 
 Strip a company down and what remains is a way of deciding.[^essay] A client asks for something, a competitor moves, the bank balance dips, and out the other side come proposals, prices, invoices and the occasional polite refusal. What makes the firm itself lives in between. Two accounting practices with the same software and the same qualifications are different companies because they decide differently, and their clients can tell.
 
-Michael Polanyi's line was that we know more than we can tell, and anyone who has run a business can confirm it.
+Polanyi's (1966) line was that we know more than we can tell, and anyone who has run a business can confirm it.
 
 For as long as people did the work, this was tolerable. The knowing and the doing happened in the same head, so nobody had to explain the wince. The person who felt it was the person holding the pen.
 
@@ -63,6 +67,8 @@ So a business adopting the framework says in advance how it will treat the roles
 
 ## The open question
 
-If a company's way of deciding can be written down well enough for agents to carry it, it can be copied, sold and inherited. Coase asked in 1937 why firms exist, and answered that organizing work inside one was cheaper than buying it outside. That arithmetic is being redone. Where does a firm end once its judgment is portable, and who owns what it knows?
+If a company's way of deciding can be written down well enough for agents to carry it, it can be copied, sold and inherited. Coase (1937) asked why firms exist, and answered that organizing work inside one was cheaper than buying it outside. That arithmetic is being redone. Where does a firm end once its judgment is portable, and who owns what it knows?
 
-[^essay]: Alexander Kline, "The Company Is the Model", The Boundary Layer, 10 March 2026. https://alexanderkline.substack.com/p/the-company-is-the-model. This thesis extends that essay, and revises it on the place of people.
+[^essay]: Kline, A. (2026, March 10). The company is the model. *The Boundary Layer*. https://alexanderkline.substack.com/p/the-company-is-the-model. This thesis extends that essay, and revises it on the place of people.
+
+Full references are in [docs/references.md](docs/references.md).

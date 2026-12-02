@@ -6,8 +6,8 @@ How the kit plugs into agent harnesses and hosted deployments. The rule is the s
 
 | Folder | Use |
 |---|---|
-| [mcp/](mcp/) | Client configurations for a seat and for a person |
-| [claude-code/](claude-code/) | A pre-tool hook that asks the gate before any tool call |
+| [mcp/](mcp) | Client configurations for a seat and for a person |
+| [claude-code/](claude-code) | A pre-tool hook that asks the gate before any tool call |
 | [ai-sdlc/](ai-sdlc/README.md) | Work items to AI-SDLC backlog tasks and back; the record as an AI-SDLC audit chain |
 | [policy/](policy/README.md) | The folder's rules as a decision table for any policy engine, and as illustrative Cedar |
 

@@ -1,5 +1,9 @@
 # References
 
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative | 0.6 | 1 December 2026 |
+
 Sources for statements about the outside world. Each was checked on 2026-12-01 unless another date is given. Corrections are welcome as issues.
 
 ## Frameworks and standards
@@ -46,13 +50,21 @@ Background the author has read. No sentence in the core documents rests on these
 
 ## Ideas the thesis draws on
 
-- Michael Polanyi, *The Tacit Dimension* (1966).
-- W. Ross Ashby, *An Introduction to Cybernetics* (1956).
-- Stafford Beer, *Brain of the Firm* (1972).
-- Ajay Agrawal, Joshua Gans and Avi Goldfarb, *Prediction Machines* (2018).
-- Ronald Coase, "The Nature of the Firm", *Economica* (1937).
-- Eliyahu Goldratt, *The Goal* (1984).
-- Donald Reinertsen, *The Principles of Product Development Flow* (2009).
+Agrawal, A., Gans, J., & Goldfarb, A. (2018). *Prediction machines: The simple economics of artificial intelligence*. Harvard Business Review Press.
+
+Ashby, W. R. (1956). *An introduction to cybernetics*. Chapman & Hall.
+
+Beer, S. (1972). *Brain of the firm*. Allen Lane.
+
+Coase, R. H. (1937). The nature of the firm. *Economica, 4*(16), 386-405.
+
+Goldratt, E. M., & Cox, J. (1984). *The goal: A process of ongoing improvement*. North River Press.
+
+Kline, A. (2026, March 10). The company is the model. *The Boundary Layer*. https://alexanderkline.substack.com/p/the-company-is-the-model
+
+Polanyi, M. (1966). *The tacit dimension*. Doubleday.
+
+Reinertsen, D. G. (2009). *The principles of product development flow: Second generation lean product development*. Celeritas.
 
 ## Neighbouring work
 

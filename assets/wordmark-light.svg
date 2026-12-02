@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="150" viewBox="0 0 880 150" role="img" aria-label="AI-BDLC. An open framework for running a business with people and AI agents.">
+  <rect x="0" y="23" width="33" height="33" fill="#D52B1E"/>
+  <text x="50" y="56" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="46" font-weight="700" letter-spacing="-0.5" fill="#111111">AI-BDLC</text>
+  <text x="872" y="56" text-anchor="end" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" letter-spacing="1.5" fill="#6B6B6B">VERSION 0.6</text>
+  <rect x="0" y="78" width="880" height="1" fill="#111111"/>
+  <text x="0" y="108" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#111111">An open framework for running a business with people and AI agents.</text>
+  <text x="0" y="134" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" letter-spacing="1.5" fill="#6B6B6B">TESTS · EARNED AUTONOMY · NAMED ACCOUNTABILITY</text>
+</svg>

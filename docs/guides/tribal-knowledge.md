@@ -1,10 +1,12 @@
 # Tribal knowledge
 
-> **Extension.** Informative. Not part of the core specification ([spec/spec.md](../spec/spec.md)). A fuller treatment or a proposal for a later version. Where it says MUST, read it as what a later version may require, and not as a conformance requirement today.
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative guide | 0.6 | 1 December 2026 |
+
+Practical guidance that goes with the specification. The requirements that bind are in [spec/spec.md](../../spec/spec.md).
 
 > Not legal advice. This section describes good practice in general terms. Duties under employment, privacy and other law differ by country and change. Confirm what applies to you with qualified advisers.
-
-Informative. An earlier, fuller treatment of this subject. The requirements that bind are in [spec/spec.md](../spec/spec.md); where this document differs, the specification governs.
 
 ## 1. What it is and why it comes first
 
@@ -50,15 +52,15 @@ Informative. No single method works. A business SHOULD use several.
 ## 5. The people who hold it
 
 1. Capturing someone's knowledge MUST be done with them and with their informed agreement. They MUST be told beforehand what it will be used for, including that agents will work from it, and they MUST be able to see, correct and add to what was recorded.
-2. The contribution MUST be credited to its holder in the company memory, and recognised in how the person is assessed and rewarded. Teaching the business what you know is work. How captured know-how is owned and kept confidential is a matter of employment contract and law, and SHOULD be settled, with advice, and with staff or their representatives, before capture starts. Capture also processes personal data about the people involved.
-3. A business MUST NOT treat captured knowledge as grounds for removing the person who gave it (see [people.md](people.md)). A business that does will capture nothing afterwards, because nobody will tell it anything.
+2. The contribution MUST be credited to its holder in the company memory, and recognized in how the person is assessed and rewarded. Teaching the business what you know is work. How captured know-how is owned and kept confidential is a matter of employment contract and law, and SHOULD be settled, with advice, and with staff or their representatives, before capture starts. Capture also processes personal data about the people involved.
+3. A business MUST NOT treat captured knowledge as grounds for removing the person who gave it (see [the specification](../../spec/spec.md)). A business that does will capture nothing afterwards, because nobody will tell it anything.
 4. Some knowledge is personal, or concerns other people. Privacy classes apply (see [security-and-privacy.md](security-and-privacy.md)), and holders MAY decline to record things about individuals.
 
 ## 6. Keeping it alive
 
 1. Captured knowledge goes stale. Each entry SHOULD have an owner and a review date, and SHOULD be re-confirmed when the conditions it describes change.
 2. Knowledge that only one person can confirm remains a risk even when written. The register SHOULD show how many people can vouch for each critical entry.
-3. Writing knowledge down does not replace the people who hold it. Judgment at the edge (see [evaluations.md](evaluations.md) §6) depends on people who still know why, and who go on learning what has not been written yet.
+3. Writing knowledge down does not replace the people who hold it. Judgment at the edge (see [the specification](../../spec/spec.md)) depends on people who still know why, and who go on learning what has not been written yet.
 
 ## 7. Measures
 

@@ -1,5 +1,9 @@
 # Contributing
 
+| Status | Version | Date |
+|:--|:--|:--|
+| Policy | 0.6 | 1 December 2026 |
+
 This project has one maintainer. Issues and proposals are read weekly. Questions about using the framework go to Discussions, where others can answer them too.
 
 AI-BDLC is an open specification. Contributions are welcome from owners, operators, implementers, researchers and people who work alongside agents.
@@ -19,7 +23,7 @@ AI-BDLC is an open specification. Contributions are welcome from owners, operato
 
 A change to anything marked MUST, SHOULD or MAY, to a principle in the Charter, or to a part shared with AI-SDLC goes through an RFC.
 
-1. Copy [the RFC template](extensions/rfcs/RFC-0000-template.md) to a new numbered file.
+1. Copy [the RFC template](rfcs/RFC-0000-template.md) to a new numbered file.
 2. State the problem, the proposal, the alternatives considered, the effect on conformance, and the effect on [spec/ai-sdlc-bridge.md](spec/ai-sdlc-bridge.md) if any.
 3. Open a pull request. Discussion happens there.
 4. The maintainer accepts, asks for changes or declines, with reasons recorded on the pull request.

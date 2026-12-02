@@ -1,0 +1,15 @@
+# Guides
+
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative | 0.6 | 1 December 2026 |
+
+Practical guidance that goes with the specification. The requirements that bind are in [spec/spec.md](../../spec/spec.md) and [spec/direction.md](../../spec/direction.md).
+
+| Guide | For |
+|---|---|
+| [pathway.md](pathway.md) | The stages from a business that lives in its owner's head to one that runs from what it has written down |
+| [tribal-knowledge.md](tribal-knowledge.md) | Getting what people know out of their heads and onto the record, with their consent |
+| [change.md](change.md) | The work with people: what to say and do before and as agents take on tasks |
+| [situations.md](situations.md) | Nine situations every business meets, and which parts of the framework apply |
+| [security-and-privacy.md](security-and-privacy.md) | Data classes, untrusted input, outbound rules and a threat model |

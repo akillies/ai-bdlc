@@ -1,8 +1,12 @@
 # Working with AI-SDLC
 
-Informative. Where this document says MUST, the requirement is a condition of AI-BDLC conformance for a business that runs both. Nothing here changes AI-SDLC or places a requirement on it. Where a clean fit would need a change in AI-SDLC, that is a proposal for its own process (§8).
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative | 0.6 | 1 December 2026 |
 
-Statements about AI-SDLC were checked against its main branch at commit 1b3bb0d on 2026-11-30. That project moves daily, and this document is re-checked at each release ([RFC-0009](../extensions/rfcs/README.md)).
+Where this document says MUST, the requirement is a condition of AI-BDLC conformance for a business that runs both. Nothing here changes AI-SDLC or places a requirement on it. Where a clean fit would need a change in AI-SDLC, that is a proposal for its own process (§8).
+
+Statements about AI-SDLC were checked against its main branch at commit 1b3bb0d on 2026-11-30. That project moves daily, and this document is re-checked at each release ([RFC-0009](../rfcs/README.md)).
 
 ## 1. Two frames
 

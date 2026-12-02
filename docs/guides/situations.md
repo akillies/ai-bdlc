@@ -1,6 +1,10 @@
 # Situations every business meets
 
-> **Extension.** Informative. Not part of the core specification ([spec/spec.md](../spec/spec.md)). A fuller treatment or a proposal for a later version. Where it says MUST, read it as what a later version may require, and not as a conformance requirement today.
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative guide | 0.6 | 1 December 2026 |
+
+Practical guidance that goes with the specification. The requirements that bind are in [spec/spec.md](../../spec/spec.md).
 
 Informative. Nine situations that recur in any firm, with the parts of the framework that apply. Each is a starting playbook to be adapted and approved, and each ends with a person deciding.
 
@@ -8,13 +12,13 @@ Informative. Nine situations that recur in any firm, with the parts of the frame
 
 1. Any seat working on that client's account pauses outbound actions for that client. The gate holds them for the account owner.
 2. One person owns the response: the account owner in the role map, or the person they report to if the complaint concerns them.
-3. A credit, refund or concession is a commitment. No seat makes one at any level ([checkpoints-and-autonomy.md](checkpoints-and-autonomy.md) §6.5).
+3. A credit, refund or concession is a commitment. No seat makes one at any level ([the specification](../../spec/spec.md)).
 4. The seat prepares the history: what was promised, what was delivered, every contact, from the record.
 5. Afterwards the cause is recorded, the trust account is updated from what the client does next, and the case joins the relevant evaluation set.
 
 ## 2. A key person leaves
 
-1. Their seats pass to the named deputy or pause ([accountability-and-continuity.md](accountability-and-continuity.md) §2).
+1. Their seats pass to the named deputy or pause ([the specification](../../spec/spec.md)).
 2. The critical knowledge register shows which roles lose their only holder ([tribal-knowledge.md](tribal-knowledge.md) §3). Capture starts on the day notice is given, with the person's agreement.
 3. Each client relationship is handed to a named person in a conversation the client is part of. A seat prepares the briefing. It does not make the introduction.
 4. Evaluation sets they owned are reassigned before they support another promotion.
@@ -29,7 +33,7 @@ Informative. Nine situations that recur in any firm, with the parts of the frame
 ## 4. Two commitments collide
 
 1. The seat that notices stops the affected work and states both commitments, to whom each was made, and what each would cost to move.
-2. A contractual obligation outranks an informal one ([priority.md](priority.md) §7).
+2. A contractual obligation outranks an informal one ([the specification](../../spec/spec.md)).
 3. The person both account owners report to decides. The account owner of the client who waits makes that call personally.
 4. A collision that recurs is a capacity or sales problem, and goes to the weekly meeting as one.
 
@@ -42,7 +46,7 @@ Informative. Nine situations that recur in any firm, with the parts of the frame
 
 ## 6. No time tracking
 
-1. The business runs the tiered list ([priority.md](priority.md) §7). It does not estimate hours it has not recorded.
+1. The business runs the tiered list ([the specification](../../spec/spec.md)). It does not estimate hours it has not recorded.
 2. Capacity is stated in whole units a person can judge: this week we can start one large thing and two small ones.
 3. Return on a seat is measured by what can be counted without timesheets: items handled, days to payment, complaints.
 4. Four weeks of simple tracking, by category of work, is enough to start calculating capacity.

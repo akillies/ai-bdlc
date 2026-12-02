@@ -1,12 +1,16 @@
 # AI-BDLC Specification
 
-Version 0.6, 1 December 2026. The core. Every requirement here is either tested by the conformance tests or attested by a named person in the record.
+| Status | Version | Date |
+|:--|:--|:--|
+| Normative | 0.6 | 1 December 2026 |
+
+The core. Every requirement here is either tested by the conformance tests or attested by a named person in the record.
 
 ## 1. Introduction and conventions
 
 ### 1.1 Purpose
 
-This document defines the resources that describe a business to the agents working in it, the rules that decide what an agent may do, and the record that shows what happened. It is the one normative document. The [primer](primer.md) introduces it for an owner, the [glossary](glossary.md) defines its terms, and [ai-sdlc-bridge.md](ai-sdlc-bridge.md) sets out how it works alongside AI-SDLC. Material in [extensions/](../extensions/README.md) is informative.
+This document defines the resources that describe a business to the agents working in it, the rules that decide what an agent may do, and the record that shows what happened. It is the one normative document. The [primer](primer.md) introduces it for an owner, the [glossary](glossary.md) defines its terms, and [ai-sdlc-bridge.md](ai-sdlc-bridge.md) sets out how it works alongside AI-SDLC. Guides and RFCs are informative.
 
 ### 1.2 Notation
 
@@ -24,6 +28,8 @@ Informative. A company is a way of deciding: a compression of its decisions, pro
 
 AI-BDLC is the middleware between a company and that model. It holds the core model in a legible form, exposes functions only through a gate, and keeps the evidence that decides how far each agent is trusted.
 
+**Table 1.** What a company needs and where it lives in this specification
+
 | What the company needs | Where it lives in this specification |
 |---|---|
 | Training data: decisions, processes, institutional memory | The record (§9), lessons and working knowledge (§10), evaluation cases (§7) |
@@ -39,7 +45,9 @@ Evaluation cases held back for testing are never training data (R-EVL-2). A busi
 
 ## 3. Resource model
 
-A business is described by resources: plain files in one folder, each with a schema in [kit/schemas/](../kit/schemas/).
+A business is described by resources: plain files in one folder, each with a schema in [kit/schemas/](../kit/schemas).
+
+**Table 2.** Resources
 
 | Resource | File | Carries a person's approval |
 |---|---|---|
@@ -147,6 +155,8 @@ A category with no evaluation set stays at drafting. In a small firm most catego
 
 Autonomy is held per seat and per task category. The four level names are AI-SDLC's. The rules are this specification's ([bridge](ai-sdlc-bridge.md) §2).
 
+**Table 3.** Autonomy levels
+
 | Level | Name | The seat may | Suggested minimum time |
 |---|---|---|---|
 | 0 | Observer | Produce output for comparison in its own workspace. Nothing is acted on | 14 days |
@@ -162,6 +172,8 @@ No level permits setting a price, granting a discount, signing a contract, appro
 ### 8.2 The gate
 
 Every proposed action passes a gate that runs outside the agent. It answers allow, shadow (Level 0: workspace only), needs approval, a person leads, a person does this, paused, or deny.
+
+**Table 4.** Routing by stakes
 
 | Stakes | Strategy |
 |---|---|
@@ -185,6 +197,8 @@ Every proposed action passes a gate that runs outside the agent. It answers allo
 ### 8.4 Promotion
 
 - **R-AUT-11 (T).** Moving a seat up one level in a category MUST satisfy all of the following at once:
+
+**Table 5.** Promotion criteria
 
 | Criterion | Suggested figure |
 |---|---|
@@ -211,6 +225,8 @@ With small samples a raw rate overstates confidence. At the suggested bound, pro
 ### 8.5 Demotion
 
 - **R-AUT-15 (T).** Demotion MUST be automatic on these triggers:
+
+**Table 6.** Demotion triggers
 
 | Trigger | Effect |
 |---|---|
@@ -306,14 +322,18 @@ The kit serves these over the Model Context Protocol, with a pre-tool hook, an A
 
 ### 14.1 Of an implementation
 
+**Table 7.** Conformance levels of an implementation
+
 | Level | Requirement |
 |---|---|
-| Core | Accepts every valid fixture and rejects every invalid fixture in [conformance/fixtures/](../conformance/fixtures/), and passes the tests for §3 to §9 |
+| Core | Accepts every valid fixture and rejects every invalid fixture in [conformance/fixtures/](../conformance/fixtures), and passes the tests for §3 to §9 |
 | Full | Core, and passes every test listed in [conformance/requirements.json](../conformance/requirements.json) |
 
 An implementation MUST state which level it meets and which version of this specification. The kit meets Full, within the trust model in its README: it applies these rules, and the platform supplies identity and isolation.
 
 ### 14.2 Of a business
+
+**Table 8.** Adoption levels of a business
 
 | Adoption level | The business has |
 |---|---|
@@ -328,4 +348,4 @@ Adoption levels are self-declared. They are not a statement of compliance with a
 
 A **pack** is one file of roles, routines, task categories and kinds for one layer of a business. A common pack carries the roles every business has. A line pack carries one line's. A business MAY write its own.
 
-Everything in [extensions/](../extensions/README.md) is informative: fuller treatments of the sections above, and proposals for later versions on regulated work, dealings between firms, scale, adoption, recurring situations, the human interface and more. A proposal enters this document only with a test or an attestation.
+The guides in [docs/guides/](../docs/guides/README.md) are informative. Proposed changes are RFCs in [rfcs/](../rfcs/README.md). A proposal enters this document only with a test or an attestation.

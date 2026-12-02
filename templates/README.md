@@ -1,5 +1,9 @@
 # Templates
 
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative | 0.6 | 1 December 2026 |
+
 A starter kit for a business that wants to begin this week without outside help. Copy the files, fill them in, and keep them where your team and your agents can read them.
 
 | Template | Use it to | Time |

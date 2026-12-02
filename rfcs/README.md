@@ -1,6 +1,6 @@
 # RFCs
 
-Proposed changes to normative requirements. See [../../CONTRIBUTING.md](../../CONTRIBUTING.md) for the process and [RFC-0000-template.md](RFC-0000-template.md) for the format.
+Proposed changes to normative requirements. See [../../CONTRIBUTING.md](../CONTRIBUTING.md) for the process and [RFC-0000-template.md](RFC-0000-template.md) for the format.
 
 No RFCs have been filed yet.
 
@@ -16,7 +16,7 @@ Each names something in version 0.6 that needs clarity or rework. They are draft
 | [RFC-0004](RFC-0004-evaluation-cases-gathered-from-live-corrections.md) | Evaluation cases gathered from live corrections | Draft |
 | [RFC-0005](RFC-0005-identity-authentication-and-operation-across-mac.md) | Identity, authentication and operation across machines | Draft |
 | [RFC-0006](RFC-0006-the-controls-surface-levers-and-the-hud.md) | The controls surface: levers and the HUD | Draft |
-| [RFC-0007](RFC-0007-repository-layout-the-extensions-folder-and-lice.md) | Repository layout, the extensions folder and licensing | Draft |
+| [RFC-0007](RFC-0007-repository-layout-and-licensing.md) | Repository layout and licensing | Draft |
 | [RFC-0008](RFC-0008-conformance-depth-and-an-independent-suite.md) | Conformance depth and an independent suite | Draft |
 | [RFC-0009](RFC-0009-keeping-step-with-ai-sdlc.md) | Keeping step with AI-SDLC | Draft |
 | [RFC-0010](RFC-0010-neighbours-crosswalks-and-market-claims.md) | Neighbours, crosswalks and market claims | Draft |

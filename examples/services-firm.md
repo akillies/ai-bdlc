@@ -1,5 +1,9 @@
 # Worked example: a ten-person advisory firm
 
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative, fictional | 0.6 | 1 December 2026 |
+
 In plain terms: a ten-person firm writes its one page, ranks its work, and hands one routine job (chasing overdue invoices) to an agent over five months, with a person approving every message until the record shows the agent can be trusted with first reminders. The first year roughly breaks even, and the second returns about $4,850 on the upkeep assumed here, or close to nothing if upkeep runs at the higher figure given below. A firm starting out should use the simple tiered list in the templates and ignore the scoring shown here until it has the records to support it.
 
 Informative. The firm, its clients and every figure below are fictional. The numbers show how the parts fit together. They are not results.

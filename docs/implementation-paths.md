@@ -1,6 +1,10 @@
 # Implementation paths: what it takes to run
 
-Informative. Products and their status as understood on 2026-12-01, from the vendors' own documentation and announcements listed at the end. This field moves monthly. Check each item before building on it.
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative | 0.6 | 1 December 2026 |
+
+Products and their status as understood on 2026-12-01, from the vendors' own documentation and announcements listed at the end. This field moves monthly. Check each item before building on it.
 
 ## What this repository is, and what it leaves to you
 
@@ -10,7 +14,7 @@ It does not supply a running agent, connections to your systems, a place for peo
 
 ## The eight hooks and who sells them
 
-| Hook ([implementation](../extensions/implementation.md) §1) | What now exists to carry it |
+| Hook (implementation) | What now exists to carry it |
 |---|---|
 | 1. Identity for seats | Agent identities in corporate directories (Microsoft Entra Agent ID), per-agent credentials and consent in agent platforms (Amazon Bedrock AgentCore Identity), enterprise-managed authorization, an official extension to the Model Context Protocol |
 | 2. Systems of record | Vendor-hosted MCP servers for common business systems: Google Workspace, Slack, QuickBooks, Xero, HubSpot. Data platforms expose governed tables and functions as managed MCP servers (Databricks with Unity Catalog) |
@@ -110,7 +114,7 @@ An enterprise already has an authoritative system for most of what this framewor
 
 - Writing the Compass, the standards and the role packs. No platform does this, and it is most of the value.
 - Deciding the first task categories, and collecting real cases for them.
-- The work with people in [change](../extensions/change.md).
+- The work with people in [change](guides/change.md).
 - Keeping one source of truth when policy lives in a platform. Policy export exists to solve that.
 
 ## Sources, as read on 2026-12-01

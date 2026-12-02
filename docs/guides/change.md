@@ -1,16 +1,18 @@
 # Adoption: the work with people
 
-> **Extension.** Informative. Not part of the core specification ([spec/spec.md](../spec/spec.md)). A fuller treatment or a proposal for a later version. Where it says MUST, read it as what a later version may require, and not as a conformance requirement today.
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative guide | 0.6 | 1 December 2026 |
+
+Practical guidance that goes with the specification. The requirements that bind are in [spec/spec.md](../../spec/spec.md).
 
 > Not legal advice. This section describes good practice in general terms. Duties under employment, privacy and other law differ by country and change. Confirm what applies to you with qualified advisers.
-
-Informative. An earlier, fuller treatment of this subject. The requirements that bind are in [spec/spec.md](../spec/spec.md); where this document differs, the specification governs.
 
 ## 1. The idea
 
 Informative. The parts of this framework can be installed in weeks. Whether they are used is decided by people: the owner who has to write down what the business will refuse, the manager whose team's routine is about to be drafted by a seat, the experienced person asked to say out loud what they know. Most programmes of this kind that fail do so here, with working technology that nobody trusts.
 
-This section sets out the work with people that runs beside every phase in [implementation.md](implementation.md) §4. It draws on established change practice and does not replace it.
+This section sets out the work with people that runs beside every phase in [the specification](../../spec/spec.md) It draws on established change practice and does not replace it.
 
 ## 2. Before the first seat observes live work
 
@@ -18,8 +20,8 @@ A business MUST have done the following before any seat reads work that people d
 
 1. **Named a sponsor** who holds the Compass and can commit time and money, and in a business of more than one team, a group of managers who will carry the change in their own areas.
 2. **Mapped who is affected**, by role: whose routine changes, who will review, who will be asked for their knowledge, who is worried and why.
-3. **Said what it intends for roles that change** (see [people.md](people.md) §2), in plain words, before people hear it another way.
-4. **Completed the privacy assessment and any consultation required** (see [people.md](people.md) §1). The schedule follows these.
+3. **Said what it intends for roles that change** (see [the specification](../../spec/spec.md)), in plain words, before people hear it another way.
+4. **Completed the privacy assessment and any consultation required** (see [the specification](../../spec/spec.md)). The schedule follows these.
 5. **Told everyone what will be recorded and what it will never be used for.**
 
 ## 3. As each function starts
@@ -42,7 +44,7 @@ Use of the framework is measured beside its results.
 | Overrides, with their reasons | Where the rules do not fit the work | Overrides with no reason given |
 | A short regular question to staff on trust and workload | Whether people believe what they were told | Response rate |
 
-These are measures of the programme. They are subject to the limits on individual data in [people.md](people.md) §1.
+These are measures of the programme. They are subject to the limits on individual data in [the specification](../../spec/spec.md)
 
 ## 5. When it is not working
 
@@ -52,4 +54,4 @@ These are measures of the programme. They are subject to the limits on individua
 
 ## 6. Proportion
 
-Informative. In a firm of ten, this is a conversation over lunch, repeated, and a promise the owner keeps. In an enterprise it is a programme with its own lead, working through the organisation's existing change, communications and employee-relations functions. The requirements in §2 hold at every size.
+Informative. In a firm of ten, this is a conversation over lunch, repeated, and a promise the owner keeps. In an enterprise it is a programme with its own lead, working through the organization's existing change, communications and employee-relations functions. The requirements in §2 hold at every size.

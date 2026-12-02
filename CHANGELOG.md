@@ -12,4 +12,4 @@ First public release.
 - A reference kit in standard-library Python: a rules engine, an MCP server for agent seats and for people, a Claude Code hook, policy and AI-SDLC adapters, and packs for common roles and four lines of business.
 - Three ways to extend the kit without changing its core: packs, adapters and layers (`kit/EXTENDING.md`). Each business folder states its specification version and can be migrated.
 - Conformance fixtures and a requirement-to-test mapping, with a check that the specification and the mapping agree.
-- A thesis with six dated ways to be shown wrong, a primer, templates, a worked example, and an informative extensions folder.
+- A thesis with six dated ways to be shown wrong, a primer, templates, two worked examples, five practical guides and 18 draft RFCs.

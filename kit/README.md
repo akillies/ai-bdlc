@@ -1,5 +1,9 @@
 # The kit
 
+| Status | Version | Date |
+|:--|:--|:--|
+| Reference implementation | 0.6 | 1 December 2026 |
+
 The specification in a form that runs. Standard-library Python with no dependencies: a rules engine, an MCP server, stackable packs that lay down a business, adapters, and tests. It works on a folder of plain files, so it runs on a laptop, a small server or inside any agent harness.
 
 ```
@@ -64,13 +68,13 @@ Documents: `compass`, `boundaries`, `priorities`, `lines`, `role-map`, `policy`,
 | A seat | `--seat finance-seat` | `orientation`, `list_actions`, `request_action`, `my_status`, `ask_person`, `propose_lesson`, `report_run` |
 | A person | `--person "Mara Okafor"` | `brief`, `decide`, `answer_question`, `lessons`, `decide_lesson`, `get_document`, `put_document`, `sign_document`, `record_evidence`, `record_evaluation`, `record_second_opinion`, `trust`, `approve_promotion`, `levers`, `set_lever`, `stop`, `acknowledge`, `priorities`, `conformance`, `watch`, `send_to_engineering`, `record_from_engineering` |
 
-A seat is offered no tool that approves, promotes, signs or moves a lever. What a seat can write is limited and marked: questions and proposed lessons, which reach a person as text in square brackets labelled as written by the seat and unverified, and its own report of tokens used. Example client configurations are in [adapters/mcp/](adapters/mcp/).
+A seat is offered no tool that approves, promotes, signs or moves a lever. What a seat can write is limited and marked: questions and proposed lessons, which reach a person as text in square brackets labelled as written by the seat and unverified, and its own report of tokens used. Example client configurations are in [adapters/mcp/](adapters/mcp).
 
 **How a seat works.** It calls `orientation` first. Before anything that changes something or leaves the business, it calls `request_action` with the name of an action and exactly what it intends to do. The action must be in the seat's catalogue, `actions/<seat>.json`, which a person writes: each entry fixes the task category, reach, reversibility, stakes and whether the case is inside evaluation coverage. The seat names an action and never supplies those. Its arguments are hashed and shown to the approver in full, and arguments too long to show in full are refused.
 
 **How a person works.** `brief` shows what is waiting, with the full content of each action and its hash. `decide` approves, edits or rejects, and a reason becomes a proposed lesson. Seats bring questions with `ask_person`, and `answer_question` closes them. This covers the daily loop from the assistant a person already uses. Setting a business up, adding people and seats, and verifying the record are command-line steps.
 
-**What MCP alone does not do.** A seat that calls `request_action` and then acts through some other tool is being asked to obey the answer. To make that binding, gate the other tools as well: the hook in [adapters/claude-code/](adapters/claude-code/) matches any tool by name and by argument, including another server's tools, and a platform's MCP gateway can do the same from the [policy export](adapters/policy/).
+**What MCP alone does not do.** A seat that calls `request_action` and then acts through some other tool is being asked to obey the answer. To make that binding, gate the other tools as well: the hook in [adapters/claude-code/](adapters/claude-code) matches any tool by name and by argument, including another server's tools, and a platform's MCP gateway can do the same from the [policy export](adapters/policy).
 
 ## Operating a seat
 
@@ -163,10 +167,10 @@ When a person edits, rewrites or rejects a seat's work and says why, or answers 
 
 | Adapter | What it does |
 |---|---|
-| [adapters/mcp/](adapters/mcp/) | Example client configurations for a seat and for a person |
-| [adapters/claude-code/](adapters/claude-code/) | A pre-tool hook that asks the gate before any tool call, matching by tool, path, exact command or argument |
-| [adapters/ai-sdlc/](adapters/ai-sdlc/) | Turns a work item sent with `to-engineering` into an AI-SDLC backlog task and reads its state back; exports the record as an AI-SDLC audit chain and verifies one |
-| [adapters/policy/](adapters/policy/) | Exports the folder's rules as a plain decision table any policy engine can load, and as illustrative Cedar |
+| [adapters/mcp/](adapters/mcp) | Example client configurations for a seat and for a person |
+| [adapters/claude-code/](adapters/claude-code) | A pre-tool hook that asks the gate before any tool call, matching by tool, path, exact command or argument |
+| [adapters/ai-sdlc/](adapters/ai-sdlc) | Turns a work item sent with `to-engineering` into an AI-SDLC backlog task and reads its state back; exports the record as an AI-SDLC audit chain and verifies one |
+| [adapters/policy/](adapters/policy) | Exports the folder's rules as a plain decision table any policy engine can load, and as illustrative Cedar |
 
 ## Trust model
 
@@ -203,7 +207,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 | The record | `verify`, `anchor`, `migrate` |
 | Extending | `layers` |
 | Data | `data` (the data dictionary: kinds, file schemas, record entry types), `ontology` |
-| Engineering | `to-engineering`, `from-engineering`, and the [AI-SDLC adapter](adapters/ai-sdlc/) |
+| Engineering | `to-engineering`, `from-engineering`, and the [AI-SDLC adapter](adapters/ai-sdlc) |
 
 Which tests meet which requirement of the specification is in [conformance/requirements.json](../conformance/requirements.json).
 

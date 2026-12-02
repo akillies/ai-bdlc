@@ -1,10 +1,12 @@
 # Security and privacy
 
-> **Extension.** Informative. Not part of the core specification ([spec/spec.md](../spec/spec.md)). A fuller treatment or a proposal for a later version. Where it says MUST, read it as what a later version may require, and not as a conformance requirement today.
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative guide | 0.6 | 1 December 2026 |
+
+Practical guidance that goes with the specification. The requirements that bind are in [spec/spec.md](../../spec/spec.md).
 
 > Not legal advice. This section describes good practice in general terms. Duties under employment, privacy and other law differ by country and change. Confirm what applies to you with qualified advisers.
-
-Informative. An earlier, fuller treatment of this subject. The requirements that bind are in [spec/spec.md](../spec/spec.md); where this document differs, the specification governs.
 
 ## 1. Data classes
 
@@ -24,7 +26,7 @@ Informative. An earlier, fuller treatment of this subject. The requirements that
 ## 3. Outbound rules
 
 1. Every external message, post, file or call MUST pass an outbound check before it leaves the business. The check MUST cover at least: data class (no confidential or personal data to the wrong party), suppression and consent lists, the business's stated boundaries (what it will not do or say), and any internal names that must not appear externally.
-2. Until a seat has earned outbound autonomy in a category (see [checkpoints-and-autonomy.md](checkpoints-and-autonomy.md)), a person MUST send.
+2. Until a seat has earned outbound autonomy in a category (see [the specification](../../spec/spec.md)), a person MUST send.
 3. Outbound volume MUST be capped per seat, per day and per recipient, with circuit breakers on bounce, complaint and negative-reply rates.
 
 ## 4. Spending
@@ -40,4 +42,4 @@ Informative. An earlier, fuller treatment of this subject. The requirements that
 
 ## 6. Threat model
 
-Informative. Principal risks: instructions hidden in inbound content steering agents; poisoned signals or fake demand created by competitors; confidential data leaking between clients or lines; approval fatigue turning review into a rubber stamp; agents inflating their own estimates to rise up the list; an outbound agent damaging reputation or breaching consent rules; vendor changes breaking telemetry or models. Each is addressed above or in [priority.md](priority.md) and [checkpoints-and-autonomy.md](checkpoints-and-autonomy.md).
+Informative. Principal risks: instructions hidden in inbound content steering agents; poisoned signals or fake demand created by competitors; confidential data leaking between clients or lines; approval fatigue turning review into a rubber stamp; agents inflating their own estimates to rise up the list; an outbound agent damaging reputation or breaching consent rules; vendor changes breaking telemetry or models. Each is addressed above or in [the specification](../../spec/spec.md) and [the specification](../../spec/spec.md).

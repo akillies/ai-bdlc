@@ -1,6 +1,10 @@
 # Primer: AI-BDLC for owners
 
-Informative. Ten minutes. Version 0.6, 1 December 2026.
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative | 0.6 | 1 December 2026 |
+
+For owners. Ten minutes.
 
 ## The problem
 
@@ -52,7 +56,7 @@ The first three rows are week one: about four hours of the owner's time. The las
 
 | Risk | What the framework does about it |
 |---|---|
-| Client information leaves the firm | You decide what agents may read, and what is never opened, before any agent starts. Check where your AI tool sends and stores data before you give it anything ([security-and-privacy.md](../extensions/security-and-privacy.md)) |
+| Client information leaves the firm | You decide what agents may read, and what is never opened, before any agent starts. Check where your AI tool sends and stores data before you give it anything ([security-and-privacy.md](../docs/guides/security-and-privacy.md)) |
 | An agent sends the wrong thing to a client | Nothing leaves the business without a person's approval until a seat has earned it in that one kind of task, and prices, contracts and commitments never leave without one |
 | Your team stops trusting you | You tell them, before you start, what you are doing and what happens to roles that change ([staff statement](../templates/staff-statement.md)). What the system records about people is never used to judge them |
 | You spend the time and get nothing | Start with the three steps that cost no money. Every later step has a payback test, and a stated point at which you stop |
@@ -71,4 +75,4 @@ A Compass, a tiered priority list, a role pack, an evaluation set and an agent s
 
 ## Next
 
-Operators: read [pathway.md](../extensions/pathway.md). Implementers: read [the specification](spec.md), then [direction](direction.md) for the plan above the weekly list.
+Operators: read [pathway.md](../docs/guides/pathway.md). Implementers: read [the specification](spec.md), then [direction](direction.md) for the plan above the weekly list.

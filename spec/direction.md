@@ -1,6 +1,8 @@
 # Direction: the Business Priority Algorithm
 
-**Version 0.6, 1 December 2026. Part of the AI-BDLC specification. Optional layer.**
+| Status | Version | Date |
+|:--|:--|:--|
+| Normative, optional layer | 0.6 | 1 December 2026 |
 
 The core specification ranks this week's work on one list. This layer connects that list to the year: position, targets, goals, shares of effort, the score, allocation, and the return on each lever.
 
@@ -11,6 +13,7 @@ The keywords MUST, SHOULD and MAY are used as in [spec.md §1.2](spec.md). Every
 ## 1. The loop
 
 ```mermaid
+%%{init: {'theme': 'neutral'}}%%
 flowchart LR
   P[Purpose<br/>why we are in business] --> S[Signals<br/>customers, market, competitors]
   S --> O[Position<br/>value proposition, advantage,<br/>market and share]
@@ -23,9 +26,13 @@ flowchart LR
   M --> T
 ```
 
+**Figure 1.** The loop from purpose to ranked work and back.
+
 People state the judgments: purpose, value proposition, the market chosen, the shares of effort. The implementation computes the consequences: the target, the monthly numbers, the constraint, the weight on each item, the return on each lever.
 
 ## 2. Resources
+
+**Table 1.** Resources of the direction layer
 
 | File | Holds | Approved by a person |
 |---|---|---|
@@ -57,6 +64,8 @@ The position states where the business stands and where it could win.
 
 - **R-DIR-2 (T).** The implementation MUST derive the target as the larger of the cost to run and the chosen share of the serviceable market, and MUST report one of three modes:
 
+**Table 2.** Modes
+
 | Mode | When | What it means |
 |---|---|---|
 | Survive | Runway is below its floor | Cash comes first. Funding growth and research as planned needs a declared emergency or a recorded reason |
@@ -83,6 +92,8 @@ Daily actions are not a fifth horizon. A day's work is the top of the week's lis
 ## 7. Shares of effort
 
 Effort is divided among four portfolios before anything is ranked.
+
+**Table 3.** Portfolios
 
 | Portfolio | Holds |
 |---|---|
@@ -116,6 +127,8 @@ priority = purpose fit                       stated; zero stops the item
 
 Six inputs are computed from the record.
 
+**Table 4.** Computed inputs and their ranges
+
 | Input | Computed from | Range |
 |---|---|---|
 | Customer voice | A customer signal the item responds to, when it is outside its band | 1.0 to 1.5 |
@@ -126,6 +139,8 @@ Six inputs are computed from the record.
 | Calibration | The proposer's realized value over forecast value across at least three closed forecasts | 0.7 to 1.3 |
 
 The factors multiply, so each answers one question from one source.
+
+**Table 5.** The ten dimensions, each with one question and one source
 
 | Dimension | The one question it answers | Its only source |
 |---|---|---|

@@ -1,6 +1,8 @@
 # Worked example: a small physical-products firm
 
-> **Extension.** Informative. Not part of the core specification ([spec/spec.md](../spec/spec.md)). A fuller treatment or a proposal for a later version. Where it says MUST, read it as what a later version may require, and not as a conformance requirement today.
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative, fictional | 0.6 | 1 December 2026 |
 
 Informative. The firm and every figure below are fictional.
 

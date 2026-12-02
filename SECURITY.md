@@ -1,5 +1,9 @@
 # Security
 
+| Status | Version | Date |
+|:--|:--|:--|
+| Policy | 0.6 | 1 December 2026 |
+
 AI-BDLC is a specification with a reference kit (`kit/`).
 
 ## In scope

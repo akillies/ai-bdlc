@@ -1,9 +1,13 @@
 # Governance
 
-Version 0.6. How AI-BDLC is maintained and changed.
+| Status | Version | Date |
+|:--|:--|:--|
+| Policy | 0.6 | 1 December 2026 |
+
+How AI-BDLC is maintained and changed.
 
 - **Maintainer:** Alexander Kline.
-- **Changes:** proposed as numbered RFCs under `extensions/rfcs/` (see [CONTRIBUTING.md](CONTRIBUTING.md)), each stating the problem, the proposal, alternatives considered and the effect on conformance. A change to a normative requirement needs maintainer sign-off and an entry in [CHANGELOG.md](CHANGELOG.md).
+- **Changes:** proposed as numbered RFCs under `rfcs/` (see [CONTRIBUTING.md](CONTRIBUTING.md)), each stating the problem, the proposal, alternatives considered and the effect on conformance. A change to a normative requirement needs maintainer sign-off and an entry in [CHANGELOG.md](CHANGELOG.md).
 - **Versioning:** the specification is versioned as a whole. Breaking changes to normative requirements increment the major version.
 - **Relationship to AI-SDLC:** shared concepts (autonomy levels and routing strategies, enforcement levels, company memory, provenance, the chain of command) are kept aligned as [spec/ai-sdlc-bridge.md](spec/ai-sdlc-bridge.md) describes. A change to any of them in AI-SDLC opens a matching proposal here. AI-BDLC places no requirement on AI-SDLC; proposals for that project go through its own RFC process. Proposals to align or merge the two go through both projects' change processes.
 - **Stability:** from version 1.0, a normative requirement will not be removed or weakened without a deprecation period of at least one minor version. Before 1.0, changes are listed in the changelog with their effect on conformance.

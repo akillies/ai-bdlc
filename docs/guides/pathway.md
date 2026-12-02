@@ -1,6 +1,10 @@
 # The pathway: from owner-dependent to system-run
 
-> **Extension.** Informative. Not part of the core specification ([spec/spec.md](../spec/spec.md)). A fuller treatment or a proposal for a later version. Where it says MUST, read it as what a later version may require, and not as a conformance requirement today.
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative guide | 0.6 | 1 December 2026 |
+
+Practical guidance that goes with the specification. The requirements that bind are in [spec/spec.md](../../spec/spec.md).
 
 Informative, with normative checkpoints.
 
@@ -23,8 +27,8 @@ Stages apply to one process at a time. Invoicing may be at Hand it off while sco
 
 ## 3. Checkpoints between stages
 
-1. A process MUST NOT move from Write it down to Hand it off until its playbook reproduces people's outcomes at the stated rate (see [checkpoints-and-autonomy.md](checkpoints-and-autonomy.md) §10).
-2. Every Hand it off proposal MUST include the return-on-automation calculation in [currency.md](currency.md) §7, with payback and a sensitivity run.
+1. A process MUST NOT move from Write it down to Hand it off until its playbook reproduces people's outcomes at the stated rate (see [the specification](../../spec/spec.md)).
+2. Every Hand it off proposal MUST include the return-on-automation calculation in [the specification](../../spec/spec.md), with payback and a sensitivity run.
 3. Each handed-off process MUST be re-validated on a stated cadence and whenever the underlying model, tools or process change.
 4. A process whose reversal rate or counter-measures breach their thresholds MUST move back a stage.
 
@@ -32,8 +36,8 @@ Stages apply to one process at a time. Invoicing may be at Hand it off while sco
 
 Informative. If the operating model is an asset, it needs a quality score.
 - **Replay accuracy:** run a playbook on recent past cases and compare its output with what experienced people decided. Report the agreement rate by process.
-- **Revealed Compass:** compare who the business served, refused and prioritised (from the decision record) with what the Compass says. A growing gap means the Compass or the behaviour needs attention.
-- **Owner-absence test:** see [accountability-and-continuity.md](accountability-and-continuity.md) §5.
+- **Revealed Compass:** compare who the business served, refused and prioritized (from the decision record) with what the Compass says. A growing gap means the Compass or the behaviour needs attention.
+- **Owner-absence test:** see [the specification](../../spec/spec.md)
 
 ## 5. Measures reported at every stage
 
@@ -41,7 +45,7 @@ Margin; revenue per person; cash collected and cash cycle; cycle time; decision 
 
 ## 6. Language
 
-These stages describe capacity redirected to more valuable work. They are not a headcount plan. What a business intends for the roles that change is stated to its staff separately and in advance (see [people.md](people.md) §2).
+These stages describe capacity redirected to more valuable work. They are not a headcount plan. What a business intends for the roles that change is stated to its staff separately and in advance (see [the specification](../../spec/spec.md)).
 
 ## 7. A first engagement for a small business
 

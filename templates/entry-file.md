@@ -1,6 +1,6 @@
 # Entry file
 
-Paste this into whatever file your agent harness reads first (an instruction file, project settings or a system prompt). Replace the bracketed parts. Keep it short: it points to your orientation set and does not replace it. See [../spec/portable-context.md](../extensions/portable-context.md).
+Paste this into whatever file your agent harness reads first (an instruction file, project settings or a system prompt). Replace the bracketed parts. Keep it short: it points to your orientation set and does not replace it. See [the specification](../spec/spec.md).
 
 ```
 You are working for [business name] in the seat [seat name],
