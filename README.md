@@ -8,7 +8,7 @@ It turns on one rule. No agent acts alone in a kind of task until it has passed 
 
 Use it to set a business up to run with agents from the start, or to move an existing one over a kind of task at a time.
 
-Version 0.6. Written and maintained by [Alexander Kline](https://alexanderkline.com).
+Version 0.6, 1 December 2026. Written and maintained by [Alexander Kline](https://alexanderkline.com).
 
 Owners: start with the [primer](spec/primer.md). Implementers: the [specification](spec/spec.md) and the [kit](kit/README.md). Agents: [AGENTS.md](AGENTS.md). The argument behind it is in the [thesis](THESIS.md).
 

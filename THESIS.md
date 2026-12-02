@@ -1,6 +1,6 @@
 # Thesis
 
-Version 0.6. A hypothesis about where business is going, stated so that it can be tested.
+Version 0.6, 1 December 2026. A hypothesis about where business is going, stated so that it can be tested.
 
 ## A company is already a model
 

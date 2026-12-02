@@ -1,6 +1,6 @@
 # Primer: AI-BDLC for owners
 
-Informative. Ten minutes.
+Informative. Ten minutes. Version 0.6, 1 December 2026.
 
 ## The problem
 

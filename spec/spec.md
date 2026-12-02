@@ -1,6 +1,6 @@
 # AI-BDLC Specification
 
-Version 0.6. The core. Every requirement here is either tested by the conformance tests or attested by a named person in the record.
+Version 0.6, 1 December 2026. The core. Every requirement here is either tested by the conformance tests or attested by a named person in the record.
 
 ## 1. Introduction and conventions
 

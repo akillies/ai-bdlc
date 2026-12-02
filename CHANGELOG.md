@@ -2,7 +2,7 @@
 
 Changes to the specification. Changes to normative requirements are listed first in each entry.
 
-## 0.6
+## 0.6 (2026-12-01)
 
 First public release.
 

@@ -1,6 +1,6 @@
 # Direction: the Business Priority Algorithm
 
-**Version 0.6. Part of the AI-BDLC specification. Optional layer.**
+**Version 0.6, 1 December 2026. Part of the AI-BDLC specification. Optional layer.**
 
 The core specification ranks this week's work on one list. This layer connects that list to the year: position, targets, goals, shares of effort, the score, allocation, and the return on each lever.
 
