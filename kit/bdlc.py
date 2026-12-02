@@ -2795,7 +2795,13 @@ def cmd_data(a):
 HOOKS = ("register", "validate", "watch", "score", "order", "brief", "levers")
 
 
+LAYER_COMMANDS = []
+
+
 def cmd_layers(a):
+    if getattr(a, "json", False):
+        print(json.dumps({"layers": [m.LAYER for m in LAYERS], "commands": LAYER_COMMANDS}))
+        return
     for m in LAYERS:
         print(f"  {m.LAYER:<14}{(m.__doc__ or '').strip().splitlines()[0] if m.__doc__ else ''}")
         print(f"  {'':<14}adds: " + ", ".join(h for h in HOOKS if hasattr(m, h)))
@@ -3081,11 +3087,15 @@ def main():
     p = cmd("anchor", cmd_anchor, "start anchoring an existing record (set BDLC_ANCHOR first)")
     p.add_argument("--by", required=True)
     cmd("verify", cmd_verify, "check the decision record has not been altered")
+    before = set(sub.choices)
     for fn in each("register"):
         fn(core(), cmd)
+    global LAYER_COMMANDS
+    LAYER_COMMANDS = sorted(set(sub.choices) - before)
     p = cmd("data", cmd_data, "the data dictionary: kinds, file schemas and record entry types")
     p.add_argument("--json", action="store_true")
     p = cmd("layers", cmd_layers, "list the layers this kit has loaded and what each adds")
+    p.add_argument("--json", action="store_true")
     p = cmd("migrate", cmd_migrate, "bring a business folder up to this kit's specification version")
     p.add_argument("--by", required=True)
     a = ap.parse_args()

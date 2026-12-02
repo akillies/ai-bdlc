@@ -10,9 +10,73 @@ Use it to set a business up to run with agents from the start, or to move an exi
 
 Version 0.6, 1 December 2026. Written and maintained by [Alexander Kline](https://alexanderkline.com).
 
+[![tests](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml/badge.svg)](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml) [![licence](https://img.shields.io/badge/licence-Apache%202.0-blue.svg)](LICENSE)
+
 Owners: start with the [primer](spec/primer.md). Implementers: the [specification](spec/spec.md) and the [kit](kit/README.md). Agents: [AGENTS.md](AGENTS.md). The argument behind it is in the [thesis](THESIS.md).
 
 ---
+
+## See it work
+
+Two minutes, Python 3.10 or later, nothing to install.
+
+```
+git clone https://github.com/akillies/ai-bdlc && cd ai-bdlc
+python3 kit/bdlc.py init demo --name "Harbour Books" --lite --owner "Dana Reyes"
+```
+
+```
+Created Harbour Books in demo: 1 role, 1 agent seat, 1 kind of task. Every seat starts as an Observer.
+Nothing is approved yet. Dana Reyes answers for all of it.
+```
+
+An agent in that seat asks to do something. It is new, so its work is compared and nothing is acted on:
+
+```
+python3 kit/bdlc.py act demo --seat leadership-seat --action draft-weekly-review-prep --args '{"note": "Top three items for Friday"}'
+```
+
+```
+{
+  "id": "r000004",
+  "decision": "shadow",
+  "reasons": [
+    "stakes 2: fully-autonomous",
+    "level 0: output is compared, nothing is acted on"
+  ]
+}
+```
+
+What it would take for that agent to be trusted with more, in this one kind of task:
+
+```
+python3 kit/bdlc.py trust demo --seat leadership-seat --category weekly-review-prep
+```
+
+```
+leadership-seat / weekly-review-prep: level 0, trust score 0, 0 reviewed
+  [--] minimum time at level: 0 of 14 days
+  [--] shadow run size: 0 of 30 items
+  [--] evaluation set passed: no run for this seat on its current model
+  [--] evaluation set built from real cases: the set has no cases yet
+  [ok] no trust incidents: 0 recorded
+  ...
+Not eligible.
+```
+
+And the direction layer, given where a business stands and the share of its market it wants ([spec/direction.md](spec/direction.md)). An excerpt of what `position` prints:
+
+```
+Mode: GROW. The business sustains itself and has chosen a larger share of its market.
+Revenue now 600,000 a year.  To sustain: 520,000.  Chosen share of market 3.0% (now 1.5%): 1,200,000.  Gap: 600,000.
+What the target takes:
+  attention         66.7 enquiries a month (15.4 a week)   capacity 60   load 111%   lever: marketing
+  proposals         16.7 proposals a month (3.8 a week)    capacity 12   load 139%   lever: sales
+  delivery           8.3 engagements a month (1.9 a week)  capacity 10   load 83%    lever: delivery
+Constraint: proposals (sales), at 139% of capacity. The next unit of effort goes here.
+```
+
+No assistant or model is needed to try it. To put an agent in the seat, connect it to the MCP server ([kit/README.md](kit/README.md)). With no computer at all, the [templates](templates/README.md) run the first steps on paper.
 
 ## What it describes
 
@@ -74,21 +138,24 @@ AI-BDLC is an independent project. AI-SDLC has not reviewed or adopted any of it
 | An agent asked to set a business up | [AGENTS.md](AGENTS.md) | |
 | Wanting more depth | [extensions/](extensions/README.md) | Fuller treatments and proposals for later versions. Informative |
 
-To lay down a business folder for a blended company and see what is missing:
+## Limits
 
-```
-python3 kit/bdlc.py init my-business --name "My business" --lite --owner "Your Name"      # one role, one seat, one kind of task
-python3 kit/bdlc.py init my-business --name "My business" --domain software-subscription --domain professional-services --owner "Your Name"
-python3 kit/bdlc.py conformance my-business
-```
+Stated plainly, so nobody has to find them.
 
-The kit is standard-library Python and needs Linux, macOS or WSL.
+- **One team, one machine.** The kit keeps a folder and a record on one computer. It does not yet serve a department working from many devices ([RFC-0015](extensions/rfcs/README.md)).
+- **It trusts the name it is given.** The kit applies rules. It does not sign anyone in or isolate an agent. Identity and isolation come from the platform it runs on ([kit trust model](kit/README.md), RFC-0005).
+- **No connections to your systems.** It does not read your accounting, client or support software. Figures are entered by a person or a program you write (RFC-0002).
+- **It does not supply the agent.** Any assistant or agent that speaks MCP, or can run a command, can sit in a seat.
+- **Evidence is still to come.** The rules are tested. Whether a business that follows them does better is a claim with dated ways to be shown wrong ([thesis](THESIS.md)), and the first figures will come from the author's own firm.
+- **Linux, macOS or WSL.** Standard-library Python, no dependencies.
 
-The kit applies the fixed rules of the specification within a stated trust model. It does not supply the agent or the connections to a business's systems.
+## What is next
+
+Eighteen draft proposals say what needs clarity or rework, from calibrating the algorithm's weights to operating at a few hundred people: [extensions/rfcs/](extensions/rfcs/README.md). Pick one to argue with.
 
 ## Status
 
-Version 0.6: a specification, a reference kit with tests that include the refusals, and a thesis that names what would show it wrong. It is going into use first at the author's own firm, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). Contributions and challenges are welcome ([CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md)). If you are using it, add yourself to the [adopters list](community/ADOPTERS.md).
+Version 0.6: a specification, a reference kit whose tests include the refusals, and a thesis that names what would show it wrong. It is going into use first at the author's own firm, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). The project has one maintainer, and issues are read weekly. Contributions and challenges are welcome ([CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md)). If you are using it, add yourself to the [adopters list](community/ADOPTERS.md).
 
 Nothing here is legal, tax, accounting, employment or financial advice. Statements about employment, privacy, records and the regulation of AI describe good practice in general terms. They are illustrative and dated, differ by country, and must be confirmed with qualified advisers for each jurisdiction. The kit is provided as is, under the licence, with no warranty.
 

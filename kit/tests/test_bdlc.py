@@ -689,6 +689,21 @@ class Mcp(Base):
         self.assertIn("result", out, out)
         return out["result"]
 
+    def test_a_person_reaches_a_layers_commands_with_their_own_name(self):
+        self.init()
+        owner, seat = ["--person", OWNER], ["--seat", SEAT]
+        self.run_tool("put", self.d, "signals", "--by", OWNER, stdin=json.dumps({"signals": [
+            {"id": "complaints", "kind": "complaints", "source": "inbox", "band": {"high": 3}}]}), ok=0)
+        out = self.call(owner, "layer_command", command="signal", arguments=["read", "--id", "complaints", "--value", "5"])
+        self.assertIn("outside its band", out["content"][0]["text"])
+        with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
+            self.assertEqual(json.loads(f.readlines()[-1])["by"], OWNER)          # the name came from the connection
+        forged = self.call(owner, "layer_command", command="signal", arguments=["read", "--id", "complaints", "--value", "1", "--by", SECOND])
+        self.assertTrue(forged["isError"])
+        self.assertTrue(self.call(owner, "layer_command", command="stop", arguments=[])["isError"])   # a core command is not a layer's
+        names = [t["name"] for t in self.talk(seat, [{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"_meta": self.META}}])[0]["result"]["tools"]]
+        self.assertNotIn("layer_command", names)                                   # a seat has no such tool
+
     def test_both_protocol_forms(self):
         self.init()
         seat = ["--seat", SEAT]

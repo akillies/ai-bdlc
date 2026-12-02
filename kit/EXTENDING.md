@@ -24,6 +24,8 @@ Copy `layers/_template.py`, rename it without the underscore, and keep the funct
 
 `bdlc.py layers` lists what is loaded.
 
+A layer's commands are reachable over MCP in person mode through the `layer_command` tool, which supplies the caller's name as `--by`. A layer command that changes anything should therefore take `--by` and check it with `core.person`.
+
 Rules a layer keeps:
 
 1. It writes the record only through `core.append`, and takes a person's name only through `core.person`.

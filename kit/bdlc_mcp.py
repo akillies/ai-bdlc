@@ -269,6 +269,9 @@ class Kit:
             ("checkpoint", "Answer a drift flag on a goal: continue, change, stop, or pivot to another goal.",
              obj({"goal": S, "decision": {"enum": ["continue", "change", "stop", "pivot"]}, "reason": S, "to": S}, ["goal", "decision", "reason"]), False),
             ("record_signal", "Record a reading of a vital sign or market signal.", obj({"id": S, "value": N, "note": S}, ["id", "value"]), False),
+            ("layer_command", "Run a command added by a layer (see `layers`). Your name is supplied for you. "
+             "Arguments are given as a list, for example [\"list\"] or [\"add\", \"--id\", \"x\"].",
+             obj({"command": S, "arguments": {"type": "array", "items": S}}, ["command"]), False),
             ("watch", "Run the scheduled check now: automatic demotions, overruns, spend with no measured impact.", obj(), False),
             ("send_to_engineering", "Send a priority item to engineering with its business context.",
              obj({"item": S, "intent": S, "constraints": {"type": "array", "items": S}, "budget": N, "key": S},
@@ -348,6 +351,15 @@ class Kit:
             return self.run(*opt(["checkpoint", "--goal", a["goal"], "--decision", a["decision"], "--by", me, "--reason", a["reason"]], "to"))
         if name == "record_signal":
             return self.run(*opt(["signal", "read", "--id", a["id"], "--value", a["value"], "--by", me], "note"))
+        if name == "layer_command":
+            text, err = self.run("layers", "--json")
+            allowed = [] if err else json.loads(text).get("commands", [])
+            args = [str(x) for x in (a.get("arguments") or [])]
+            if a["command"] not in allowed:
+                return "that is not a command a loaded layer adds. Available: " + ", ".join(allowed), True
+            if any(x == "--by" or x.startswith("--by=") for x in args):
+                return "do not give --by: your name is supplied from this connection", True
+            return self.run(a["command"], *args, "--by", me)
         if name == "watch":
             return self.run("watch")
         if name == "send_to_engineering":
