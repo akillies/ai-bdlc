@@ -429,3 +429,13 @@ def score(core, d, item):
         self.assertIn("plan", data["files"])
         self.assertNotEqual(self.run_tool("log", self.d, "effort", "--seat", SEAT, "--category", CAT, "--by", OWNER,
                                           "--item", "not-on-the-list", "--hours", "2").returncode, 0)
+
+    def test_the_ontology_grows_by_proposal_and_a_stale_proposal_is_flagged(self):
+        self.init()
+        self.run_tool("ontology", self.d, "propose", "--kind", "ServicePlan", "--by", SEAT, ok=0)        # a seat may notice something new
+        self.assertNotEqual(self.run_tool("ontology", self.d, "approve", "--kind", "ServicePlan", "--by", SEAT).returncode, 0)
+        self.assertNotIn("ONTOLOGY", self.run_tool("watch", self.d, ok=0).stdout)
+        self.tick(days=20)
+        self.assertIn("ONTOLOGY: the kind 'ServicePlan' was proposed 20 days ago", self.run_tool("watch", self.d, ok=0).stdout)
+        self.run_tool("ontology", self.d, "approve", "--kind", "ServicePlan", "--by", OWNER, ok=0)
+        self.assertNotIn("ONTOLOGY", self.run_tool("watch", self.d, ok=0).stdout)

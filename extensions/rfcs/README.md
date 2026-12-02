@@ -27,3 +27,4 @@ Each names something in version 0.6 that needs clarity or rework. They are draft
 | [RFC-0015](RFC-0015-operating-at-a-few-hundred-people.md) | Operating at a few hundred people | Draft |
 | [RFC-0016](RFC-0016-data-model-hygiene.md) | Data model hygiene | Draft |
 | [RFC-0017](RFC-0017-knowledge-store-and-retrieval.md) | The knowledge store and retrieval | Draft |
+| [RFC-0018](RFC-0018-an-ontology-that-adapts.md) | An ontology that adapts | Draft |

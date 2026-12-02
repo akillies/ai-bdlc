@@ -2226,6 +2226,12 @@ def cmd_watch(a):
         if row["flag"]:
             out.append(f"REVIEW {row['key']}: {row['flag']}")
     out += register_flags(d)
+    op = os.path.join(d, "ONTOLOGY.json")
+    if os.path.exists(op):  # a proposed kind is the business noticing something new; it should not sit undecided
+        for k in load(op)["kinds"]:
+            if k.get("status") == "proposed" and (now() - ts(k["proposed_on"])).days > 14:
+                out.append(f"ONTOLOGY: the kind '{k['kind']}' was proposed {(now() - ts(k['proposed_on'])).days} days ago and is undecided. "
+                           f"Approve it, map it to an existing kind, or decline it")
     for fn in each("watch"):
         out += fn(core(), d)
     print("\n".join(out) if out else "nothing to do")
