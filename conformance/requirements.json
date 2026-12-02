@@ -281,7 +281,7 @@
       ]
     },
     "R-CTX-2": {
-      "how": "Attested in the boundaries file with the mechanism (`sign boundaries --mechanism`)"
+      "attestation": "zones-enforced"
     },
     "R-CTX-3": {
       "tests": [

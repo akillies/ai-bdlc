@@ -10,7 +10,7 @@ The framework makes design choices that evidence should confirm or correct. This
 | 2 | How much of a small firm's time is routine coordination? | Two-week task diaries in 15 to 20 firms | Share of hours by category; handoffs; cycle times |
 | 3 | Does the framework improve results against a fair comparison? | Staggered pilot in 12 to 20 firms with a wait-list control; metrics registered before the start; 90 days minimum, six months preferred | Cash collected; days to payment; hours; client complaints and reversals as paired trust outcomes |
 | 4 | Is a Compass-fit judgment by a model reliable? | Blind scoring of 200 to 500 real work items by a model, a second model and people, repeated across model versions | Agreement statistics (for example Cohen's kappa); run-to-run variance |
-| 5 | Does the priority method beat simpler options? | Compare the full method, a tiered list, a plain list and owner judgment on the same items, scored on later outcomes | Realised contribution; reversals; owner time |
+| 5 | Does the priority method beat simpler options? | Compare the full method, a tiered list, a plain list and owner judgment on the same items, scored on later outcomes | Realized contribution; reversals; owner time |
 | 6 | Do reviewers read what they approve? | Seeded test items in approval queues | Catch rate; time per approval; edit rate |
 | 7 | Does a Compass that can refuse revenue help or hurt? | Within the pilot, compare firms that apply the "what we will not do" box strictly with those that do not | Cash; margin; client retention |
 | 8 | Is the revenue scout worth running? | Observe-only quarter in 5 to 10 firms | Predicted against realized revenue; opt-outs; complaints; cost against the cap |
