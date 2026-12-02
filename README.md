@@ -88,7 +88,7 @@ The kit applies the fixed rules of the specification within a stated trust model
 
 ## Status
 
-Version 0.6: a specification, a reference kit with tests that include the refusals, and a thesis that names what would show it wrong. It is going into use first at the author's own firm, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). Contributions and challenges are welcome ([CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md)).
+Version 0.6: a specification, a reference kit with tests that include the refusals, and a thesis that names what would show it wrong. It is going into use first at the author's own firm, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). Contributions and challenges are welcome ([CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md)). If you are using it, add yourself to the [adopters list](community/ADOPTERS.md).
 
 Nothing here is legal, tax, accounting, employment or financial advice. Statements about employment, privacy, records and the regulation of AI describe good practice in general terms. They are illustrative and dated, differ by country, and must be confirmed with qualified advisers for each jurisdiction. The kit is provided as is, under the licence, with no warranty.
 
