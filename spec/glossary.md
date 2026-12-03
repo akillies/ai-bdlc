@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Informative | 0.6 | 1 December 2026 |
+| Informative | 0.7 | 3 December 2026 |
 
 Definitions of the terms the core documents use. Terms used only in a guide or an RFC are defined where they appear.
 

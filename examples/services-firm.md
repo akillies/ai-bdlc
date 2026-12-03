@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Informative, fictional | 0.6 | 1 December 2026 |
+| Informative, fictional | 0.7 | 3 December 2026 |
 
 In plain terms: a ten-person firm writes its one page, ranks its work, and hands one routine job (chasing overdue invoices) to an agent over five months, with a person approving every message until the record shows the agent can be trusted with first reminders. The first seat is where the method is built: the Compass, the brief, the approval routine and the habit of scoring cases. Those are built once and serve every seat after it, so the return grows from the second seat on. The first seat's own figures are under [What it returns](#what-it-returns-illustrative). A firm starting out should use the simple tiered list in the templates and ignore the scoring shown here until it has the records to support it.
 

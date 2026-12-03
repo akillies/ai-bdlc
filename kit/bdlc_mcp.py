@@ -34,7 +34,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "bdlc.py")
-SERVER = {"name": "ai-bdlc", "version": "0.6.0"}
+SERVER = {"name": "ai-bdlc", "version": "0.7.0"}
 MODERN = "2026-07-28"
 LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 META = "io.modelcontextprotocol/"

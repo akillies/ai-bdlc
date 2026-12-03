@@ -1395,11 +1395,11 @@ def score(core, d, item):
     def test_a_folder_states_its_specification_and_can_be_brought_forward(self):
         self.init()
         with open(os.path.join(self.d, "bdlc.json")) as f:
-            self.assertEqual(json.load(f)["specification"], "0.6")
+            self.assertEqual(json.load(f)["specification"], "0.7")
         os.remove(os.path.join(self.d, "bdlc.json"))  # a folder from before the marker existed
         self.assertNotEqual(self.run_tool("migrate", self.d, "--by", SEAT).returncode, 0)
         self.assertIn(
-            "now at specification 0.6", self.run_tool("migrate", self.d, "--by", OWNER, ok=0).stdout
+            "now at specification 0.7", self.run_tool("migrate", self.d, "--by", OWNER, ok=0).stdout
         )
         self.edit("bdlc.json", lambda m: m.update(specification="9.0"))
         self.assertIn("newer than this kit", self.run_tool("validate", self.d, ok=1).stdout)

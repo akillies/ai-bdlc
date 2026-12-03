@@ -1,6 +1,6 @@
 {
   "specification": "spec/spec.md",
-  "version": "0.6",
+  "version": "0.7",
   "note": "Every requirement in the specification, and the test or attestation that meets it. A test in the kit fails if this file and the specification disagree.",
   "requirements": {
     "R-ADO-1": {

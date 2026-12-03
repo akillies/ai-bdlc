@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Informative | 0.6 | 1 December 2026 |
+| Informative | 0.7 | 3 December 2026 |
 
 Products and their status as understood on 2026-12-01, from the vendors' own documentation and announcements listed at the end. This field moves monthly. Check each item before building on it.
 

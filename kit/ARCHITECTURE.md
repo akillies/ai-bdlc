@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Reference implementation | 0.6 | 1 December 2026 |
+| Reference implementation | 0.7 | 3 December 2026 |
 
 How the kit is put together, for someone who will read, change or build on its code. What the kit does for a business is in the [kit guide](README.md). How to add to it without changing it is in [Extending the kit](EXTENDING.md).
 

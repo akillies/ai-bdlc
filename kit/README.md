@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Reference implementation | 0.6 | 1 December 2026 |
+| Reference implementation | 0.7 | 3 December 2026 |
 
 The specification in a form that runs. Standard-library Python with no dependencies: a rules engine, an MCP server, stackable packs that lay down a business, adapters, and tests. It works on a folder of plain files, so it runs on a laptop, a small server or inside any agent harness.
 

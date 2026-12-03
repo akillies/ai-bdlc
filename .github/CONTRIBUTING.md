@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Policy | 0.6 | 1 December 2026 |
+| Policy | 0.7 | 3 December 2026 |
 
 This project has one maintainer. Issues and proposals are read weekly. Questions about using the framework go to Discussions, where others can answer them too.
 

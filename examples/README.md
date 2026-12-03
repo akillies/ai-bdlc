@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Informative | 0.6 | 1 December 2026 |
+| Informative | 0.7 | 3 December 2026 |
 
 Worked examples with fictional firms and figures. They show how the parts of the framework fit together and are not evidence of results.
 

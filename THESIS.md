@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Hypothesis | 0.6 | 1 December 2026 |
+| Hypothesis | 0.7 | 3 December 2026 |
 
 A hypothesis about where business is going, stated so that it can be tested.
 

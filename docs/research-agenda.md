@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Informative | 0.6 | 1 December 2026 |
+| Informative | 0.7 | 3 December 2026 |
 
 What AI-BDLC must show with evidence, and how.
 

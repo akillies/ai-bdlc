@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Informative | 0.6 | 1 December 2026 |
+| Informative | 0.7 | 3 December 2026 |
 
 Practical guidance that goes with the specification. The requirements that bind are in [spec/spec.md](../../spec/spec.md) and [spec/direction.md](../../spec/direction.md).
 

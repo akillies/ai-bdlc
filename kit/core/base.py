@@ -18,7 +18,7 @@ except ImportError:  # not available on every platform
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the kit folder: schemas, domains, layers
 
 
-SPEC_VERSION = "0.6"
+SPEC_VERSION = "0.7"
 
 
 # Suggested figures from the specification. A business overrides them in policy.json.

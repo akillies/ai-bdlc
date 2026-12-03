@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Informative | 0.6 | 1 December 2026 |
+| Informative | 0.7 | 3 December 2026 |
 
 Sources for statements about the outside world. Each was checked on 2026-12-01 unless another date is given. Corrections are welcome as issues.
 

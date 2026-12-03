@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Normative, optional layer | 0.6 | 1 December 2026 |
+| Normative, optional layer | 0.7 | 3 December 2026 |
 
 The core specification ranks this week's work on one list. This layer connects that list to the year: position, targets, goals, shares of effort, the score, allocation, and the return on each lever.
 

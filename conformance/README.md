@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Normative | 0.6 | 1 December 2026 |
+| Normative | 0.7 | 3 December 2026 |
 
 What an implementation of the AI-BDLC specification must do, in a form that does not depend on the kit's language.
 

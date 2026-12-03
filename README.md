@@ -7,7 +7,7 @@
 
 | Status | Version | Date | Licence | Tests |
 |:--|:--|:--|:--|:--|
-| First release | 0.6 | 1 December 2026 | [Apache 2.0](LICENSE) | [![tests](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml/badge.svg)](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml) |
+| Release | 0.7 | 3 December 2026 | [Apache 2.0](LICENSE) | [![tests](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml/badge.svg)](https://github.com/akillies/ai-bdlc/actions/workflows/tests.yml) |
 
 AI-BDLC (AI Business Development Lifecycle) gives every function of a business what software teams already have: tests for the work, autonomy that agents earn, and a named person who answers for each decision. Sales, finance, marketing, delivery and operations mostly have no test suite. This is a way to build one.
 
@@ -172,7 +172,7 @@ Eighteen draft proposals say what needs clarity or rework, from calibrating the 
 
 ## Status
 
-Version 0.6, 1 December 2026: a specification, a reference kit whose tests include the refusals, and a thesis that names what would show it wrong. It is going into use first at the author's own firm, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). The project has one maintainer, and issues are read weekly. Contributions and challenges are welcome ([CONTRIBUTING.md](.github/CONTRIBUTING.md), [GOVERNANCE.md](.github/GOVERNANCE.md)). If you are using it, add yourself to the [adopters list](community/ADOPTERS.md).
+Version 0.7, 3 December 2026 (first released as 0.6 on 1 December): a specification, a reference kit whose tests include the refusals, and a thesis that names what would show it wrong. It is going into use first at the author's own firm, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). The project has one maintainer, and issues are read weekly. Contributions and challenges are welcome ([CONTRIBUTING.md](.github/CONTRIBUTING.md), [GOVERNANCE.md](.github/GOVERNANCE.md)). If you are using it, add yourself to the [adopters list](community/ADOPTERS.md).
 
 Nothing here is legal, tax, accounting, employment or financial advice. Statements about employment, privacy, records and the regulation of AI describe good practice in general terms. They are illustrative and dated, differ by country, and must be confirmed with qualified advisers for each jurisdiction. The kit is provided as is, under the licence, with no warranty.
 

@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Reference implementation | 0.6 | 1 December 2026 |
+| Reference implementation | 0.7 | 3 December 2026 |
 
 There are three ways to add to the kit. None of them needs a change to the core. How the core itself is put together is in [Architecture](ARCHITECTURE.md).
 

@@ -6,7 +6,7 @@ Eighteen proposals are open. All are drafts by the maintainer, and none has yet 
 
 ## Open proposals
 
-Each names something in version 0.6 that needs clarity or rework. They are drafts: none is part of the specification until accepted.
+Each names something in the specification that needs clarity or rework. They are drafts: none is part of the specification until accepted.
 
 | RFC | Subject | Status |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Instructions for agents | 0.6 | 1 December 2026 |
+| Instructions for agents | 0.7 | 3 December 2026 |
 
 You have been pointed at this repository and asked to put a company onto it. This file tells you how. Read it fully before acting. If you are here to contribute to the framework itself, read [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 

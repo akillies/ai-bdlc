@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Informative | 0.6 | 1 December 2026 |
+| Informative | 0.7 | 3 December 2026 |
 
 Where this document says MUST, the requirement is a condition of AI-BDLC conformance for a business that runs both. Nothing here changes AI-SDLC or places a requirement on it. Where a clean fit would need a change in AI-SDLC, that is a proposal for its own process (§8).
 

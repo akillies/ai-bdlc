@@ -5,7 +5,7 @@ type: report
 authors:
   - family-names: Kline
     given-names: Alexander
-version: "0.6"
-date-released: 2026-12-01
+version: "0.7"
+date-released: 2026-12-03
 license: Apache-2.0
 abstract: "An open framework for running a business with people and AI agents: a Compass, one priority list across functions, evaluations for every function, earned autonomy, a decision record, a role map, and a bridge to AI-SDLC."

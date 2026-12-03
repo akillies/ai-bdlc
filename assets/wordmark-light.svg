@@ -12,5 +12,5 @@
   <rect x="0" y="110" width="880" height="1" fill="#14284B"/>
   <text x="0" y="138" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#14284B">An open framework for running a business with people and AI agents.</text>
   <text x="0" y="162" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" letter-spacing="1.6" fill="#55627A">TESTS · EARNED AUTONOMY · NAMED ACCOUNTABILITY</text>
-  <text x="880" y="162" text-anchor="end" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" letter-spacing="1.6" fill="#55627A">VERSION 0.6</text>
+  <text x="880" y="162" text-anchor="end" font-family="Menlo, Consolas, Courier New, monospace" font-size="11.5" letter-spacing="1.6" fill="#55627A">VERSION 0.7</text>
 </svg>
