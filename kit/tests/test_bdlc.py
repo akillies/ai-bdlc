@@ -1856,6 +1856,42 @@ class Foundation(Base):
         out = self.run_tool("conformance", self.d).stdout
         self.assertIn("bet 1: the number that would end it was due on 2027-09-30", out)
 
+    def test_a_business_says_where_things_are_written_and_seats_are_told(self):
+        self.init()
+        homes = {
+            "places": {
+                "folder": "This folder: what governs the business",
+                "knowledge": "The company knowledge store. Search it first, then write with its own tool",
+                "contacts": "The store for companies and contacts. Here they are named by reference",
+            },
+            "default": "knowledge",
+            "kinds": {"note": "knowledge", "research": "knowledge", "contact": "contacts"},
+            "kept_here": ["README.md"],
+        }
+        self.edit("BOUNDARIES.json", lambda b: b.update(homes=homes))
+        self.assertIn("valid", self.run_tool("validate", self.d, ok=0).stdout)
+        for name in ("README.md", "FIELD-NOTES.md"):
+            with open(os.path.join(self.d, name), "w") as f:
+                f.write("notes\n")
+        os.makedirs(os.path.join(self.d, "people"))
+        out = self.run_tool("conformance", self.d).stdout
+        self.assertIn(
+            "2 things in this folder belong in another home, by the boundaries: FIELD-NOTES.md, people", out
+        )
+        self.run_tool("entry", self.d, "--seat", SEAT, ok=0)
+        with open(os.path.join(self.d, "entry", SEAT + ".md")) as f:
+            entry = f.read()
+        self.assertIn("- contact: contacts", entry)
+        self.assertIn("anything else, and anything in doubt: knowledge", entry)
+        self.assertIn(f"give the text to {OWNER} and stop", entry)
+        self.assertIn("propose new facts for\nknowledge", entry)
+        # A place nobody declared is a mistake in the file, and it is said plainly.
+        self.edit("BOUNDARIES.json", lambda b: b["homes"]["kinds"].update(task="tracker"))
+        self.assertIn(
+            "'task' is written to 'tracker', which is not a declared place",
+            self.run_tool("validate", self.d).stdout,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

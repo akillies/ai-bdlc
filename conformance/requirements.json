@@ -147,6 +147,11 @@
         "GateLimits.test_data_is_processed_only_where_the_boundaries_allow_its_class"
       ]
     },
+    "R-CTX-5": {
+      "tests": [
+        "Foundation.test_a_business_says_where_things_are_written_and_seats_are_told"
+      ]
+    },
     "R-DIR-1": {
       "tests": [
         "Direction.test_effort_goes_to_the_constraint_and_to_what_builds_advantage"

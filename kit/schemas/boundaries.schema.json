@@ -107,6 +107,46 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "homes": {
+      "type": "object",
+      "description": "Where each kind of thing the business writes is kept, and the one place for anything in doubt. Optional: a business that names no homes keeps everything in this folder.",
+      "required": [
+        "places",
+        "default"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "places": {
+          "type": "object",
+          "description": "Each place things are written, with a line saying what it is and how to write to it.",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "default": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The place for anything whose kind is not listed or is in doubt."
+        },
+        "kinds": {
+          "type": "object",
+          "description": "For each kind of thing, the place it is written.",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "kept_here": {
+          "type": "array",
+          "description": "Files and folders the business keeps in this folder beside the governed ones.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     }
   }
 }

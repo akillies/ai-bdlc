@@ -42,6 +42,27 @@ def conformance(d):
     return level, missing
 
 
+# What a business folder governs (spec §3). Anything else in it is kept there by the business's own
+# word (`kept_here`) or belongs in another home.
+GOVERNED = frozenset((
+    "bdlc.json", "COMPASS.json", "PRIORITIES.json", "BOUNDARIES.json", "REGISTER.json", "ONTOLOGY.json",
+    "policy.json", "lines.json", "POSITION.json", "PLAN.json", "SIGNALS.json", "EXPERIMENTS.json",
+    "VOICE.json", "MAP.md", "WORKING-KNOWLEDGE.md", "roles", "seats", "actions", "evaluations", "record",
+    "history", "workspace", "carry-forward", "entry", "to-engineering", "from-engineering",
+))  # fmt: skip
+
+
+def strays(d):
+    """Where the boundaries say what is written where (spec §10.1): the files in this folder that the
+    folder does not govern and the business has not said it keeps here."""
+    path = os.path.join(d, "BOUNDARIES.json")
+    homes = load(path).get("homes") if os.path.exists(path) else None
+    if not isinstance(homes, dict):
+        return []
+    kept = GOVERNED | set(homes.get("kept_here") or ())
+    return sorted(x for x in os.listdir(d) if x not in kept and not x.startswith("."))
+
+
 def stage(d):
     mark = os.path.join(d, "bdlc.json")
     return load(mark).get("stage") if os.path.exists(mark) else None
@@ -279,6 +300,13 @@ def cmd_conformance(a):
             for p_ in sorted(glob.glob(os.path.join(a.dir, "evaluations", "*.json")))
             if not load(p_)["cases"]
         ]
+        out_of_place = strays(a.dir)
+        if out_of_place:
+            n = len(out_of_place)
+            print(
+                f"  {n} thing{'s' if n != 1 else ''} in this folder belong{'s' if n == 1 else ''} in another "
+                "home, by the boundaries: " + ", ".join(out_of_place)
+            )
         if waiting:
             print(
                 f"  {len(waiting)} role pack{'s' if len(waiting) != 1 else ''} waiting for approval"
@@ -299,7 +327,11 @@ def cmd_conformance(a):
                 )
             )
     if a.json:
-        print(json.dumps({"level": level, "stage": stage(a.dir), "missing": L}, indent=2))
+        print(
+            json.dumps(
+                {"level": level, "stage": stage(a.dir), "missing": L, "strays": strays(a.dir)}, indent=2
+            )
+        )
 
 
 def cmd_foundation(a):

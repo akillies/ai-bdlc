@@ -65,6 +65,7 @@ def validate(d):
         check_seats(d, names, role_ids, sets, errs)
         check_actions(d, errs)
         check_inference(d, errs)
+        check_homes(d, errs)
         check_priorities(d, pri, errs)
         check_register(d, errs)
         check_version(d, errs)
@@ -301,6 +302,20 @@ def check_register(d, errs):
             errs.append(
                 f"REGISTER: {x['kind']} '{x['id']}' is owned by '{x['owner']}', who is not a listed person"
             )
+
+
+def check_homes(d, errs):
+    """Where things are written: every place a kind or the default names is declared."""
+    homes = load(os.path.join(d, "BOUNDARIES.json")).get("homes")
+    if not isinstance(homes, dict) or not isinstance(homes.get("places"), dict):
+        return
+    named = {
+        "the default": homes.get("default"),
+        **{f"'{k}'": v for k, v in (homes.get("kinds") or {}).items()},
+    }
+    for what, place in named.items():
+        if place not in homes["places"]:
+            errs.append(f"BOUNDARIES.json: {what} is written to '{place}', which is not a declared place")
 
 
 def check_version(d, errs):

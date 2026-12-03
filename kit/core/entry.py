@@ -44,6 +44,22 @@ def write_entry(d, seat_id):
             "  The role's pack is not approved as it stands, so its skills are not yours to follow yet.\n"
             f"  Ask {s['accountable_person']} to approve it."
         )
+    homes = b.get("homes") if isinstance(b.get("homes"), dict) else None
+    where = ""
+    if homes:
+        places = "\n".join(f"  - {line(k)}: {line(v)}" for k, v in homes["places"].items())
+        kinds = "\n".join(f"  - {line(k)}: {line(v)}" for k, v in (homes.get("kinds") or {}).items())
+        where = f"""
+Where things are written:
+{places}
+What goes where:
+{kinds or "  nothing is listed by kind"}
+  - anything else, and anything in doubt: {line(homes["default"])}
+Look there before you write, and replace what is there in place of adding a second copy. If you
+cannot write to the right place, give the text to {s["accountable_person"]} and stop. Never
+write it somewhere else because that was easier.
+"""
+    facts = f"{line(homes['default'])} (see where things are written)" if homes else "WORKING-KNOWLEDGE.md"
     text = f"""You are working in the seat "{s["id"]}" (role: {s["role"]}), reporting to {s["accountable_person"]}.
 Purpose: {s["purpose"]}
 
@@ -75,9 +91,9 @@ Standing rules:
 - You may never: {"; ".join(s.get("may_never", [])) or "see spec §8"}.
 - Token budget: {s["limits"]["tokens_per_run"]} per run, {s["limits"]["tokens_per_week"]} per week, counted from what your harness reports.
 - If you do not know, say so. Never supply a fact you cannot source.
-
+{where}
 Before you finish: say which priority the work served, propose new facts for
-WORKING-KNOWLEDGE.md with sources, note what did not work, and propose as a
+{facts} with sources, note what did not work, and propose as a
 routine any procedure you have now done twice.
 """
     path = os.path.join(d, "entry", s["id"] + ".md")

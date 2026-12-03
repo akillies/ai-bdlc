@@ -47,6 +47,29 @@ python3 kit/bdlc.py conformance acme
 
 Give `--domain` once per line of business. Each line is declared in `lines.json` with its own binding constraint, money measure and trust measure. A pack only adds what is missing and never overwrites, so `pack <folder> add --domain field-service --by "Your Name"` adds a line to a running business. `--domain` also takes the path to a pack file you wrote; `pack <folder> check --domain ./my-pack.json` validates it against [schemas/pack.schema.json](schemas/pack.schema.json). Remove roles the business does not have with `retire`.
 
+## Where things are written
+
+A business folder governs the business. It is not where every note belongs. A business that keeps its knowledge in a store, its contacts in a system built for them and its work in a tracker says so once, in `BOUNDARIES.json`:
+
+```json
+"homes": {
+  "places": {
+    "folder": "This folder: Compass, priorities, roles, seats, evaluations, boundaries, policy, the record",
+    "knowledge": "The company knowledge store. Search it first; replace an entry, never add a second copy",
+    "contacts": "The store for companies and contacts. Everywhere else they are named by reference",
+    "tracker": "Where work to be done is filed",
+    "upstream": "The AI-BDLC project: an improvement any business could use goes there as an issue"
+  },
+  "default": "knowledge",
+  "kinds": {"note": "knowledge", "research": "knowledge", "finding": "knowledge", "contact": "contacts",
+            "task": "tracker", "improvement to the framework": "upstream"},
+  "kept_here": ["README.md"]
+},
+"by_reference": ["contacts"]
+```
+
+Every seat's entry file then carries the table with one standing rule: a seat that cannot write to the right place gives the text to its accountable person and writes it nowhere else. `conformance` lists whatever sits in the folder that the folder does not govern, so a note saved where it was easier is seen the same week. `by_reference` makes the gate refuse a request that carries an email address or a telephone number for those classes of data, before it reaches the record.
+
 ## Changing and approving documents
 
 Every governed document changes one way. `put` checks the new content against its schema, keeps the version it replaces under `history/`, clears any approval, and writes the change to the record. `sign` records a named person's approval with the file's hash.

@@ -12,6 +12,7 @@ Definitions of the terms the core documents use. Terms used only in a guide or a
 | **Line Compass** | A Compass for one service or product line inside a multi-line business. It may narrow the company Compass but never contradict it. |
 | **Stage 0, foundation** | The stage a business still being formed may declare before it takes up the adoption levels: a Compass, a named decider, formation and a first paying customer attested, and one kind of task with a real case. The decider enters and leaves it. |
 | **Erasure** | Removing the text of one record entry at the decider's word. The entry keeps a seal of what was there, so the record still verifies and shows that text was removed, by whom and why. |
+| **Home** | A place the business writes one kind of thing: this folder, a knowledge store, a store for contacts, a tracker. The boundaries name each home, which kind of thing goes to which, and one home for anything in doubt. |
 | **By reference** | How the record names a person outside the business when the boundaries say so: by an identifier held in another store, never by a name, an address or a number. |
 | **Priority list** | One ranked list of work across all functions. See [the specification](spec.md). |
 | **Work item** | Any unit of work that can be ranked: a client deliverable, a proposal, an invoice chase, a campaign, a hire, an automation. |

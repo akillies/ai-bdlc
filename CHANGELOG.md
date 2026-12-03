@@ -4,13 +4,14 @@ Changes to the specification. Changes to normative requirements are listed first
 
 ## Unreleased
 
-From the first business to adopt it. Five requirements added, 75 in all.
+From the first business to adopt it. Six requirements added, 76 in all.
 
 - A person's details can be taken out of the decision record. Each entry is chained over a sealed form of its text, so the decider can erase what an entry says and the record still verifies, shows that text was removed and by whom, and keeps who decided what and every number (R-REC-7, `erase`). Entries written by 0.6 as first released cannot be erased.
 - The boundaries may name classes of data the record refers to by reference only. A request about them that carries an email address or a telephone number is refused before it is written (R-REC-8).
 - Stage 0, foundation, for a business still being formed: a Compass, a named decider, formation and a first paying customer attested, and one kind of task with a real case. The decider enters and leaves the stage, and both are recorded (R-ADO-1, `init --foundation`, `foundation`).
 - A bet made before there is a baseline may set its bar at zero and give the date its number is due, and the business is told when that date passes (R-CMP-4).
 - A business with one line has one money measure. When the Compass names it the line follows, and a difference is reported (R-CMP-5).
+- A business says once where each kind of thing is written, and one place for anything in doubt. Every seat is told, with the rule that a seat which cannot write to the right place hands the text to its accountable person and writes it nowhere else. What sits in the folder and does not belong there is reported (R-CTX-5, `homes` in the boundaries).
 - A person may carry a title. It is a label and gives no authority (`people --title`).
 - The gate governs seats. What a person does in their own name is never gated.
 
