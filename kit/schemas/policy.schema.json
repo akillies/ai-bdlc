@@ -132,6 +132,10 @@
       "type": "number",
       "minimum": 0,
       "maximum": 1
+    },
+    "max_identical_requests_per_hour": {
+      "type": "integer",
+      "minimum": 1
     }
   }
 }

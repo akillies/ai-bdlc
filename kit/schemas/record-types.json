@@ -28,6 +28,7 @@
     "document_approved": "A listed person approved a governed document",
     "priorities_reviewed": "The weekly review was signed, with one money and one trust figure",
     "superseded": "An earlier entry was replaced by a later one",
+    "budget_alert": "A seat has used four fifths of its day's token budget; its accountable person is named",
     "erased": "The decider removed the text of an earlier entry; carries the entry, the fields and the reason",
     "attestation": "A named person attested to a duty or practice",
     "register_changed": "An entry in the ownership register was added or removed",

@@ -80,6 +80,11 @@
         "spend_per_week": {
           "type": "number",
           "minimum": 0
+        },
+        "tokens_per_day": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Optional. The gate tells the accountable person at four fifths of it and stops the seat at the whole."
         }
       }
     },

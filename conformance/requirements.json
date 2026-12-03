@@ -266,7 +266,8 @@
     "R-EVL-2": {
       "tests": [
         "Refusals.test_evidence_cannot_be_thin_or_self_scored",
-        "Hardening.test_a_seat_does_not_act_alone_on_fewer_than_thirty_held_back_cases"
+        "Hardening.test_a_seat_does_not_act_alone_on_fewer_than_thirty_held_back_cases",
+        "Foundation.test_a_seat_never_sees_the_cases_it_is_tested_on"
       ]
     },
     "R-EVL-3": {
@@ -339,6 +340,11 @@
     },
     "R-MET-3": {
       "attestation": "metering-independent"
+    },
+    "R-MET-4": {
+      "tests": [
+        "Foundation.test_a_seat_that_loops_or_spends_its_day_is_stopped_until_a_person_resumes_it"
+      ]
     },
     "R-PPL-1": {
       "attestation": "staff-told"
@@ -439,6 +445,11 @@
     "R-REC-8": {
       "tests": [
         "Foundation.test_a_request_that_carries_contact_details_is_refused_and_not_written"
+      ]
+    },
+    "R-REC-9": {
+      "tests": [
+        "Foundation.test_a_secret_never_passes_through_a_seat_or_into_the_record"
       ]
     },
     "R-RES-1": {

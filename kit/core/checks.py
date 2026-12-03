@@ -153,6 +153,8 @@ def check_role_packs(d, role_ids, errs):
 def check_evaluation_sets(d, names, errs):
     """Returns the sets by category, for the seat check that follows."""
     sets = {}
+    bounds = os.path.join(d, "BOUNDARIES.json")
+    closed = (load(bounds).get("closed") or []) if os.path.exists(bounds) else []
     for p in files(d, "evaluations"):
         s = validate_file(p, "evaluation-set", errs)
         if not s:
@@ -169,6 +171,11 @@ def check_evaluation_sets(d, names, errs):
             errs.append(f"{n}: no must-never-fail entry (spec §7)")
         if not any(c["held_back"] for c in s["cases"]):
             errs.append(f"{n}: no cases held back (spec §7)")
+        elif not any(("evaluations/" + n).startswith(z) for z in closed):
+            errs.append(
+                f"{n}: its held-back cases can be read by a seat. Add 'evaluations/' to the closed "
+                "locations in BOUNDARIES.json (spec §7)"
+            )
     return sets
 
 

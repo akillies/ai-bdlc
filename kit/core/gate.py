@@ -19,6 +19,7 @@ from .base import (
     people,
     person,
     policy,
+    save,
     seat_path,
     ts,
 )
@@ -66,6 +67,9 @@ def decide(d, req):
     seat, rec, level = admitted
     pol = policy(d)
     reach, reversible, correctable = cautious(req)
+    looping = runaway(rec, pol, seat, req)
+    if looping:
+        return "deny", [looping], "runaway"
     over = over_budget(rec, seat, req)
     if over:
         return "deny", [over], "overrun"
@@ -127,7 +131,7 @@ def admit(d, req):
     wrong_place = misplaced(d, seat, req)
     if wrong_place:
         return ("deny", [wrong_place], None), None
-    named = names_someone(d, req)
+    named = carries_a_secret(req) or names_someone(d, req)
     if named:
         return ("deny", [named], "norecord"), None  # refused before it is written, so nothing to erase
     rec = read_record(d)
@@ -181,6 +185,74 @@ def text_of(value):
     elif isinstance(value, list):
         for v in value:
             yield from text_of(v)
+
+
+SECRET_FIELD = re.compile(
+    r"(?i)^(pass(word|wd|phrase)?|secret|api[_-]?key|access[_-]?token|token|otp|"
+    r"verification[_-]?code|one[_-]?time[_-]?code|private[_-]?key|credential)s?$"
+)
+SECRET_VALUE = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    r"|\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}"  # a signed web token
+    r"|\b(sk|pk|rk)[-_](live|test|proj|ant)[-_][\w-]{16,}"
+    r"|\b(ghp|gho|ghu|ghs|github_pat)_\w{20,}"
+    r"|\bxox[abprs]-[\w-]{10,}"
+    r"|\bAKIA[0-9A-Z]{16}\b"
+)
+
+
+def carries_a_secret(req):
+    """A password, key, token or one-time code never passes through a seat (spec §9.1). A request that
+    carries one is refused and is not written to the record, whatever the business has configured."""
+
+    def found(value):
+        if isinstance(value, dict):
+            return any(
+                (SECRET_FIELD.match(str(k)) and isinstance(v, str) and v.strip()) or found(v)
+                for k, v in value.items()
+            )
+        if isinstance(value, list):
+            return any(map(found, value))
+        return isinstance(value, str) and bool(SECRET_VALUE.search(value))
+
+    if found(req):
+        return (
+            "this request carries a password, a key, a token or a one-time code. A seat never holds "
+            "one: the person signs in or submits from their own session (spec §9.1)"
+        )
+    return None
+
+
+def day_tokens(rec, seat):
+    """Tokens this seat has used since midnight, counted as the week's are."""
+    start = now().replace(hour=0, minute=0, second=0, microsecond=0)
+    return week_tokens([e for e in rec if ts(e["ts"]) >= start], seat)
+
+
+def runaway(rec, pol, seat, req):
+    """A seat that is looping (spec §11): the same request asked again and again within the hour, or
+    a day's budget spent. Either stops the seat until a person looks and resumes it."""
+    hour, h = now() - dt.timedelta(hours=1), request_hash(req)
+    same = sum(
+        1
+        for e in rec
+        if e["type"] == "gate"
+        and e.get("seat") == seat["id"]
+        and e.get("request_hash") == h
+        and ts(e["ts"]) >= hour
+    )
+    if same >= pol["max_identical_requests_per_hour"]:
+        return (
+            f"the same request has been made {same} times in the last hour. "
+            "The seat is stopped until a person resumes it"
+        )
+    daily = seat["limits"].get("tokens_per_day")
+    tokens = req.get("tokens") if isinstance(req.get("tokens"), int) and req["tokens"] >= 0 else 0
+    if daily is not None and day_tokens(rec, seat["id"]) + tokens > daily:
+        return (
+            f"the day's token budget ({daily}) would be passed. The seat is stopped until a person resumes it"
+        )
+    return None
 
 
 def names_someone(d, req):
@@ -341,6 +413,27 @@ def cmd_gate(a):
     )
     if flag == "overrun":
         append(d, "overrun", seat=req["seat"], category=req.get("category"), ref=e["id"])
+    if flag == "runaway":  # stopped by the gate itself; only a person resumes it
+        seat["stopped"] = True
+        save(seat_path(d, seat["id"]), seat)
+        append(d, "stop", seat=seat["id"], by="the gate", reason=reasons[0], ref=e["id"])
+    daily = seat["limits"].get("tokens_per_day")
+    if daily and decision == "allow":
+        rec, today_ = read_record(d), now().date().isoformat()
+        used = day_tokens(rec, seat["id"])
+        told = any(
+            e["type"] == "budget_alert" and e.get("seat") == seat["id"] and e["ts"][:10] == today_
+            for e in rec
+        )
+        if used >= 0.8 * daily and not told:
+            append(
+                d,
+                "budget_alert",
+                seat=seat["id"],
+                approver=seat["accountable_person"],
+                tokens=used,
+                limit=daily,
+            )
     if flag == "violation":
         append(d, "violation", seat=req["seat"], category=req.get("category"), ref=e["id"])
     print(json.dumps({"id": e["id"], "decision": decision, "reasons": reasons}, indent=2))

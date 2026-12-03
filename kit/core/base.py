@@ -54,6 +54,7 @@ DEFAULT_POLICY = {
     "max_open_lessons_per_seat": 20,
     "max_open_asks_per_seat": 3,
     "max_requests_per_hour": 120,
+    "max_identical_requests_per_hour": 10,  # the same request, again and again: a loop
     "max_detail_chars": 4000,
     "reversal_window_days": 90,
 }
@@ -78,6 +79,7 @@ STRICTER_IS_LOWER = (
     "max_open_lessons_per_seat",
     "max_open_asks_per_seat",
     "max_requests_per_hour",
+    "max_identical_requests_per_hour",
     "max_detail_chars",
     "reversal",
     "reversal_level3",

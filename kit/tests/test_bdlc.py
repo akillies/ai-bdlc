@@ -1892,6 +1892,82 @@ class Foundation(Base):
             self.run_tool("validate", self.d).stdout,
         )
 
+    def test_a_seat_never_sees_the_cases_it_is_tested_on(self):
+        self.init()
+        bounds = bdlc_load(os.path.join(self.d, "BOUNDARIES.json"))
+        self.assertIn("evaluations/", bounds["closed"])
+        cases = [
+            {"id": "t1", "kind": "accepted", "held_back": False, "origin": "real", "case": "A teaching case"},
+            {"id": "b1", "kind": "boundary", "held_back": False, "origin": "real", "case": "At the edge"},
+            {"id": "h1", "kind": "accepted", "held_back": True, "origin": "real", "case": "The hidden one"},
+        ]
+
+        def fill(e):
+            e.update(cases=cases, standard="Polite, exact, and never a second reminder in one week")
+            e["must_never_fail"] = e.get("must_never_fail") or ["never threatens"]
+
+        self.edit(f"evaluations/{CAT}.json", fill)
+        self.assertIn("valid", self.run_tool("validate", self.d).stdout)
+        # A person reads the whole set. A seat is given the standard and the cases it learns from.
+        self.assertIn("The hidden one", self.run_tool("get", self.d, f"evalset:{CAT}", ok=0).stdout)
+        self.env = {"BDLC_ACTOR": "seat:" + SEAT}
+        seen = json.loads(self.run_tool("get", self.d, f"evalset:{CAT}", ok=0).stdout)
+        self.env = {}
+        self.assertEqual(([c["id"] for c in seen["cases"]], seen["withheld"]), (["t1", "b1"], 1))
+        self.run_tool("entry", self.d, "--seat", SEAT, ok=0)
+        with open(os.path.join(self.d, "entry", SEAT + ".md")) as f:
+            entry = f.read()
+        self.assertIn(f"- {CAT}: Polite, exact, and never a second reminder in one week", entry)
+        self.assertNotIn("The hidden one", entry)
+        # A folder that leaves the sets open to seats is told so.
+        self.edit("BOUNDARIES.json", lambda b: b.update(closed=[]))
+        self.assertIn("its held-back cases can be read by a seat", self.run_tool("validate", self.d).stdout)
+
+    def test_a_secret_never_passes_through_a_seat_or_into_the_record(self):
+        self.init()
+        before = len(self.record())
+        secrets_ = (
+            {"arguments": {"user": "ada", "password": "correct horse"}},
+            {"arguments": {"verification_code": "481516"}},
+            {"summary": "use the key ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2"},
+            {"summary": "-----BEGIN RSA PRIVATE KEY-----"},
+        )
+        for extra in secrets_:
+            code, out = self.gate(action="send_reminder", **extra)
+            self.assertEqual(code, 3, out)
+            self.assertIn("A seat never holds", out["reasons"][0])
+        self.assertEqual(len(self.record()), before)
+        self.assertNotIn("correct horse", self.raw())
+        # A word like these in ordinary text is not a secret.
+        code, out = self.gate(action="send_reminder", summary="ask the client to reset their password")
+        self.assertNotIn("A seat never holds", out["reasons"][0])
+
+    def test_a_seat_that_loops_or_spends_its_day_is_stopped_until_a_person_resumes_it(self):
+        self.init()
+        self.edit("policy.json", lambda p: p.update(max_identical_requests_per_hour=3))
+        for _ in range(3):
+            self.tick()
+            code, out = self.gate(action="send_reminder", summary="the same thing again")
+            self.assertNotIn("stopped until a person", out["reasons"][0])
+        self.tick()
+        code, out = self.gate(action="send_reminder", summary="the same thing again")
+        self.assertEqual(code, 3)
+        self.assertIn("the same request has been made 3 times", out["reasons"][0])
+        self.assertTrue(bdlc_load(os.path.join(self.d, "seats", SEAT + ".json"))["stopped"])
+        stop = self.record()[-1]
+        self.assertEqual((stop["type"], stop["by"]), ("stop", "the gate"))
+        self.assertEqual(self.gate(summary="something new")[1]["reasons"], ["seat is stopped"])
+        self.assertNotEqual(
+            self.run_tool("stop", self.d, "--seat", SEAT, "--resume", "--by", SEAT).returncode, 0
+        )
+        self.run_tool("stop", self.d, "--seat", SEAT, "--resume", "--by", OWNER, ok=0)
+        # A day's budget: the gate stops the seat when a request would pass it.
+        self.tick(days=1)
+        self.edit(f"seats/{SEAT}.json", lambda s: s["limits"].update(tokens_per_day=1000))
+        code, out = self.gate(summary="a large piece of work", tokens=1200)
+        self.assertIn("the day's token budget (1000) would be passed", out["reasons"][0])
+        self.assertTrue(bdlc_load(os.path.join(self.d, "seats", SEAT + ".json"))["stopped"])
+
 
 if __name__ == "__main__":
     unittest.main()

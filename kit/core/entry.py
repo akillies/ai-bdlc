@@ -44,6 +44,12 @@ def write_entry(d, seat_id):
             "  The role's pack is not approved as it stands, so its skills are not yours to follow yet.\n"
             f"  Ask {s['accountable_person']} to approve it."
         )
+    standards = []
+    for c in s["categories"]:
+        ep = os.path.join(d, "evaluations", c + ".json")
+        std = (load(ep).get("standard") or "").strip() if os.path.exists(ep) else ""
+        standards.append(f"  - {line(c)}: {line(std) if std else 'no standard is written yet'}")
+    standards = "\n".join(standards)
     homes = b.get("homes") if isinstance(b.get("homes"), dict) else None
     where = ""
     if homes:
@@ -73,6 +79,10 @@ Then read roles/{s["role"]}.json and only the material your task needs.
 
 Your level by task category:
 {cats}
+
+What good work looks like, by task category:
+{standards or "  none yet"}
+The cases you are tested on are kept from you, by design. Do not look for them.
 
 Your routines, from the role's briefcase:
 {routines or "  none yet"}

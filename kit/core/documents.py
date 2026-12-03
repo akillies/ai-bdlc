@@ -51,9 +51,17 @@ def doc_ref(d, ref):
 
 
 def cmd_get(a):
-    path, rel, _, _ = doc_ref(a.dir, a.doc)
+    path, rel, schema, _ = doc_ref(a.dir, a.doc)
     if not os.path.exists(path):
         fail(f"{rel} does not exist yet")
+    if schema == "evaluation-set" and os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+        # A seat may read the standard and the cases it learns from, never the ones it is tested on.
+        doc = load(path)
+        kept = [c for c in doc.get("cases", []) if not c.get("held_back")]
+        doc["withheld"] = len(doc.get("cases", [])) - len(kept)
+        doc["cases"] = kept
+        print(json.dumps(doc, indent=2))
+        return
     with open(path) as f:
         print(f.read())
 

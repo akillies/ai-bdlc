@@ -66,7 +66,8 @@ def cmd_init(a):
     save(
         os.path.join(d, "BOUNDARIES.json"),
         {
-            "closed": [],
+            # Held-back cases are never shown to a seat (spec §7), so no seat opens the sets.
+            "closed": ["evaluations/"],
             "approved_record": ["COMPASS.json", "PRIORITIES.json", "roles/", "evaluations/"],
             "workspaces": {},
             "other_parties": [],

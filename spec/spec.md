@@ -146,7 +146,7 @@ A line is a part of the business with its own economics: a subscription product,
 An evaluation set is the test for one task category: real cases, a written standard for what good means, fixed-rule checks, the errors that must never happen, a pass mark, an owner, and a statement of what the set does not cover.
 
 - **R-EVL-1 (T).** A set with cases MUST include at least one case at the boundary of the Compass, at least one must-never-fail entry, and cases held back.
-- **R-EVL-2 (T).** Held-back cases MUST NOT be shown to the seat or used to tune it. A result that supports a promotion MUST be taken from held-back cases, of which there MUST be a minimum (suggested five to reach Level 1, and thirty before a seat acts without per-action approval), and every case in the set MUST be scored.
+- **R-EVL-2 (T).** Held-back cases MUST NOT be shown to the seat or used to tune it. A result that supports a promotion MUST be taken from held-back cases, of which there MUST be a minimum (suggested five to reach Level 1, and thirty before a seat acts without per-action approval), and every case in the set MUST be scored. The sets MUST be kept where no seat can open them, and whatever an implementation gives a seat from a set MUST leave the held-back cases out.
 - **R-EVL-3 (T).** The seat under evaluation MUST NOT be its own scorer. The scorer MUST be a listed person or a different seat.
 - **R-EVL-4 (T).** One failure on a must-never-fail case MUST fail the evaluation whatever the overall rate.
 - **R-EVL-5 (T).** A case invented to get started MUST be marked a placeholder, and a set that holds a placeholder MUST NOT support a promotion. A synthetic or redacted case MUST name the real work it stands for.
@@ -259,6 +259,7 @@ Every gate decision, approval, review, promotion, demotion, stop, change to a re
 - **R-REC-5 (T).** Verification MUST fail when there is no record.
 - **R-REC-7 (T).** The text of an entry MUST be erasable by the person the role map names to decide, and by no one else. After an erasure the record MUST still verify, MUST show that text was removed, from which entry, by whom and why, and MUST keep who decided what, every number and the shape of the entry. What was erased MUST NOT be recoverable from what remains.
 - **R-REC-8 (T).** The boundaries MAY name classes of data about people outside the business that the record refers to by reference only. Where they do, a request about such data that carries an email address or a telephone number MUST be refused and MUST NOT be written to the record. A request that names no class is read as one of those classes.
+- **R-REC-9 (T).** A password, a key, a token or a one-time code MUST NOT pass through a seat. A request that carries one MUST be refused and MUST NOT be written to the record, whatever the business has configured. Where a task needs one, the seat prepares the work and the person signs in or submits from their own session.
 
 An entry is hashed over a sealed form: each piece of text is replaced by a salted digest, and numbers, keys and structure are hashed as they are. Erasing a field removes its text and its salt and leaves the digest, so the chain is unchanged and the text cannot be worked back from it. The record is kept for accountability, and a person's right to have their details removed is met without giving that up. R-REC-8 is the first defence and R-REC-7 the remedy: a pattern finds an address or a number and cannot find a name, so a business that holds contacts keeps them in a store built for that and gives the record a reference. Erasure reaches the record. Backups, exports and mirrors made earlier are the business's to bring into line.
 
@@ -309,6 +310,7 @@ Work starts for one of three reasons: a set time, an event, or a vital sign leav
 - **R-MET-1 (T).** Each seat MUST have a token budget per run and per week, enforced by the gate. A request over budget MUST be refused and the overrun recorded.
 - **R-MET-2 (T).** An implementation MUST report return on compute per seat and MUST flag spend with no measured outcome over a stated period.
 - **R-MET-3 (A).** Token and spend figures SHOULD come from the provider's meter or a gateway. Figures a seat reports about itself are not evidence.
+- **R-MET-4 (T).** A seat that makes the same request more than a stated number of times within an hour (suggested ten, and a business MAY set fewer), or whose request would pass its budget for the day where one is set, MUST be stopped by the gate. The stop MUST be recorded with its reason, and only a listed person resumes the seat. Where a day's budget is set, the seat's accountable person MUST be told when four fifths of it is used.
 
 Return on compute is a flag. Whether a seat pays is judged against a baseline taken before it started, over compute, review time and upkeep together, with the benefit following the ramp: nothing while the seat observes, part while a person approves everything, the full amount only where it acts alone.
 
