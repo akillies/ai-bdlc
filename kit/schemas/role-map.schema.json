@@ -33,6 +33,10 @@
           "ask_cap": {
             "type": "integer",
             "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "The title the business gives this person. It is a label: what a person may decide comes from the roles they hold."
           }
         }
       }

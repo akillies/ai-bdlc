@@ -127,6 +127,9 @@ def admit(d, req):
     wrong_place = misplaced(d, seat, req)
     if wrong_place:
         return ("deny", [wrong_place], None), None
+    named = names_someone(d, req)
+    if named:
+        return ("deny", [named], "norecord"), None  # refused before it is written, so nothing to erase
     rec = read_record(d)
     hour = now() - dt.timedelta(hours=1)
     asked = sum(1 for e in rec if e["type"] == "gate" and e.get("seat") == seat["id"] and ts(e["ts"]) >= hour)
@@ -158,6 +161,44 @@ def misplaced(d, seat, req):
             return (
                 f"data of class '{c}' may not be processed where this seat runs (in '{place}') (spec §10.1)"
             )
+    return None
+
+
+CONTACT = re.compile(
+    r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"  # an email address
+    r"|\+\d[\d\s().-]{7,}\d"  # a telephone number written with its country code
+    r"|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b"  # or in the usual national form
+)
+
+
+def text_of(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield str(k)
+            yield from text_of(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from text_of(v)
+
+
+def names_someone(d, req):
+    """Data a business names by reference only (spec §9.1): a request about it that carries an email
+    address or a telephone number is refused, and is not written to the record. A class the request
+    leaves out is read as one of those the boundaries name."""
+    path = os.path.join(d, "BOUNDARIES.json")
+    classes = load(path).get("by_reference") if os.path.exists(path) else None
+    if not classes or not isinstance(classes, list):
+        return None
+    named = req.get("data_class")
+    if isinstance(named, str) and named not in classes and named:
+        return None
+    if any(CONTACT.search(t) for t in text_of(req)):
+        return (
+            "this request carries an email address or a telephone number, and the boundaries say this "
+            "kind of data is named by reference only. Use the person's reference and ask again (spec §9.1)"
+        )
     return None
 
 

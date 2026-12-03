@@ -75,6 +75,8 @@ The Compass states why the business exists, who it serves best, what it offers, 
 - **R-CMP-1 (T).** A Compass MUST contain the six fields, each marked core or evolving.
 - **R-CMP-2 (T).** A Compass MUST be approved by a listed person before the business is at adoption level 1, and every earlier version MUST be kept.
 - **R-CMP-3 (A).** A change to a core field SHOULD be reviewed by every owner the business names.
+- **R-CMP-4 (T).** A bet made before the business has a baseline MAY state a bar of zero and the date by which its number will be set. An implementation MUST report the bet once that date has passed and the date still stands.
+- **R-CMP-5 (T).** A business with one line has one money measure, the one its Compass names. An implementation MUST report a line whose money measure differs from the Compass's.
 
 A business with more than one line MAY keep a line Compass for each. A line Compass may narrow the company Compass and never contradict it.
 
@@ -107,7 +109,7 @@ A business with more than one line ranks within each line against that line's ow
 
 ### 6.1 Role map
 
-The role map lists the people, the roles, who holds each role, and who each reports to. It names one person who decides when the weekly review cannot agree.
+The role map lists the people, the roles, who holds each role, and who each reports to. A person MAY carry a title. A title is a label, and what a person may decide comes from the roles they hold. It names one person who decides when the weekly review cannot agree.
 
 - **R-ROL-1 (T).** Every seat MUST attach to a role in the role map and MUST name an accountable person who is listed. A seat MUST NOT report only to another seat.
 - **R-ROL-2 (T).** When a person is removed, their unspent approvals MUST stop counting, and each seat they answered for MUST pass to a named successor or stop. People are added and removed by the person the role map names to decide, and that person hands on to a named successor.
@@ -175,7 +177,7 @@ No level permits setting a price, granting a discount, signing a contract, appro
 
 ### 8.2 The gate
 
-Every proposed action passes a gate that runs outside the agent. It answers allow, shadow (Level 0: workspace only), needs approval, a person leads, a person does this, paused, or deny.
+Every proposed action a seat makes passes a gate that runs outside the agent. The gate governs seats. What a person does in their own name is recorded where this specification says so and is never gated. It answers allow, shadow (Level 0: workspace only), needs approval, a person leads, a person does this, paused, or deny.
 
 **Table 4.** Routing by stakes
 
@@ -255,6 +257,10 @@ Every gate decision, approval, review, promotion, demotion, stop, change to a re
 - **R-REC-3 (T).** The gate MUST refuse every action while the record is not intact, and a scheduled check MUST report it and fail.
 - **R-REC-4 (T).** Concurrent writers MUST NOT corrupt the record or act twice on one state. Entry times MUST NOT run backwards.
 - **R-REC-5 (T).** Verification MUST fail when there is no record.
+- **R-REC-7 (T).** The text of an entry MUST be erasable by the person the role map names to decide, and by no one else. After an erasure the record MUST still verify, MUST show that text was removed, from which entry, by whom and why, and MUST keep who decided what, every number and the shape of the entry. What was erased MUST NOT be recoverable from what remains.
+- **R-REC-8 (T).** The boundaries MAY name classes of data about people outside the business that the record refers to by reference only. Where they do, a request about such data that carries an email address or a telephone number MUST be refused and MUST NOT be written to the record. A request that names no class is read as one of those classes.
+
+An entry is hashed over a sealed form: each piece of text is replaced by a salted digest, and numbers, keys and structure are hashed as they are. Erasing a field removes its text and its salt and leaves the digest, so the chain is unchanged and the text cannot be worked back from it. The record is kept for accountability, and a person's right to have their details removed is met without giving that up. R-REC-8 is the first defence and R-REC-7 the remedy: a pattern finds an address or a number and cannot find a name, so a business that holds contacts keeps them in a store built for that and gives the record a reference. Erasure reaches the record. Backups, exports and mirrors made earlier are the business's to bring into line.
 
 ### 9.2 Export
 
@@ -354,6 +360,10 @@ An implementation MUST state which level it meets and which version of this spec
 | 4 | Level 3, measured return on every seat that spends, and evaluations rerun within the stated period |
 
 Adoption levels are self-declared. They are not a statement of compliance with any law or standard.
+
+**Stage 0, foundation.** The levels describe a business that is already running. A business still being formed has little process to govern and a different job: to exist, and to be paid once. It MAY declare Stage 0. In Stage 0 a seat's work is to help find and win the first customers, at the level it has earned like any other seat, and the kinds of task whose work does not exist yet wait without counting against the business.
+
+- **R-ADO-1 (T).** A business in Stage 0 MUST be reported at adoption level 0, with what remains to leave the stage. It leaves by an act of the person who decides, recorded, and only when it has: a Compass approved by a listed person; a listed person named to decide; a named person's attestation that the business is formed and its founders' agreement signed; a named person's attestation that a customer has paid; and one kind of task with a real case kept.
 
 ## 15. Extensibility
 

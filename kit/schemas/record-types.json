@@ -1,11 +1,13 @@
 {
-  "about": "Every kind of entry the decision record can hold. An entry is one JSON object per line with the fields in `envelope`, plus the fields of its type. Entries are never edited. Each carries the hash of the one before it.",
+  "about": "Every kind of entry the decision record can hold. An entry is one JSON object per line with the fields in `envelope`, plus the fields of its type. Entries are never edited, with one exception: the decider may erase the text of an entry, which leaves a seal in its place and the chain intact. Each carries the hash of the one before it.",
   "envelope": {
     "id": "r followed by the entry's position in this record, zero-padded",
     "ts": "UTC time, ISO 8601, to the second",
     "type": "one of the types below",
     "prev": "the hash of the previous entry, empty for the first",
-    "hash": "SHA-256 of this entry without its hash field, keys sorted"
+    "hash": "SHA-256 over the entry's id, time, type, previous hash and the sealed form of its other fields: each piece of text replaced by a salted digest, every number and key as it is. An entry written before salts existed is hashed whole",
+    "salts": "one random salt for each field, used to seal its text. A field whose text was erased has none",
+    "erased": "for each field whose text was erased, the seal that stands in for it in the hash"
   },
   "types": {
     "init": "The folder was created",
@@ -13,6 +15,9 @@
     "ontology": "The folder's ontology was changed",
     "migrated": "The folder was brought to a newer specification version",
     "person_added": "A person was listed",
+    "title_stated": "A listed person's title was stated or changed",
+    "stage_entered": "The decider put the business in Stage 0, foundation",
+    "stage_left": "The decider took the business out of Stage 0, with everything the stage asks for in place",
     "person_removed": "A person was removed and what they held was reassigned",
     "absence": "A person is away and a deputy decides for them until a date",
     "absence_ended": "An absence was ended early",
@@ -23,6 +28,7 @@
     "document_approved": "A listed person approved a governed document",
     "priorities_reviewed": "The weekly review was signed, with one money and one trust figure",
     "superseded": "An earlier entry was replaced by a later one",
+    "erased": "The decider removed the text of an earlier entry; carries the entry, the fields and the reason",
     "attestation": "A named person attested to a duty or practice",
     "register_changed": "An entry in the ownership register was added or removed",
     "gate": "A seat asked to act; carries the request, its content hash and the decision",

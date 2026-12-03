@@ -6,6 +6,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import secrets
 import sys
 
 from .base import KIT, fail, fcntl, load, now, person, ts
@@ -40,8 +41,133 @@ def parse_lines(f):
     return out
 
 
+ENVELOPE = ("id", "ts", "type", "prev", "hash", "salts", "erased")
+ERASED = "[erased]"
+# What an entry needs to stay an account of who decided what. `erase` never removes these.
+KEPT = frozenset(
+    (
+        "by",
+        "approver",
+        "approvers",
+        "seat",
+        "seats",
+        "category",
+        "categories",
+        "decision",
+        "ref",
+        "doc",
+        "file_hash",
+        "request_hash",
+        "edited_action_hash",
+        "role",
+        "from_role",
+        "to_role",
+        "person",
+        "deputy",
+        "successor",
+        "outside_person",
+        "answers_to",
+        "name",
+        "level",
+        "levels",
+        "to_level",
+        "changes",
+        "pending",
+        "approval",
+        "passed",
+        "status",
+        "until",
+        "what",
+        "item",
+        "lever",
+        "goal",
+        "experiment",
+        "signal",
+        "kind",
+        "pack",
+        "packs",
+        "added",
+        "from_version",
+        "to_version",
+        "model_version",
+        "set_version",
+        "attribution_key",
+        "scorer",
+        "outcome",
+        "trigger",
+        "fields",
+        "missing",
+        "seats_moved",
+        "seats_stopped",
+        "reasons",
+        "stage",
+        "title",
+    )
+)
+
+
+def sealed(value, salt):
+    """A value as the chain sees it: every piece of text replaced by a salted digest, and every number,
+    key and shape left as it is. The text can later be erased and the digest still stands for it."""
+    if isinstance(value, str):
+        return "s:" + hashlib.sha256((salt + value).encode()).hexdigest()
+    if isinstance(value, dict):
+        return {k: sealed(v, salt) for k, v in value.items()}
+    if isinstance(value, list):
+        return [sealed(v, salt) for v in value]
+    return value
+
+
+def blanked(value):
+    """The value with its text removed. Numbers, keys and shape stay, so sums and counts still hold."""
+    if isinstance(value, str):
+        return ERASED
+    if isinstance(value, dict):
+        return {k: blanked(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [blanked(v) for v in value]
+    return value
+
+
+def same_shape(value, seal):
+    """True when a blanked value still has the keys, order and numbers its seal was made from."""
+    if isinstance(value, str):
+        return value == ERASED and isinstance(seal, str) and seal.startswith("s:")
+    if isinstance(value, dict):
+        return (
+            isinstance(seal, dict)
+            and value.keys() == seal.keys()
+            and all(same_shape(v, seal[k]) for k, v in value.items())
+        )
+    if isinstance(value, list):
+        return isinstance(seal, list) and len(value) == len(seal) and all(map(same_shape, value, seal))
+    return value == seal and type(value) is type(seal)
+
+
 def entry_hash(e):
-    body = {k: v for k, v in e.items() if k != "hash"}
+    """The hash that chains an entry. An entry written with salts is hashed over its sealed form, so
+    its text can be erased without the chain changing. An older entry is hashed whole."""
+    if "salts" not in e:
+        body = {k: v for k, v in e.items() if k != "hash"}
+        return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    salts, gone = e["salts"], e.get("erased") or {}
+    if not isinstance(salts, dict) or not isinstance(gone, dict):
+        return ""
+    seal = {}
+    for k, v in e.items():
+        if k in ENVELOPE:
+            continue
+        if k in gone:
+            if k in salts or not same_shape(v, gone[k]):
+                return ""  # an erased field keeps no salt, and what is left of it must match its seal
+            seal[k] = gone[k]
+        elif isinstance(salts.get(k), str):
+            seal[k] = sealed(v, salts[k])
+        else:
+            return ""
+    if set(gone) - set(e) or set(salts) - set(e):
+        return ""
+    body = {"id": e["id"], "ts": e["ts"], "type": e["type"], "prev": e.get("prev", ""), "sealed": seal}
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 
@@ -78,7 +204,7 @@ def append(d, type_, **fields):
             f"'{type_}' is not a declared kind of record entry. Declare it in "
             "schemas/record-types.json, or in the layer's RECORD_TYPES"
         )
-    taken = {"id", "ts", "type", "prev", "hash"} & set(fields)
+    taken = set(ENVELOPE) & set(fields)
     if taken:  # the record sets these itself; a caller's value would be lost without a word
         raise TypeError(f"a record entry cannot set {', '.join(sorted(taken))}")
     os.makedirs(os.path.dirname(record_path(d)), exist_ok=True)
@@ -93,9 +219,10 @@ def append(d, type_, **fields):
         e = {"id": f"r{len(rec) + 1:06d}", "ts": stamp, "type": type_}
         e.update({k: v for k, v in fields.items() if v is not None})
         e["prev"] = rec[-1]["hash"] if rec else ""
-        e["hash"] = entry_hash(e)
+        e["salts"] = {k: secrets.token_hex(16) for k in e if k not in ENVELOPE}
         f.seek(0, 2)
         try:
+            e["hash"] = entry_hash(e)
             line = json.dumps(e, sort_keys=True, allow_nan=False)
         except ValueError:
             fail("a figure in that entry is not a finite number, so it is not recorded")
@@ -226,6 +353,80 @@ def cmd_anchor(a):
     print(f"anchored {len(rec)} entries at {path}. Every later write keeps it current.")
 
 
+def holds_text(value):
+    if isinstance(value, str):
+        return value != ERASED
+    if isinstance(value, dict):
+        return any(map(holds_text, value.values()))
+    return isinstance(value, list) and any(map(holds_text, value))
+
+
+def erase(d, entry_id, fields=None):
+    """Remove the text of one entry's fields and keep the chain whole. The entry keeps a seal of what
+    was there, so `verify` still passes and anyone can see that text was erased and from where.
+    Returns the names of the fields erased."""
+    path = record_path(d)
+    with open(path, "a+") as f:
+        if fcntl:
+            fcntl.flock(f, fcntl.LOCK_EX)
+        f.seek(0)
+        rec = parse_lines(f)
+        e = next((x for x in rec if x["id"] == entry_id), None) or fail(f"the record has no entry {entry_id}")
+        if "salts" not in e:
+            fail(
+                f"{entry_id} was written before the record could be erased from, so its text cannot be removed "
+                "without rewriting the chain. Take advice on that entry; every entry written since can be erased"
+            )
+        if e["type"] == "gate" and any(x["id"] == entry_id for x in pending(rec)):
+            fail(f"{entry_id} is still waiting on a person. Decide it first, then erase its text")
+        kept = sorted(set(fields or ()) & (KEPT | set(ENVELOPE)))
+        if kept:
+            fail(
+                f"{', '.join(kept)} cannot be erased: the record keeps who decided what. "
+                "Text a seat or a person wrote can be"
+            )
+        missing = sorted(set(fields or ()) - set(e))
+        if missing:
+            fail(f"{entry_id} has no field {', '.join(missing)}")
+        todo = [k for k in (fields or e) if k not in KEPT and k not in ENVELOPE and k in e["salts"]]
+        todo = [k for k in todo if holds_text(e[k])]
+        if not todo:
+            fail(f"{entry_id} holds no text that can be erased")
+        for k in todo:
+            e.setdefault("erased", {})[k] = sealed(e[k], e["salts"].pop(k))
+            e[k] = blanked(e[k])
+        if entry_hash(e) != e["hash"]:
+            fail("the entry would no longer match the chain, so nothing was erased")
+        tmp = path + ".tmp"
+        with open(tmp, "w") as out:
+            for x in rec:
+                out.write(json.dumps(x, sort_keys=True, allow_nan=False) + "\n")
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(tmp, path)
+    return todo
+
+
+def cmd_erase(a):
+    """Erase what one entry says in words. For a request to remove a person's details, or text that
+    should never have been written into the record. Only the decider does this, and it is recorded."""
+    d = a.dir
+    person(d, a.by, "erase text from the record")
+    decider = load(os.path.join(d, "roles", "role-map.json")).get("decider")
+    if a.by != decider:
+        fail(f"only the decider ({decider or 'none is named'}) erases text from the record")
+    ok, msg = verify_chain(d)
+    if not ok:
+        fail("the record is not intact, so nothing is erased from it: " + msg)
+    done = erase(d, a.entry, a.field)
+    e = append(d, "erased", ref=a.entry, fields=done, by=a.by, reason=a.why)
+    print(
+        f"{e['id']}: erased {', '.join(done)} from {a.entry}. The record still verifies, and it shows "
+        "that text was removed, by whom and why. Copies made before now (backups, exports, a mirror) "
+        "are not changed by this"
+    )
+
+
 def cmd_verify(a):
     if not os.path.exists(record_path(a.dir)) or not read_record(a.dir):
         print(f"no record found at {record_path(a.dir)}")
@@ -240,3 +441,8 @@ def register(cmd):
     p = cmd("anchor", cmd_anchor, "start anchoring an existing record (set BDLC_ANCHOR first)")
     p.add_argument("--by", required=True)
     cmd("verify", cmd_verify, "check the decision record has not been altered")
+    p = cmd("erase", cmd_erase, "remove the text of one record entry and keep the record verifiable")
+    p.add_argument("--entry", required=True, help="the entry's id, for example r000042")
+    p.add_argument("--field", action="append", help="a field to erase; leave out to erase all its text")
+    p.add_argument("--by", required=True)
+    p.add_argument("--why", required=True, help="the reason, in words that name no one")

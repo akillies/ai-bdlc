@@ -99,6 +99,14 @@
           }
         }
       }
+    },
+    "by_reference": {
+      "type": "array",
+      "description": "Classes of data about people outside the business that the record names by reference only. A request about one of them that carries an email address or a telephone number is refused and not recorded.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   }
 }

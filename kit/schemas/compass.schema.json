@@ -152,6 +152,10 @@
               },
               "next_test": {
                 "type": "string"
+              },
+              "number_due": {
+                "type": "string",
+                "description": "For a bet made before there is a baseline: the date by which the kill criterion gets its number. Written as YYYY-MM-DD."
               }
             }
           }

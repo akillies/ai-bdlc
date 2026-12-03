@@ -242,20 +242,28 @@ def add_person(d, a, rm, path, names):
     if re.search(r"[\x00-\x1f\x7f]", a.name) or not a.name.strip() or len(a.name) > 80:
         fail("a person's name is one line of up to 80 characters")
     listed = a.name in names
-    if listed and not a.role:
-        fail("that person is already listed. To put them in a role, give --role")
+    title = a.title.strip() if a.title else None
+    if title and (re.search(r"[\x00-\x1f\x7f]", title) or len(title) > 80):
+        fail("a title is one line of up to 80 characters")
+    if listed and not a.role and not title:
+        fail(
+            "that person is already listed. To put them in a role, give --role; to state their title, --title"
+        )
     role = next((r for r in rm["roles"] if r["id"] == a.role), None) if a.role else None
     if a.role and not role:
         fail(f"the role map has no role called '{a.role}'")
     if not listed:
         rm["people"].append({"name": a.name, "approval_cap": a.approval_cap})
+    if title:
+        next(p for p in rm["people"] if p["name"] == a.name)["title"] = title
     ended = role.pop("stand_in", None) if role else None
     if role and a.name not in role["held_by"]:
         role["held_by"].insert(0, a.name)
     save(path, rm)
-    e = append(d, "person_added" if not listed else "role_taken", name=a.name, by=a.by, role=a.role)
+    kind = "person_added" if not listed else "role_taken" if a.role else "title_stated"
+    e = append(d, kind, name=a.name, by=a.by, role=a.role, title=title)
     took = f", who now holds the role '{a.role}'" if role else ""
-    print(f"{e['id']}: {'added ' if not listed else ''}{a.name}{took}")
+    print(f"{e['id']}: {'added ' if not listed else ''}{a.name}{', ' + title if title else ''}{took}")
     if ended:
         append(d, "stand_in_ended", role=a.role, seats=ended.get("seats", []), person=a.name, by=a.by)
         print("The role's seats no longer stand in for it. They keep their routines and their levels.")
@@ -519,6 +527,7 @@ def register(cmd):
     )
     p.add_argument("--by")
     p.add_argument("--role", help="with --name: the role this person takes up")
+    p.add_argument("--title", help="with --name: the title the business gives this person, for example CEO")
     p.add_argument("--approval-cap", type=int, default=DEFAULT_POLICY["default_approval_cap"])
     p = cmd("briefcase", cmd_briefcase, "a role's routines, skills and decisions, and who carries it")
     p.add_argument("--role", required=True)

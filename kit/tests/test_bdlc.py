@@ -1706,5 +1706,156 @@ class OfficialClient(Base):
         self.assertEqual(decision, "shadow")
 
 
+class Foundation(Base):
+    """A business being formed, and a record a person's details can be taken out of."""
+
+    def raw(self):
+        with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
+            return f.read()
+
+    def record(self):
+        return [json.loads(x) for x in self.raw().splitlines() if x.strip()]
+
+    def test_text_is_erased_from_the_record_and_the_record_still_verifies(self):
+        self.init()
+        note = "Agreed with Jane Smith of Acme on the telephone"
+        self.run_tool("attest", self.d, "staff-told", "--by", OWNER, "--note", note, ok=0)
+        target = self.record()[-1]
+        self.assertEqual(target["note"], note)
+        erase = ("erase", self.d, "--entry", target["id"], "--why", "a request to remove a person's details")
+        # Only the decider erases, and never who decided what.
+        self.assertNotEqual(self.run_tool(*erase, "--by", SECOND).returncode, 0)
+        self.assertNotEqual(self.run_tool(*erase, "--field", "by", "--by", OWNER).returncode, 0)
+        self.assertIn("Jane Smith", self.raw())
+        self.run_tool(*erase, "--field", "note", "--by", OWNER, ok=0)
+        raw = self.raw()
+        self.assertNotIn("Jane Smith", raw)
+        rec = self.record()
+        gone = next(e for e in rec if e["id"] == target["id"])
+        self.assertEqual((gone["note"], gone["by"], gone["what"]), ("[erased]", OWNER, "staff-told"))
+        self.assertNotIn("note", gone["salts"])  # without its salt the digest cannot be worked back
+        self.assertEqual(
+            (rec[-1]["type"], rec[-1]["ref"], rec[-1]["fields"]), ("erased", target["id"], ["note"])
+        )
+        self.assertEqual(gone["hash"], target["hash"])
+        self.run_tool("verify", self.d, ok=0)
+        # The blank left behind is still held by the chain: it cannot be written over.
+        for forged in ("Agreed with nobody", ""):
+            lines = [dict(e, note=forged) if e["id"] == target["id"] else e for e in rec]
+            with open(os.path.join(self.d, "record", "decisions.jsonl"), "w") as f:
+                f.write("".join(json.dumps(e, sort_keys=True) + "\n" for e in lines))
+            self.assertEqual(self.run_tool("verify", self.d).returncode, 1)
+        with open(os.path.join(self.d, "record", "decisions.jsonl"), "w") as f:
+            f.write(raw)
+        # A seat's request loses its words and keeps its numbers, so budgets still add up.
+        code, out = self.gate(action="send_reminder", summary="Chase Jane Smith", tokens=700)
+        self.run_tool("erase", self.d, "--entry", out["id"], "--by", OWNER, "--why", "a request", ok=0)
+        entry = next(e for e in self.record() if e["id"] == out["id"])
+        self.assertEqual((entry["request"]["summary"], entry["request"]["tokens"]), ("[erased]", 700))
+        self.assertEqual((entry["seat"], entry["decision"]), (SEAT, out["decision"]))
+        self.assertNotIn("Jane Smith", self.raw())
+        self.run_tool("verify", self.d, ok=0)
+
+    def test_a_request_that_carries_contact_details_is_refused_and_not_written(self):
+        self.init()
+        self.edit("BOUNDARIES.json", lambda b: b.update(by_reference=["client-contact"]))
+        before = len(self.record())
+        for extra in ({"data_class": "client-contact"}, {}):
+            for text in ("write to jane@acme.test", "ring +1 250 555 0142", "ring (250) 555-0142"):
+                code, out = self.gate(action="send_reminder", summary=text, **extra)
+                self.assertEqual(code, 3, out)
+                self.assertIn("by reference", out["reasons"][0])
+        self.assertEqual(len(self.record()), before)
+        self.assertNotIn("jane@acme.test", self.raw())
+        # A reference passes, and so does data of a class the boundaries do not hold to this.
+        code, out = self.gate(
+            action="send_reminder", summary="follow up crm:contact:01HV9", data_class="client-contact"
+        )
+        self.assertNotIn("by reference", out["reasons"][0])
+        code, out = self.gate(
+            action="send_reminder", summary="write to billing@acme.test", data_class="invoices"
+        )
+        self.assertNotIn("by reference", out["reasons"][0])
+
+    def compass(self, *extra):
+        self.run_tool(
+            "compass", self.d, "--by", OWNER,
+            "--why", "Help owner-run firms keep their books true.",
+            "--who", "Owner-run firms of five to fifty people",
+            "--offer", "Bookkeeping and a monthly close",
+            "--wont", "Tax avoidance schemes",
+            "--bet", "Retainers over projects | No cash collected by June | 2027-09-30",
+            "--trust-measure", "Clients who renew",
+            *extra,
+            ok=0,
+        )  # fmt: skip
+        if "Compass is not filled in" in self.run_tool("conformance", self.d).stdout:
+            self.run_tool("sign", self.d, "compass", "--by", OWNER, ok=0)
+
+    def state(self):
+        return json.loads(
+            self.run_tool("conformance", self.d, "--json").stdout.split("\n{", 1)[1].join("{}")[:-1]
+        )
+
+    def test_a_business_being_formed_starts_at_stage_zero_and_leaves_by_the_decider(self):
+        self.run_tool(
+            "init", self.d, "--name", "New Co", "--domain", "professional-services", "--owner", OWNER,
+            "--foundation", ok=0,
+        )  # fmt: skip
+        self.run_tool("people", self.d, "--name", SECOND, "--title", "CTO", "--by", OWNER, ok=0)
+        self.run_tool("people", self.d, "--name", OWNER, "--title", "CEO", "--by", OWNER, ok=0)
+        people = bdlc_load(os.path.join(self.d, "roles", "role-map.json"))["people"]
+        self.assertEqual({p["name"]: p.get("title") for p in people}, {OWNER: "CEO", SECOND: "CTO"})
+        out = self.run_tool("conformance", self.d).stdout
+        self.assertIn("Stage 0, foundation", out)
+        self.assertIn("wait until the work exists", out)
+        self.assertEqual(out.count("to leave Stage 0"), 4)
+        leave = ("foundation", self.d, "--leave", "--by")
+        p = self.run_tool(*leave, OWNER)
+        self.assertIn("not finished", p.stdout + p.stderr)
+        self.compass("--money-measure", "Engagement margin")
+        self.run_tool("attest", self.d, "formed", "--by", OWNER, ok=0)
+        self.run_tool("attest", self.d, "first-revenue", "--by", OWNER, ok=0)
+        case = {
+            "id": "c1",
+            "kind": "accepted",
+            "held_back": False,
+            "origin": "real",
+            "case": "First reminder",
+        }
+        self.edit(f"evaluations/{CAT}.json", lambda e: e["cases"].append(case))
+        self.assertIn("Everything is in place", self.run_tool("foundation", self.d, ok=0).stdout)
+        self.assertIn("Conformance level 0", self.run_tool("conformance", self.d).stdout)
+        self.assertNotEqual(self.run_tool(*leave, SECOND).returncode, 0)
+        self.run_tool(*leave, OWNER, ok=0)
+        self.assertNotIn("Stage 0", self.run_tool("conformance", self.d).stdout)
+        self.assertNotIn("stage", bdlc_load(os.path.join(self.d, "bdlc.json")))
+        kinds = [e["type"] for e in self.record()]
+        self.assertIn("stage_left", kinds)
+        self.assertEqual(kinds.count("title_stated"), 1)
+        # An existing business can be put in the stage, by the decider.
+        self.run_tool("foundation", self.d, "--enter", "--by", OWNER, ok=0)
+        self.assertIn("Stage 0, foundation", self.run_tool("conformance", self.d).stdout)
+
+    def test_one_line_has_one_money_measure_and_a_promised_number_comes_due(self):
+        self.init()
+        self.compass("--money-measure", "Cash collected in the month")
+        # The pack chose a measure for the line. Once the Compass names one, the line follows it.
+        line = bdlc_load(os.path.join(self.d, "lines.json"))["lines"][0]["money_measure"]
+        self.assertEqual(line, "Cash collected in the month")
+        self.assertNotIn("One line has one measure", self.run_tool("conformance", self.d).stdout)
+        self.edit("lines.json", lambda x: x["lines"][0].update(money_measure="Engagement margin"))
+        out = self.run_tool("conformance", self.d).stdout
+        self.assertIn("the line measures money as 'Engagement margin' and the Compass as 'Cash", out)
+        self.edit("lines.json", lambda x: x["lines"][0].update(money_measure="cash collected in the month"))
+        out = self.run_tool("conformance", self.d).stdout
+        self.assertNotIn("One line has one measure", out)
+        # A bet made before there is a baseline carries the date its number is due.
+        self.assertNotIn("was due on", out)
+        self.tick(days=300)
+        out = self.run_tool("conformance", self.d).stdout
+        self.assertIn("bet 1: the number that would end it was due on 2027-09-30", out)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -142,7 +142,7 @@ AI-BDLC is an independent project. AI-SDLC has not reviewed or adopted any of it
 | Document | What it is | Status |
 |:--|:--|:--|
 | [THESIS.md](THESIS.md) | The argument, with six dated ways to be shown wrong | Hypothesis |
-| [spec/spec.md](spec/spec.md) | The specification. 70 requirements, each tested, or attested in the record by a named person | Normative |
+| [spec/spec.md](spec/spec.md) | The specification. 75 requirements, each tested, or attested in the record by a named person | Normative |
 | [spec/direction.md](spec/direction.md) | The Business Priority Algorithm. 20 tested requirements | Normative, optional |
 | [spec/ai-sdlc-bridge.md](spec/ai-sdlc-bridge.md) | How it works alongside AI-SDLC | Informative |
 | [spec/primer.md](spec/primer.md), [spec/glossary.md](spec/glossary.md) | The ten-minute version, and the terms | Informative |

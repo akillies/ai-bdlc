@@ -3,11 +3,58 @@
   "version": "0.6",
   "note": "Every requirement in the specification, and the test or attestation that meets it. A test in the kit fails if this file and the specification disagree.",
   "requirements": {
+    "R-ADO-1": {
+      "tests": [
+        "Foundation.test_a_business_being_formed_starts_at_stage_zero_and_leaves_by_the_decider"
+      ]
+    },
     "R-AUT-1": {
       "tests": [
         "Refusals.test_a_level_typed_into_the_seat_file_is_rejected",
         "Refusals.test_a_new_seat_cannot_start_above_level_one",
         "Hardening.test_a_seat_can_be_added_only_at_level_zero"
+      ]
+    },
+    "R-AUT-10": {
+      "tests": [
+        "Refusals.test_a_seat_process_cannot_act_as_a_person",
+        "Mcp.test_a_seat_is_offered_no_tool_that_governs_it"
+      ]
+    },
+    "R-AUT-11": {
+      "tests": [
+        "Flow.test_flow",
+        "Behaviour.test_placeholder_cases_block_promotion_and_evidence_is_tied_to_the_model"
+      ]
+    },
+    "R-AUT-12": {
+      "tests": [
+        "Flow.test_flow",
+        "Hardening.test_a_departed_persons_approval_no_longer_counts"
+      ]
+    },
+    "R-AUT-13": {
+      "tests": [
+        "Hardening.test_a_seat_cannot_dilute_its_own_reversal_rate"
+      ]
+    },
+    "R-AUT-14": {
+      "tests": [
+        "Refusals.test_policy_can_be_made_stricter_and_never_looser"
+      ]
+    },
+    "R-AUT-15": {
+      "tests": [
+        "Flow.test_flow",
+        "Refusals.test_repeated_attempts_outside_permitted_work_demote",
+        "Refusals.test_a_model_change_returns_the_seat_to_junior_once",
+        "Behaviour.test_a_worsening_counter_measure_and_a_high_reversal_rate_demote",
+        "Behaviour.test_a_high_reversal_rate_demotes"
+      ]
+    },
+    "R-AUT-16": {
+      "tests": [
+        "Flow.test_flow"
       ]
     },
     "R-AUT-2": {
@@ -57,48 +104,6 @@
         "Refusals.test_one_seat_cannot_fill_a_persons_queue"
       ]
     },
-    "R-AUT-10": {
-      "tests": [
-        "Refusals.test_a_seat_process_cannot_act_as_a_person",
-        "Mcp.test_a_seat_is_offered_no_tool_that_governs_it"
-      ]
-    },
-    "R-AUT-11": {
-      "tests": [
-        "Flow.test_flow",
-        "Behaviour.test_placeholder_cases_block_promotion_and_evidence_is_tied_to_the_model"
-      ]
-    },
-    "R-AUT-12": {
-      "tests": [
-        "Flow.test_flow",
-        "Hardening.test_a_departed_persons_approval_no_longer_counts"
-      ]
-    },
-    "R-AUT-13": {
-      "tests": [
-        "Hardening.test_a_seat_cannot_dilute_its_own_reversal_rate"
-      ]
-    },
-    "R-AUT-14": {
-      "tests": [
-        "Refusals.test_policy_can_be_made_stricter_and_never_looser"
-      ]
-    },
-    "R-AUT-15": {
-      "tests": [
-        "Flow.test_flow",
-        "Refusals.test_repeated_attempts_outside_permitted_work_demote",
-        "Refusals.test_a_model_change_returns_the_seat_to_junior_once",
-        "Behaviour.test_a_worsening_counter_measure_and_a_high_reversal_rate_demote",
-        "Behaviour.test_a_high_reversal_rate_demotes"
-      ]
-    },
-    "R-AUT-16": {
-      "tests": [
-        "Flow.test_flow"
-      ]
-    },
     "R-CMP-1": {
       "tests": [
         "Fixtures.test_valid_fixtures_are_accepted_and_invalid_ones_rejected"
@@ -112,6 +117,16 @@
     },
     "R-CMP-3": {
       "attestation": "core-changes-reviewed"
+    },
+    "R-CMP-4": {
+      "tests": [
+        "Foundation.test_one_line_has_one_money_measure_and_a_promised_number_comes_due"
+      ]
+    },
+    "R-CMP-5": {
+      "tests": [
+        "Foundation.test_one_line_has_one_money_measure_and_a_promised_number_comes_due"
+      ]
     },
     "R-CTX-1": {
       "tests": [
@@ -135,48 +150,6 @@
     "R-DIR-1": {
       "tests": [
         "Direction.test_effort_goes_to_the_constraint_and_to_what_builds_advantage"
-      ]
-    },
-    "R-DIR-2": {
-      "tests": [
-        "Direction.test_a_business_sustains_itself_before_it_grows",
-        "Direction.test_the_target_reverses_into_what_each_month_and_week_must_produce"
-      ]
-    },
-    "R-DIR-3": {
-      "tests": [
-        "Direction.test_the_target_reverses_into_what_each_month_and_week_must_produce"
-      ]
-    },
-    "R-DIR-4": {
-      "tests": [
-        "Direction.test_a_business_with_no_plan_is_not_held_to_one"
-      ]
-    },
-    "R-DIR-5": {
-      "tests": [
-        "Direction.test_every_goal_answers_upward_and_every_item_serves_a_goal"
-      ]
-    },
-    "R-DIR-6": {
-      "tests": [
-        "Direction.test_every_goal_answers_upward_and_every_item_serves_a_goal"
-      ]
-    },
-    "R-DIR-7": {
-      "tests": [
-        "Direction.test_the_list_follows_the_portfolios_and_a_dropped_goal_parks_its_work"
-      ]
-    },
-    "R-DIR-8": {
-      "tests": [
-        "Direction.test_research_keeps_its_floor_unless_an_emergency_is_declared"
-      ]
-    },
-    "R-DIR-9": {
-      "tests": [
-        "Direction.test_research_keeps_its_floor_unless_an_emergency_is_declared",
-        "Direction.test_new_money_or_compute_is_proposed_by_share_and_decided_by_a_person"
       ]
     },
     "R-DIR-10": {
@@ -233,9 +206,51 @@
         "Direction.test_voice_and_personas_are_a_governed_document"
       ]
     },
+    "R-DIR-2": {
+      "tests": [
+        "Direction.test_a_business_sustains_itself_before_it_grows",
+        "Direction.test_the_target_reverses_into_what_each_month_and_week_must_produce"
+      ]
+    },
     "R-DIR-20": {
       "tests": [
         "Hardening.test_nothing_is_left_without_an_owner_when_a_person_leaves"
+      ]
+    },
+    "R-DIR-3": {
+      "tests": [
+        "Direction.test_the_target_reverses_into_what_each_month_and_week_must_produce"
+      ]
+    },
+    "R-DIR-4": {
+      "tests": [
+        "Direction.test_a_business_with_no_plan_is_not_held_to_one"
+      ]
+    },
+    "R-DIR-5": {
+      "tests": [
+        "Direction.test_every_goal_answers_upward_and_every_item_serves_a_goal"
+      ]
+    },
+    "R-DIR-6": {
+      "tests": [
+        "Direction.test_every_goal_answers_upward_and_every_item_serves_a_goal"
+      ]
+    },
+    "R-DIR-7": {
+      "tests": [
+        "Direction.test_the_list_follows_the_portfolios_and_a_dropped_goal_parks_its_work"
+      ]
+    },
+    "R-DIR-8": {
+      "tests": [
+        "Direction.test_research_keeps_its_floor_unless_an_emergency_is_declared"
+      ]
+    },
+    "R-DIR-9": {
+      "tests": [
+        "Direction.test_research_keeps_its_floor_unless_an_emergency_is_declared",
+        "Direction.test_new_money_or_compute_is_proposed_by_share_and_decided_by_a_person"
       ]
     },
     "R-EVL-1": {
@@ -409,6 +424,16 @@
       "tests": [
         "Adapters.test_the_record_exports_as_a_verifiable_audit_chain",
         "Adapters.test_the_hash_rule_matches_the_published_vectors"
+      ]
+    },
+    "R-REC-7": {
+      "tests": [
+        "Foundation.test_text_is_erased_from_the_record_and_the_record_still_verifies"
+      ]
+    },
+    "R-REC-8": {
+      "tests": [
+        "Foundation.test_a_request_that_carries_contact_details_is_refused_and_not_written"
       ]
     },
     "R-RES-1": {

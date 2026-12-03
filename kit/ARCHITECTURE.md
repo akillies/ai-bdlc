@@ -45,7 +45,7 @@ The MCP server and the adapters run the command line as a separate process. They
 | `base` | Constants from the specification and the default policy; the clock; reading and writing files; the folder lock; people; the one way a command fails | §8 |
 | `schemas` | A small validator for the kit's JSON Schema files | |
 | `extend` | Loading layers and calling their hooks | |
-| `record` | The decision record: append, read, verify, anchor | §9 |
+| `record` | The decision record: append, read, verify, anchor, and erasing an entry's text without breaking the chain | §9 |
 | `packs` | Starting a folder; loading and stacking packs | §3 |
 | `documents` | Governed documents: get, put, sign, the Compass, attestations, the ontology | §4, §10 |
 | `roster` | Seats, people, roles and their briefcases, the stand-in for a role with no person, and the register of what the business depends on | §6 |
@@ -58,7 +58,7 @@ The MCP server and the adapters run the command line as a separate process. They
 | `learning` | Corrections proposed as lessons, accepted or declined by a person; a person's own view of their record | §10, §12 |
 | `metering` | Return on compute by seat, routine or category | §9 |
 | `checks` | Validation across the whole folder | §14 |
-| `adoption` | The adoption level reached; the data dictionary; migration | §14 |
+| `adoption` | The adoption level reached; Stage 0 for a business being formed; the data dictionary; migration | §14 |
 | `levers` | One view of the business and every control a person can move | |
 | `inventory` | How much of the business is written, tested and portable | |
 | `entry` | The entry file a harness reads for a seat; the weekly carry forward note | §10 |
@@ -113,7 +113,7 @@ Current state is held in the files. History, evidence and every decision are hel
 ## 5. Rules the code keeps
 
 1. **Standard library only.** The kit runs wherever Python 3.10 runs on a POSIX system, with nothing to install.
-2. **One writer of the record.** Every entry goes through `append`, which refuses a kind of entry no module or layer has declared.
+2. **One writer of the record.** Every entry goes through `append`, which refuses a kind of entry no module or layer has declared. One function changes an entry afterwards: `erase`, which removes text and leaves its seal, so the chain is the same before and after.
 3. **One way to refuse.** A command that refuses on a rule calls `fail`, prints one sentence a person can act on, and exits non-zero. A damaged record is refused the same way. A fault the kit did not foresee, most often a file or a date in a form it cannot read, is also answered in one sentence that names the fault and points to `validate`. `BDLC_DEBUG=1` shows the full trace, and each such fault is a defect to report.
 4. **A person's name is checked in one place.** A command given `--by` checks it with `person`, which also refuses a process running as a seat. `eval` and `promote`, which take no `--by`, refuse a seat directly.
 5. **No code from a business folder.** Layers load from the kit and from folders the operator names, never from the folder being governed.

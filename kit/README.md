@@ -207,7 +207,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 
 | Area | Commands |
 |---|---|
-| Setting up | `init` (`--lite` for the smallest start), `compass`, `pack`, `people`, `away`, `seat`, `retire`, `register`, `waive-second-approval`, `entry`, `briefcase` |
+| Setting up | `init` (`--lite` for the smallest start, `--foundation` for a business still being formed), `foundation`, `compass`, `pack`, `people`, `away`, `seat`, `retire`, `register`, `waive-second-approval`, `entry`, `briefcase` |
 | Documents | `get`, `put`, `sign`, `attest`, `validate`, `conformance`, `ontology` |
 | The list | `rank`, `score` |
 | Direction | `position`, `plan`, `checkpoint`, `allocate`, `signal`, `experiment`, `close-forecast`, `owns` |
@@ -215,7 +215,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 | Evidence and levels | `log`, `eval`, `trust`, `promote`, `demote`, `watch`, `ack` |
 | Learning | `lessons`, `carry`, `mine` |
 | Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality` |
-| The record | `verify`, `anchor`, `migrate` |
+| The record | `verify`, `anchor`, `migrate`, `erase` (the decider removes the text of one entry; the record still verifies) |
 | Extending | `layers` |
 | Data | `data` (the data dictionary: kinds, file schemas, record entry types), `ontology` |
 | Engineering | `to-engineering`, `from-engineering`, and the [AI-SDLC adapter](adapters/ai-sdlc). To have something built, add `--kind website` (or `back-office`, `internal-tool`, `integration`, `data`), `--user` for each kind of user, `--must` for each thing it must do, and `--data-class` for each class of data it holds |

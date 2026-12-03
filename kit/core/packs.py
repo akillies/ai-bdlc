@@ -46,7 +46,10 @@ def cmd_init(a):
     ):
         os.makedirs(os.path.join(d, sub))
     open(record_path(d), "w").close()
-    save(os.path.join(d, "bdlc.json"), {"specification": SPEC_VERSION, "created": started})
+    mark = {"specification": SPEC_VERSION, "created": started}
+    if a.foundation:
+        mark["stage"] = "foundation"  # a business still being formed (spec §14.2)
+    save(os.path.join(d, "bdlc.json"), mark)
     save(
         os.path.join(d, "COMPASS.json"),
         {
@@ -443,6 +446,12 @@ def register(cmd):
         "--domain professional-services",
     )
     p.add_argument("--no-common", action="store_true", help="do not load the roles every business has")
+    p.add_argument(
+        "--foundation",
+        action="store_true",
+        help="for a business still being formed: start at Stage 0, where the work is the Compass, "
+        "the founders, formation and the first paying customer",
+    )
     p.add_argument(
         "--lite",
         action="store_true",

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Governed documents: read, replaced, signed and attested by named people, with every change recorded."""
 
+import datetime as dt
 import glob
 import json
 import os
@@ -116,12 +117,33 @@ def cmd_put(a):
         replaced=old_hash,
         file_hash=file_hash(path),
     )
+    if schema == "compass":
+        one_line_follows(d, new)
     if schema == "compass" and compass_gaps(new):
         print(
             f"{e['id']}: saved. It cannot be signed yet. Still empty: " + ", ".join(compass_gaps(new)) + "."
         )
         return
     print(f"{e['id']}: saved {rel}." + (" It now waits for approval: `sign`." if approved else ""))
+
+
+def one_line_follows(d, compass):
+    """A business with one line has one money measure, the Compass's (spec §4). When the Compass
+    names it, the line is made to say the same, and the person is told."""
+    path = os.path.join(d, "lines.json")
+    stated = (compass["how_we_know"].get("money_measure") or "").strip()
+    lines = load(path) if os.path.exists(path) else {}
+    if not stated or len(lines.get("lines", [])) != 1:
+        return
+    was = (lines["lines"][0].get("money_measure") or "").strip()
+    if was.casefold() == stated.casefold():
+        return
+    lines["lines"][0]["money_measure"] = stated
+    save(path, lines)
+    print(
+        f"The business has one line, so its money measure now follows the Compass: '{stated}'"
+        + (f" (it was '{was}')." if was else ".")
+    )
 
 
 def cmd_compass(a):
@@ -141,10 +163,17 @@ def cmd_compass(a):
     if a.bet:
         bets = []
         for b in a.bet:
-            text, _, kill = b.partition("|")
+            text, _, rest = b.partition("|")
+            kill, _, due = rest.partition("|")
             if not kill.strip():
                 fail('each --bet is "the bet | what would tell you it has failed"')
-            bets.append({"bet": text.strip(), "kill_criterion": kill.strip()})
+            bet = {"bet": text.strip(), "kill_criterion": kill.strip()}
+            if due.strip():  # before there is a baseline: a zero bar now, and the date its number is due
+                try:
+                    bet["number_due"] = dt.date.fromisoformat(due.strip()).isoformat()
+                except ValueError:
+                    fail("the third part of a --bet is the date its number is due, as YYYY-MM-DD")
+            bets.append(bet)
         c["where_we_are_heading"]["bets"] = bets
     if a.money_measure:
         c["how_we_know"]["money_measure"] = a.money_measure
@@ -256,6 +285,13 @@ ATTESTATIONS = {
 }
 
 
+# Stage 0 (spec §14.2): what a business being formed attests before it leaves the stage.
+FOUNDING = {
+    "formed": "The business is formed and the agreement between its founders is signed",
+    "first-revenue": "A customer has paid for work, and the money has been received",
+}
+
+
 PRACTICES = {
     "core-changes-reviewed": (
         "A change to a core field of the Compass is reviewed by every owner the business names"
@@ -283,6 +319,7 @@ def cmd_attest(a):
         for title, table in (
             ("Owed to people (needed for adoption level 2)", ATTESTATIONS),
             ("Practices", PRACTICES),
+            ("Founding (needed to leave Stage 0)", FOUNDING),
         ):
             print(title)
             for k, text in table.items():
@@ -293,7 +330,7 @@ def cmd_attest(a):
                 )
         return
     person(d, a.by, "attest")
-    table = {**ATTESTATIONS, **PRACTICES}
+    table = {**ATTESTATIONS, **PRACTICES, **FOUNDING}
     if a.what not in table:
         fail("unknown attestation. Run `attest <folder> list`")
     e = append(d, "attestation", what=a.what, statement=table[a.what], by=a.by, note=a.note)

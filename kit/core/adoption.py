@@ -6,9 +6,9 @@ import glob
 import json
 import os
 
-from .base import KIT, SPEC_VERSION, load, now, person, policy, save, seats, today, ts
+from .base import KIT, SPEC_VERSION, fail, load, now, person, policy, save, seats, today, ts
 from .checks import validate
-from .documents import ATTESTATIONS
+from .documents import ATTESTATIONS, FOUNDING
 from .metering import compute
 from .record import append, of, read_record, record_types, unchanged_since, verify_chain
 
@@ -28,16 +28,76 @@ def conformance(d):
     pol, rec = policy(d), read_record(d)
     names = {p["name"] for p in rm["people"]}
     changed = not unchanged_since(d, os.path.join(d, "PRIORITIES.json"), "priorities_reviewed")
-    missing[1] += directed(comp, pri, rm, names, pol, changed)
+    missing[1] += directed(comp, pri, rm, names, pol, changed) + one_measure(d, comp)
+    if stage(d) == "foundation":
+        missing[0] = founding(d, comp, rm, names, rec)
     missing[2] += recorded(d, rec, pri, bnd)
     missing[3] += enforced(d, rec, bnd, names, pol)
     missing[4] += measured(d, rec, pol)
     level = 0
     for n in (1, 2, 3, 4):
-        if missing[n]:
+        if missing[n] or missing.get(0):  # a business in Stage 0 is at level 0 until it leaves
             break
         level = n
     return level, missing
+
+
+def stage(d):
+    mark = os.path.join(d, "bdlc.json")
+    return load(mark).get("stage") if os.path.exists(mark) else None
+
+
+def founding(d, comp, rm, names, rec):
+    """Stage 0 (spec §14.2): what a business being formed has in place before it takes up the levels."""
+    out = []
+    approver = comp["approval"].get("approved_by")
+    if not approver or approver not in names or not comp["why_we_exist"].get("text"):
+        out.append("the Compass is not filled in and approved by a listed person")
+    if rm.get("decider") not in names:
+        out.append("no listed person is named as the one who decides")
+    attested = {e["what"] for e in rec if e["type"] == "attestation"}
+    out += [
+        f"no named person has attested '{k}': {text} (see `attest`)"
+        for k, text in FOUNDING.items()
+        if k not in attested
+    ]
+    real = False
+    for p in sorted(glob.glob(os.path.join(d, "evaluations", "*.json"))):
+        real = real or any(not c.get("placeholder") for c in load(p).get("cases", []) if isinstance(c, dict))
+    if not real:
+        out.append(
+            "no kind of task has a real case yet: name one piece of repeatable work and keep its first case"
+        )
+    return out
+
+
+def one_measure(d, comp):
+    """The Compass names the money measure. A business with one line has one measure, so the line's is
+    the Compass's. A bet whose number was promised by a date is reported once the date has passed."""
+    out = []
+    path = os.path.join(d, "lines.json")
+    lines = load(path).get("lines", []) if os.path.exists(path) else []
+    stated = (comp["how_we_know"].get("money_measure") or "").strip()
+    if len(lines) == 1 and stated:
+        line = (lines[0].get("money_measure") or "").strip()
+        if line and line.casefold() != stated.casefold():
+            out.append(
+                f"the line measures money as '{line}' and the Compass as '{stated}'. One line has one "
+                "measure: make lines.json say what the Compass says"
+            )
+    for n, bet in enumerate(comp["where_we_are_heading"].get("bets", []), 1):
+        due = bet.get("number_due")
+        try:
+            late = bool(due) and dt.date.fromisoformat(due) < today()
+        except (TypeError, ValueError):
+            out.append(f"bet {n}: 'number_due' is not a date written as YYYY-MM-DD")
+            continue
+        if late:
+            out.append(
+                f"bet {n}: the number that would end it was due on {due}. Set it in the Compass's kill "
+                "criterion and remove or move the date"
+            )
+    return out
 
 
 def directed(comp, pri, rm, names, pol, changed):
@@ -172,11 +232,13 @@ def cmd_migrate(a):
     if old == SPEC_VERSION:
         print(f"already at specification {SPEC_VERSION}")
         return
+    kept = load(mark) if old else {}
     save(
         mark,
         {
+            **{k: v for k, v in kept.items() if k not in ("specification", "created", "migrated")},
             "specification": SPEC_VERSION,
-            "created": (load(mark).get("created") if old else None),
+            "created": kept.get("created"),
             "migrated": today().isoformat(),
         },
     )
@@ -189,6 +251,20 @@ def cmd_migrate(a):
 def cmd_conformance(a):
     level, L = conformance(a.dir)
     names = {0: "not yet conforming", 1: "Compass", 2: "Record", 3: "Governed", 4: "Compounding"}
+    founding_now = stage(a.dir) == "foundation"
+    if founding_now:
+        left = len(L.get(0, []))
+        print(
+            "Stage 0, foundation: "
+            + (
+                f"{left} thing{'s' if left != 1 else ''} to put in place"
+                if left
+                else "everything is in place"
+            )
+            + ". Leave it with `foundation --leave` when ready"
+        )
+        for m in L.get(0, []):
+            print(f"  to leave Stage 0: {m}")
     print(f"Conformance level {level}: {names[level]}")
     for n in (1, 2, 3, 4):
         for m in L[n]:
@@ -214,7 +290,8 @@ def cmd_conformance(a):
             )
         if empty:
             print(
-                f"  {len(empty)} kind{'s' if len(empty) != 1 else ''} of task with no evaluation cases yet"
+                f"  {len(empty)} kind{'s' if len(empty) != 1 else ''} of task "
+                + ("wait until the work exists" if founding_now else "with no evaluation cases yet")
                 + (
                     ": " + ", ".join(empty)
                     if a.all
@@ -222,7 +299,43 @@ def cmd_conformance(a):
                 )
             )
     if a.json:
-        print(json.dumps({"level": level, "missing": L}, indent=2))
+        print(json.dumps({"level": level, "stage": stage(a.dir), "missing": L}, indent=2))
+
+
+def cmd_foundation(a):
+    """Stage 0 (spec §14.2): enter it, see what is left, or leave it. Entering and leaving are the
+    decider's, and both are recorded."""
+    d = a.dir
+    mark = os.path.join(d, "bdlc.json")
+    meta = load(mark) if os.path.exists(mark) else {"specification": SPEC_VERSION}
+    if not a.enter and not a.leave:
+        if meta.get("stage") != "foundation":
+            print("This business is not in Stage 0. A business still being formed enters it with --enter")
+            return
+        left = conformance(d)[1].get(0, [])
+        print("Stage 0, foundation. " + ("Still to put in place:" if left else "Everything is in place."))
+        for m in left:
+            print(f"  {m}")
+        return
+    person(d, a.by, "change the stage")
+    decider = load(os.path.join(d, "roles", "role-map.json")).get("decider")
+    if a.by != decider:
+        fail(f"the stage is changed by {decider or 'the decider, and none is named'}")
+    if a.enter:
+        if meta.get("stage") == "foundation":
+            fail("this business is already in Stage 0")
+        meta["stage"] = "foundation"
+        save(mark, meta)
+        print(append(d, "stage_entered", stage="foundation", by=a.by)["id"] + ": the business is in Stage 0")
+        return
+    if meta.get("stage") != "foundation":
+        fail("this business is not in Stage 0")
+    left = conformance(d)[1].get(0, [])
+    if left:
+        fail("Stage 0 is not finished: " + "; ".join(left))
+    meta.pop("stage")
+    save(mark, meta)
+    print(append(d, "stage_left", stage="foundation", by=a.by)["id"] + ": the business has left Stage 0")
 
 
 def register(cmd):
@@ -230,6 +343,12 @@ def register(cmd):
     p = cmd("conformance", cmd_conformance, "report the adoption level and what is missing for the next")
     p.add_argument("--json", action="store_true")
     p.add_argument("--all", action="store_true")
+    p = cmd(
+        "foundation", cmd_foundation, "Stage 0, for a business being formed: enter, see what is left, leave"
+    )
+    p.add_argument("--enter", action="store_true")
+    p.add_argument("--leave", action="store_true")
+    p.add_argument("--by")
     p = cmd("data", cmd_data, "the data dictionary: kinds, file schemas and record entry types")
     p.add_argument("--json", action="store_true")
     p = cmd("migrate", cmd_migrate, "bring a business folder up to this kit's specification version")
