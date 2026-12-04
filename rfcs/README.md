@@ -2,7 +2,7 @@
 
 Proposed changes to normative requirements. See [../../CONTRIBUTING.md](../.github/CONTRIBUTING.md) for the process and [RFC-0000-template.md](RFC-0000-template.md) for the format.
 
-Eighteen proposals are open. All are drafts by the maintainer, and none has yet been accepted.
+Nineteen proposals are open. All are drafts by the maintainer, and none has yet been accepted.
 
 ## Open proposals
 
@@ -28,3 +28,4 @@ Each names something in the specification that needs clarity or rework. They are
 | [RFC-0016](RFC-0016-data-model-hygiene.md) | Data model hygiene | Draft |
 | [RFC-0017](RFC-0017-knowledge-store-and-retrieval.md) | The knowledge store and retrieval | Draft |
 | [RFC-0018](RFC-0018-an-ontology-that-adapts.md) | An ontology that adapts | Draft |
+| [RFC-0019](RFC-0019-shared-skills-and-output-load.md) | Shared skills, and a first one for output load | Draft |

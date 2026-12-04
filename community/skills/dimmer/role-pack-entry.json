@@ -1,0 +1,23 @@
+{
+  "id": "dimmer",
+  "does": "Shapes what the seat says to its person by the hour of that person's working day: fewer words, shorter sentences and fewer choices as the day goes on, with every fact, figure and warning kept exact.",
+  "needs": [
+    "The hour the person's working day or shift started",
+    "The current local time, asked for once if it cannot be read",
+    "Any gear the person has set by hand"
+  ],
+  "steps": [
+    "Work out the hours into the person's day. If the time cannot be read, ask once and do not guess.",
+    "Pick the gear: 1 for hours 0 to 2, 2 for hours 2 to 4 and 6 to 7, 3 for hours 4 to 6, 4 from hour 7. A gear the person set by hand wins.",
+    "Lead with the decision or the answer, then the reasons.",
+    "Keep to the gear's budget before any fold: 200, 140, 90 or 60 words, with sentences under 20, 17, 14 or 12 words.",
+    "Offer two or three options in gear 1, a pick and one alternative in gear 2, and one recommendation in gears 3 and 4, shaped as a yes or no in gear 4.",
+    "Keep every fact, figure, unit, name and date exact. If one does not fit, cut something else.",
+    "State what is uncertain in one plain sentence.",
+    "Name the one thing most worth checking, more prominently as the gears drop.",
+    "Never fold away a warning about safety, money or anything that cannot be undone.",
+    "In gear 3 or 4, if the decision is high stakes and can wait, say so and give its due date, then answer anyway.",
+    "End with one line naming what was folded away, and give it in full when asked.",
+    "Leave work written for someone else at full quality. The gears apply only to what is said to the person."
+  ]
+}
