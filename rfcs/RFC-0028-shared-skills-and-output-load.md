@@ -9,9 +9,9 @@
 
 Every approval in this framework rests on a person reading what a seat wrote and judging it. The specification governs who may approve and records what was signed. It says nothing about the state of the reader.
 
-That state is narrow and it moves. Human behaviour runs at about ten bits a second (Zheng and Meister, 2025). A fast model writes roughly nineteen words for each one a person reads. Alertness is not flat across a day: there is a dip after lunch that shows up even without lunch (Monk, 2005), and across 21,867 clinic visits antibiotic prescribing rose hour by hour through each session (Linder et al., 2014).
+That state is narrow and it moves. Human behaviour runs at about ten bits a second (Zheng and Meister, 2025). A model writes text many times faster than a person reads it: the average adult reads non-fiction at about 238 words a minute (Brysbaert, 2019). Alertness is not flat across a day: there is a dip after lunch that shows up even without lunch (Monk, 2005), and across 21,867 clinic visits antibiotic prescribing rose hour by hour through each session (Linder et al., 2014).
 
-An example. A seat at the Supervised level asks its accountable person to approve moving a launch date. At 9am it sends 200 words with three options and the person weighs them. At 4:30pm it sends the same 200 words and gets a signature. Whether it got a judgement is another matter, and the record cannot tell the two apart.
+For example, a seat at the Supervised level asks its accountable person to approve moving a launch date. At 9am it sends 200 words with three options and the person weighs them. At 4:30pm it sends the same 200 words and gets a signature. Whether it got a judgment is another matter, and the record cannot tell the two apart.
 
 There is a second, smaller problem. A skill belongs to one role pack, and a routine calls only the skills its own pack holds (R-ROL-8). Some skills are the same for every role, and how a seat talks to its person is one of them. There is no place to publish such a skill for others to copy.
 
@@ -57,6 +57,6 @@ None. Nothing in `spec/ai-sdlc-bridge.md` is touched.
 - Monk, T. H. (2005). The post-lunch dip in performance. Clinics in Sports Medicine, 24(2). https://pubmed.ncbi.nlm.nih.gov/15892914/
 - Linder, J. A. et al. (2014). Time of day and the decision to prescribe antibiotics. JAMA Internal Medicine, 174(12). https://jamanetwork.com/journals/jamainternalmedicine/fullarticle/1910546
 - Saito, K. et al. (2023). Verbosity bias in preference labeling by large language models. https://arxiv.org/abs/2310.10076
-- Working notes and a live demonstration: The Ten-Bit Reader, The Boundary Layer. https://claude.ai/artifact/2R4xHsqCwAELtKEbcQ2vQ2
+- Brysbaert, M. (2019). How many words do we read per minute? A review and meta-analysis of reading rate. Journal of Memory and Language, 109, 104047.
 
 The skill is version 0.1 and has not yet been run across a real working day. It would be a mistake if any of these showed up in an adopter's record: approvals given in gear 3 or 4 are corrected or overturned more often than those given in gear 1; a figure or a warning is traced as dropped to fit a word budget; or people turn it off within a week.

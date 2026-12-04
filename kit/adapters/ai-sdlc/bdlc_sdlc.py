@@ -59,7 +59,7 @@ def _number(x):
 
 
 def canonical(v):
-    """Serialise a JSON value as RFC 8785 prescribes."""
+    """Serialize a JSON value as RFC 8785 prescribes."""
     if v is None:
         return "null"
     if v is True:
@@ -75,7 +75,7 @@ def canonical(v):
     if isinstance(v, dict):
         keys = sorted(v, key=lambda k: k.encode("utf-16-be"))
         return "{" + ",".join(json.dumps(k, ensure_ascii=False) + ":" + canonical(v[k]) for k in keys) + "}"
-    raise TypeError(f"cannot serialise {type(v).__name__}")
+    raise TypeError(f"cannot serialize {type(v).__name__}")
 
 
 def entry_hash(entry):

@@ -87,10 +87,10 @@
       "purpose": "Match people to engagements so the firm's binding constraint, billable capacity, is used well and nobody is overloaded.",
       "owns": [
         "The staffing plan",
-        "Utilisation and realisation",
+        "Utilization and realization",
         "Subcontractor use, proposed for approval"
       ],
-      "measure": "Utilisation and realisation",
+      "measure": "Utilization and realization",
       "counter_measure": "Overtime and attrition",
       "routines": [
         {

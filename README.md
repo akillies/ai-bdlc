@@ -39,7 +39,7 @@ Written and maintained by [Alexander Kline](https://alexanderkline.com).
 
 ## See it work
 
-Two minutes, Python 3.10 or later, nothing to install.
+Requires Python 3.10 or later. No other installation.
 
 ```
 git clone https://github.com/akillies/ai-bdlc && cd ai-bdlc
@@ -156,8 +156,6 @@ The kit is standard-library Python and needs Linux, macOS or WSL. It applies the
 
 ## Limits
 
-Stated plainly, so nobody has to find them.
-
 - **One team, one machine.** The kit keeps a folder and a record on one computer. It does not yet serve a department working from many devices ([RFC-0015](rfcs/README.md)).
 - **One business unit.** One list, one weekly review and one person who settles a dispute fit a firm, or one unit of a larger company, which runs it unit by unit. The direction layer sits beside a budget and a goals system and replaces neither as the system of record (RFC-0002, RFC-0015).
 - **It trusts the name it is given.** The kit applies rules. It does not sign anyone in or isolate an agent. Identity and isolation come from the platform it runs on ([kit trust model](kit/README.md), RFC-0005).
@@ -168,7 +166,7 @@ Stated plainly, so nobody has to find them.
 
 ## What is next
 
-Twenty-eight draft proposals say what needs clarity or rework, from calibrating the algorithm's weights to operating at a few hundred people: [rfcs/](rfcs/README.md). Pick one to argue with.
+Twenty-eight draft proposals say what needs clarity or rework, from calibrating the algorithm's weights to operating at a few hundred people: [rfcs/](rfcs/README.md). Each proposal states a problem and invites comment.
 
 ## Status
 

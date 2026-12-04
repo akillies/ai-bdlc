@@ -18,7 +18,7 @@ Every requirement names a test, and a claim-by-claim check found that some tests
 
 ## Alternatives considered
 
-Rename the top level to 'passes the listed tests'. Honest and weaker. Keep the suite tied to the kit. Set aside: a specification with one implementation is hard to tell from a product.
+Rename the top level to 'passes the listed tests'. Accurate but weaker. Keep the suite tied to the kit. Set aside: a specification with one implementation is hard to tell from a product.
 
 ## Effect on conformance
 

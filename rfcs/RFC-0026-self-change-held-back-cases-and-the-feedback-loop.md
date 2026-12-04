@@ -128,7 +128,7 @@ Keeping training data and test data apart is established practice; this applies 
 
 ## Evidence
 
-Field evidence from one adopter, reported under RFC-0012: a seat with daily read access to the company's knowledge store proposed changes to its own routines and to both frameworks. The issues this RFC answers are themselves an instance of the loop in section C: drafted from real use, made generic, and filed by a person.
+Field evidence from one adopter, reported under RFC-0012, motivated this RFC. The issues it answers were drafted from real use, made generic, and filed by a person, as section C describes. No measurement from use yet.
 
 **What would show this was a mistake.** If self-change scores on fresh slices track scores on decision slices closely over many changes, slice rotation is cost without benefit at that scale. If upstream proposals drafted by seats are accepted at a much lower rate than those drafted by people, the drafting role adds review load without value.
 
@@ -199,5 +199,3 @@ Yang, C., Wang, X., Lu, Y., Liu, H., Le, Q. V., Zhou, D., & Chen, X. (2024). Lar
 Zelikman, E., Lorch, E., Mackey, L., & Kalai, A. T. (2024). *Self-taught optimizer (STOP): Recursively self-improving code generation* (arXiv:2310.02304). arXiv. https://doi.org/10.48550/arXiv.2310.02304
 
 Zhou, Y., Muresanu, A. I., Han, Z., Paster, K., Pitis, S., Chan, H., & Ba, J. (2023). Large language models are human-level prompt engineers. In *Proceedings of the Eleventh International Conference on Learning Representations (ICLR 2023)*.
-
-*Note on sources:* references are cited from the author's knowledge of the literature. Check page ranges, DOIs and the final author lists (especially Srivastava et al., 2023, which has more than 400 authors) against the publishers' records before the RFC is accepted.

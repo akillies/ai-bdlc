@@ -50,7 +50,7 @@ A folder of files suits one firm and a handful of seats. A hosted deployment kee
 | Flags | A person switches each module on or off | `stop`, `set` | A key-value store read at run time |
 | Heartbeat | A scheduled check that asks whether anything needs attention, and usually answers no | `watch` | A scheduled trigger |
 | Live state | The state of one conversation or one tenant | the standing session | A stateful object per conversation or tenant |
-| Artefacts | Documents and briefs, by id | `workspace/` | Object storage |
+| Artifacts | Documents and briefs, by id | `workspace/` | Object storage |
 | Tenant isolation | One client's data cannot reach another's | one folder per business | A separate database per tenant, in preference to row filters |
 
 On Cloudflare, for example, these are Workers, Queues, D1, Durable Objects, R2, KV and Cron Triggers. Other platforms have equivalents.

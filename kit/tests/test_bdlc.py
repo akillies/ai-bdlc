@@ -2090,6 +2090,23 @@ class Foundation(Base):
             json.dump(bench, f)
         self.assertIn("holds no skill called 'nothing'", self.run_tool("validate", self.d).stdout)
 
+    def test_a_write_never_covers_entries_removed_from_an_anchored_record(self):
+        self.env = {"BDLC_ANCHOR": os.path.join(self.tmp, "anchor")}
+        self.init()
+        self.run_tool("verify", self.d, ok=0)
+        path = os.path.join(self.d, "record", "decisions.jsonl")
+        with open(path) as f:
+            lines = f.readlines()
+        with open(path, "w") as f:
+            f.writelines(lines[:-3])
+        self.assertEqual(self.run_tool("verify", self.d).returncode, 1)
+        # The next write, by a person or a seat, is refused, so the anchor is never moved over the gap.
+        p = self.run_tool("attest", self.d, "staff-told", "--by", OWNER)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("does not match its anchor", p.stdout + p.stderr)
+        self.assertEqual(self.gate(summary="anything")[0], 3)
+        self.assertEqual(self.run_tool("verify", self.d).returncode, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

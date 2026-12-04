@@ -141,7 +141,7 @@ Auditors sample past transactions to test a control that already operates; backf
 
 ## Evidence
 
-Field evidence from one adopter, reported under RFC-0012, motivated each of the four items. No forward data yet.
+Field evidence from one adopter, reported under RFC-0012, motivated this RFC. No forward data yet.
 
 **What would show this was a mistake.** If backfilled categories are demoted within 90 days at a materially higher rate than categories promoted by forward shadow runs, backfill should be withdrawn. If per-unit counting produces acceptance rates that do not predict later reversals, the unit is wrong for that category.
 
@@ -176,5 +176,3 @@ Wald, A. (1945). Sequential tests of statistical hypotheses. *The Annals of Math
 Wald, A., & Wolfowitz, J. (1948). Optimum character of the sequential probability ratio test. *The Annals of Mathematical Statistics, 19*(3), 326–339. https://doi.org/10.1214/aoms/1177730197
 
 Wilson, E. B. (1927). Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association, 22*(158), 209–212. https://doi.org/10.1080/01621459.1927.10502953
-
-*Note on sources:* references are cited from the author's knowledge of the literature. The interval and SPRT figures in this RFC were computed for it and can be reproduced from the formulas cited. Check page ranges and DOIs against the publishers' records before the RFC is accepted.

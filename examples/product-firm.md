@@ -37,6 +37,6 @@ The firm hands the weekly reorder recommendation to an agent seat. The operation
 |---|---|
 | Hours spent preparing reorders | Stock-outs on best-sellers |
 | Money tied up in inventory | Lost sales and expedited freight |
-| Recommendation agreement with the operations lead | Realised outcome of each order, fourteen weeks later |
+| Recommendation agreement with the operations lead | Realized outcome of each order, fourteen weeks later |
 
 The last row matters most in a product business. Agreement with a person can be checked this week. Whether the person was right is only known when the stock lands, so the set is re-scored against outcomes each quarter, and under the specification the seat cannot rise above Level 1 until one full fourteen-week outcome period has been scored.

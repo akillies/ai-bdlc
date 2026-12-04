@@ -137,7 +137,7 @@ Engineering teams already run watchers with tests, on-call alert hygiene and cir
 
 ## Evidence
 
-Field evidence from one adopter, reported under RFC-0012: a watcher of this kind was built, and building it required four decisions the specification does not ask for (band owner, alarm audience, test, staleness) and a rule against loops and unbounded spend. Each requirement above follows one of them. No measurement from use yet.
+Field evidence from one adopter, reported under RFC-0012, motivated this RFC. No measurement from use yet.
 
 **What would show this was a mistake.** If, across adopters, replay fixtures catch no defects that the existing silent-signal flag would not have caught, R-MET-8 is cost without benefit. If the runway link's boosted items bring in no more cash within the runway than unboosted ones over several episodes, R-DIR-21 should be dropped. If run stops fire mostly on legitimate work, the defaults are too tight.
 
@@ -174,5 +174,3 @@ Page, E. S. (1954). Continuous inspection schemes. *Biometrika, 41*(1–2), 100�
 Shewhart, W. A. (1931). *Economic control of quality of manufactured product*. Van Nostrand.
 
 Wilson, E. B. (1927). Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association, 22*(158), 209–212. https://doi.org/10.1080/01621459.1927.10502953
-
-*Note on sources:* references are cited from the author's knowledge of the literature. Check page ranges, DOIs and editions against the publishers' records before the RFC is accepted.

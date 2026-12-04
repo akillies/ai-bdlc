@@ -23,7 +23,7 @@ Three lessons from field use concern how a seat listens and when it speaks.
 |---|---|---|
 | Speech | False alarms: posts with nothing worth acting on | Alert fatigue; real signals ignored (Breznitz, 1984; Cvach, 2012) |
 | Speech | Misses: silence when something mattered | The seat adds no awareness |
-| Speech | Interruptions at a poor moment | Each costs resumption time and raises stress (Mark et al., 2008) |
+| Speech | Interruptions at a poor moment | Each raises stress and time pressure (Mark et al., 2008) |
 | Intent | The seat requires command words | People who do not know them get no help |
 | Intent | Wrong sub-routine picked | Wrong action, possibly with stakes |
 | Intent | Out-of-scope request forced into an intent | Confident wrong answer (Larson et al., 2019) |
@@ -117,7 +117,7 @@ Operations teams page only for symptoms a person must act on and treat useless p
 
 ## Evidence
 
-Field evidence from one adopter, reported under RFC-0012: scheduled daily posts were reported as unwelcome within days, the blocker sweep was the routine people asked to keep, and requests were phrased in natural language without command words.
+Field evidence from one adopter, reported under RFC-0012, motivated this RFC. No measurement from use yet.
 
 **What would show this was a mistake.** If signal-gated seats miss material events that scheduled posts would have surfaced, the criterion is too strict. If the blocker sweep does not reduce the age of open blockers over a quarter, it is another notification.
 
@@ -154,5 +154,3 @@ Reinertsen, D. G. (2009). *The principles of product development flow: Second ge
 Swets, J. A. (1988). Measuring the accuracy of diagnostic systems. *Science, 240*(4857), 1285–1293. https://doi.org/10.1126/science.3287615
 
 Yao, S., Shinn, N., Razavi, P., & Narasimhan, K. (2024). *τ-bench: A benchmark for tool-agent-user interaction in real-world domains* (arXiv:2406.12045). arXiv. https://doi.org/10.48550/arXiv.2406.12045
-
-*Note on sources:* references are cited from the author's knowledge of the literature. Check page ranges, DOIs and the full author lists (especially Qin et al., 2024, abbreviated here) against the publishers' records before the RFC is accepted.

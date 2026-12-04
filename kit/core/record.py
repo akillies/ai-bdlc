@@ -217,6 +217,9 @@ def append(d, type_, **fields):
             fcntl.flock(f, fcntl.LOCK_EX)  # one writer at a time; released when the file closes
         f.seek(0)
         rec = parse_lines(f)
+        held = anchor_gap(rec)
+        if held:  # a write must never re-anchor a record that no longer matches its anchor
+            fail("nothing is written: " + held + ". A person must look at the record before work goes on")
         stamp = now().isoformat()
         if rec and stamp < rec[-1]["ts"]:
             stamp = rec[-1]["ts"]  # the clock stepped back; the record never does
@@ -240,6 +243,23 @@ def append(d, type_, **fields):
                 h.write(f"{len(rec) + 1} {e['hash']}\n")
             os.replace(tmp, anchor)
     return e
+
+
+def anchor_gap(rec):
+    """Why the record in hand does not match its anchor, or None. Checked before every write, so that
+    entries removed or rewritten cannot be covered by the next entry moving the anchor (spec §9)."""
+    anchor = os.environ.get("BDLC_ANCHOR")
+    if not anchor:
+        return None
+    if not os.path.exists(anchor):
+        return None if not rec else "the anchor file is missing"
+    with open(anchor) as h:
+        parts = h.read().split()
+    if len(parts) != 2 or not parts[0].isdigit():
+        return "the anchor file is unreadable"
+    if int(parts[0]) != len(rec) or parts[1] != (rec[-1]["hash"] if rec else ""):
+        return "the record does not match its anchor: entries were removed or rewritten"
+    return None
 
 
 def verify_chain(d):

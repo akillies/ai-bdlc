@@ -17,7 +17,7 @@ A seat can run a short recurring interview of the people in a business, to captu
 
 | Failure | Consequence |
 |---|---|
-| Asking too often | Response fatigue; answers shorten and quality falls (Porter et al., 2004) |
+| Asking too often | Response fatigue; response rates fall (Porter et al., 2004) |
 | "Stop" said in one channel and ignored in another | Consent withdrawn and not honoured, contrary to the principle that withdrawal must be as easy as giving it (Regulation (EU) 2016/679, Art. 7(3)) |
 | Captured text used before the person has seen it | Misquotation enters working knowledge with the person's name on it |
 | A personal or sensitive answer written to shared knowledge | Disclosure, and loss of trust in the routine |
@@ -97,7 +97,7 @@ This is the ordinary practice of a careful interviewer, written as rules a gate 
 
 ## Evidence
 
-Field evidence from one adopter, reported under RFC-0012: these rules were set before such a routine ran (caps, a stop that works anywhere, a read-back before use, nothing personal about anyone, members only, and credit).
+Field evidence from one adopter, reported under RFC-0012, motivated this RFC. No measurement from use yet.
 
 **What would show this was a mistake.** If the read-back step leads people to stop answering, the protection costs the capture it protects, and a lighter form (read-back weekly) should be tested.
 
@@ -122,5 +122,3 @@ Polanyi, M. (1966). *The tacit dimension*. Doubleday.
 Porter, S. R., Whitcomb, M. E., & Weitzer, W. H. (2004). Multiple surveys of students and survey fatigue. *New Directions for Institutional Research, 2004*(121), 63–73. https://doi.org/10.1002/ir.101
 
 Regulation (EU) 2016/679 of the European Parliament and of the Council of 27 April 2016 on the protection of natural persons with regard to the processing of personal data and on the free movement of such data (General Data Protection Regulation). *Official Journal of the European Union, L 119*, 1–88.
-
-*Note on sources:* references are cited from the author's knowledge of the literature and the law. Check DOIs, article numbers and current versions against the official records before the RFC is accepted.

@@ -13,7 +13,7 @@
 
 **Example 1 (#9).** A fact about a supplier's terms was correct when written and wrong six months later. Nothing marked it as likely stale, nothing linked the newer fact to it, and a seat retrieved both with equal standing.
 
-**Example 2 (#11, item 2).** A seat filed new work that re-invented designs already in the store: a scanner specification, a finance lens and a vitals list. The people's prior thinking was wasted, and they had to reconcile two versions.
+**Example 2 (#11, item 2).** A seat filed new work that duplicated designs already in the store, and the people had to reconcile two versions.
 
 ### Failure modes
 
@@ -135,7 +135,7 @@ Wikis keep history and lack decay; records management has retention schedules an
 
 ## Evidence
 
-Field evidence from one adopter, reported under RFC-0012: a company memory with these fields and roles is in use, and the re-invention failure of example 2 recurred. No measured comparison yet.
+Field evidence from one adopter, reported under RFC-0012, motivated this RFC. No measured comparison yet.
 
 **What would show this was a mistake.** If items past half-life are re-verified unchanged in the large majority of cases, the classes are too short and the re-verify load is waste. If prior-work blocks are filled but the duplicate rate does not fall, the search is a formality and needs a stronger check, such as a person reviewing the block.
 
@@ -180,5 +180,3 @@ Snodgrass, R. T. (1999). *Developing time-oriented database applications in SQL*
 Voorhees, E. M. (1999). The TREC-8 question answering track report. In *Proceedings of the Eighth Text REtrieval Conference (TREC-8)* (NIST Special Publication 500-246). National Institute of Standards and Technology.
 
 Wilson, E. B. (1927). Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association, 22*(158), 209–212. https://doi.org/10.1080/01621459.1927.10502953
-
-*Note on sources:* references are cited from the author's knowledge of the literature. Check page ranges, DOIs and editors against the publishers' records before the RFC is accepted.

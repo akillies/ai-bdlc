@@ -110,7 +110,7 @@ Engineering teams keep decision records; research keeps pre-registration and lab
 
 ## Evidence
 
-Field evidence from one adopter, reported under RFC-0012: records attributed a seat's guardrails and example thresholds to a person. The decision catalogue pattern is in use there. No closure or calibration data yet.
+Field evidence from one adopter, reported under RFC-0012, motivated this RFC. No closure or calibration data yet.
 
 **What would show this was a mistake.** If full-form decisions show no better closure or calibration than short-form ones after a year, the form costs more than it returns. If provenance labels are routinely wrong, the check should move from labels to automated comparison against transcripts.
 
@@ -155,5 +155,3 @@ Tetlock, P. E., & Gardner, D. (2015). *Superforecasting: The art and science of 
 Tversky, A., & Kahneman, D. (1974). Judgment under uncertainty: Heuristics and biases. *Science, 185*(4157), 1124–1131. https://doi.org/10.1126/science.185.4157.1124
 
 Tyree, J., & Akerman, A. (2005). Architecture decisions: Demystifying architecture. *IEEE Software, 22*(2), 19–27. https://doi.org/10.1109/MS.2005.27
-
-*Note on sources:* references are cited from the author's knowledge of the literature. Check page ranges, DOIs and the full author list for Rashkin et al. (2023) against the publishers' records before the RFC is accepted.

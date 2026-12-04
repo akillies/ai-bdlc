@@ -118,7 +118,7 @@ Finance teams already separate preparing a payment from releasing it. This appli
 
 ## Evidence
 
-Field evidence from one adopter, reported under RFC-0012, in the form of four operating rules: a person makes the last click; a mixed channel is never internal; a soft size limit applies, with detail in a thread; and an announcement celebrates the help and never the money.
+Field evidence from one adopter, reported under RFC-0012, motivated this RFC. No measurement from use yet.
 
 **What would show this was a mistake.** If prepare-to-submit drafts are routinely submitted unchanged and unread, the approval adds no protection and the pattern needs a different check. If post-size limits measurably reduce the information people act on, the default is too tight.
 
@@ -141,5 +141,3 @@ Saltzer, J. H., & Schroeder, M. D. (1975). The protection of information in comp
 Simon, H. A. (1971). Designing organizations for an information-rich world. In M. Greenberger (Ed.), *Computers, communications, and the public interest* (pp. 37–72). Johns Hopkins Press.
 
 Sweller, J. (1988). Cognitive load during problem solving: Effects on learning. *Cognitive Science, 12*(2), 257–285. https://doi.org/10.1207/s15516709cog1202_4
-
-*Note on sources:* references are cited from the author's knowledge of the literature. Check page ranges and DOIs against the publishers' records before the RFC is accepted.

@@ -11,7 +11,7 @@
 
 The folder governs how a business decides: its Compass, priority list, roles, seats, evaluations, boundaries and record (§3). It is deliberately not where the business keeps what it knows, whom it deals with, or the work in progress. R-CTX-5 lets a business name those homes and requires every seat to be told where each kind of thing goes. It does not say what a home must do to be safe for seats to work in, or how the three homes refer to one another.
 
-Field use shows what happens in that gap. A business with a governed folder, a knowledge store and a contact store in design can still hold its work in five unjoined lists: a build backlog, a coordinating agent's ledger of requests in chat, a hand-kept file of things only a person can do, a decision catalogue, and an issue tracker. Four failures follow.
+A business that holds its work in several unconnected lists, with a knowledge store and a contact store beside them, meets the following failures.
 
 **Example 1 (no joined id).** A request raised in chat becomes a backlog task, then a code change, then a decision, then a knowledge entry. Each step has its own identifier. No step points back, and two numbering schemes can produce the same short number for different things, so that one number means two items in one conversation.
 
@@ -215,7 +215,7 @@ Additions to the quality inventory (§9.4), each reported with its count *n*:
 - **One store for all three functions.** Simpler to build. Set aside: personal data about people outside the business would share keys and principals with everything else, and erasure would reach further than it should (R-REL-1).
 - **A general project tracker with no seat model.** Set aside: it fails R-WRK-2 and R-WRK-4, which are Examples 3 and 4.
 - **Keep work in the governed folder.** Set aside: work changes many times a day, the folder is versioned and signed, and client detail placed in it cannot be erased from version history.
-- **Leave the functions to adopters, with R-CTX-5 as the only rule.** Set aside: that is the present state, and it produced the five lists of the Problem.
+- **Leave the functions to adopters, with R-CTX-5 as the only rule.** Set aside: that is the present state, and it produces the unconnected lists of the Problem.
 - **Infer capacity from activity (time in tools, messages sent).** Set aside: it is monitoring under another name, it measures activity rather than commitment, and it would turn R-PPL-3 into a promise nobody could check.
 - **Let a seat at Level 3 make routine commitments, such as an internal due date.** Set aside for commitments that bind a person or the business. An internal due date a seat proposes and a person accepts is already allowed under R-WRK-4.
 
@@ -265,7 +265,7 @@ The categories follow Wohlin et al. (2012) and Runeson and Höst (2009).
 
 ## Evidence
 
-Field evidence from one adopter, reported under RFC-0012 and described generically above: five unjoined lists of work, one coordinating agent's ledger that froze after its seed, a contact store design that ended at a won stage, and repeated identifier collisions in conversation. The adopter's own designs for a knowledge store and a separate contact store already meet most of R-FUN and R-REL; R-WRK is a design not yet in use.
+Field evidence from one adopter, reported under RFC-0012, motivated the four examples. No forward data yet.
 
 **What would show this was a mistake.** If, after adoption, the share of state changes set by hand does not fall, derived status is not reaching the work and R-WRK-4 adds cost without benefit. If seats rarely own items even where they do the work, the seat model in R-WRK-2 does not fit how people assign work. If adopters keep a second list beside the work function after migration, one item model does not serve them, and the kinds or the interfaces are wrong.
 
@@ -342,5 +342,3 @@ Winograd, T. (1987). A language/action perspective on the design of cooperative 
 Winograd, T., & Flores, F. (1986). *Understanding computers and cognition: A new foundation for design*. Ablex.
 
 Wohlin, C., Runeson, P., Höst, M., Ohlsson, M. C., Regnell, B., & Wesslén, A. (2012). *Experimentation in software engineering*. Springer. https://doi.org/10.1007/978-3-642-29044-2
-
-*Note on sources:* each reference was checked on 2026-12-03 against the publisher's record (a DOI lookup or the publisher's or standards body's catalogue page). Page ranges and editions follow those records.

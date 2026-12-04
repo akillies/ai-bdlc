@@ -47,7 +47,7 @@ The Compass, the priority list, the weekly meeting and the staff statement, in a
 | Schedule | The harness's scheduled tasks, or the operating system's |
 | Metering | The model provider's usage console, with a spending cap set there |
 
-Honest effort: several days of setup by someone technical, then an hour or two a week of technical upkeep, beside the operating time set out in the [primer](../spec/primer.md). The weak point is that everything runs under one account on one machine. This path is what the kit supports today, and it is enough to run a first seat.
+Estimated effort: several days of setup by someone technical, then an hour or two a week of technical upkeep, beside the operating time set out in the [primer](../spec/primer.md). The weak point is that everything runs under one account on one machine. This path is what the kit supports today, and it is enough to run a first seat.
 
 ### Path 2. A small cloud (about ten to two hundred)
 
