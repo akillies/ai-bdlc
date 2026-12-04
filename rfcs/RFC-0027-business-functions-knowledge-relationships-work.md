@@ -271,7 +271,7 @@ From one live adopter, described generically above: five unjoined lists of work,
 
 ## Acknowledgements
 
-The relationship and knowledge requirements draw on a reference implementation of a company knowledge store and CRM design by Dominique (reliablegenius).
+The relationship and knowledge requirements draw on the knowledge store built in the AI-SDLC project, and on a design for holding contacts and opportunities that rests on it. The author contributes to AI-SDLC and took part in the research and development it grew from.
 
 ## References
 
