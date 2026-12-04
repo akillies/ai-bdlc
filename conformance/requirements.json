@@ -510,7 +510,8 @@
     },
     "R-ROL-8": {
       "tests": [
-        "GateLimits.test_a_role_carries_a_briefcase_and_its_seat_stands_in_when_the_person_leaves"
+        "GateLimits.test_a_role_carries_a_briefcase_and_its_seat_stands_in_when_the_person_leaves",
+        "Foundation.test_a_role_is_filled_with_skills_on_offer_and_a_person_approves_each"
       ]
     }
   }

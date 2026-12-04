@@ -14,6 +14,7 @@
     "pack_applied": "A pack added roles, kinds of task or vocabulary",
     "ontology": "The folder's ontology was changed",
     "migrated": "The folder was brought to a newer specification version",
+    "skill_added": "A person added a skill from those on offer to a role's briefcase; the pack waits for approval",
     "person_added": "A person was listed",
     "title_stated": "A listed person's title was stated or changed",
     "stage_entered": "The decider put the business in Stage 0, foundation",

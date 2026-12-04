@@ -9,6 +9,7 @@ import re
 from .base import (
     DEFAULT_POLICY,
     FORBIDDEN_KINDS,
+    KIT,
     fail,
     load,
     now,
@@ -374,6 +375,46 @@ def cmd_people(a):
     add_person(d, a, rm, path, names)
 
 
+def skill_library(role_id):
+    """Skills a role could take up and does not yet hold: the shared ones every role may use, and the
+    ones the kit's packs give that role. Each is a template until a person adds it and the pack is
+    approved (spec §6.2)."""
+    found = {}
+    shared = os.path.join(os.path.dirname(KIT), "community", "skills")
+    for p in sorted(glob.glob(os.path.join(shared, "*", "role-pack-entry.json"))):
+        entry = load(p)
+        if isinstance(entry, dict) and entry.get("id") and entry.get("does"):
+            found[entry["id"]] = {**entry, "origin": "shared skill: " + entry["id"]}
+    for p in sorted(glob.glob(os.path.join(KIT, "domains", "*.json"))):
+        pack = load(p)
+        for r in pack.get("roles", []) if isinstance(pack, dict) else []:
+            if isinstance(r, dict) and r.get("id") == role_id:
+                for k in r.get("skills", []):
+                    name = os.path.basename(p)[:-5]
+                    found.setdefault(k["id"], {**k, "origin": f"pack: {name}"})
+    return found
+
+
+def fill_skill(d, a, role_path, pack):
+    """Add one skill from the library to a role's briefcase. It is a person's act, the pack waits
+    for approval again, and no seat is handed the skill until it is approved."""
+    person(d, a.by, "add a skill to a role")
+    library = skill_library(a.role)
+    if a.add not in library:
+        fail(
+            f"no skill called '{a.add}' is on offer for this role. `briefcase --role {a.role} --suggest` "
+            "lists what is"
+        )
+    if any(k["id"] == a.add for k in pack.get("skills", [])):
+        fail(f"the role already holds the skill '{a.add}'")
+    pack.setdefault("skills", []).append(library[a.add])
+    save(role_path, reopened(pack, f"roles/{a.role}.json", f"the skill '{a.add}' was added"))
+    e = append(d, "skill_added", role=a.role, skill=a.add, origin=library[a.add]["origin"], by=a.by)
+    print(
+        f"{e['id']}: '{a.add}' is in the briefcase of {a.role}. Approve the pack with `sign role:{a.role}`."
+    )
+
+
 def cmd_briefcase(a):
     """A role's briefcase: what the role is for, the decisions that stay with a person, its routines
     and the skills they call, and who or what is carrying it today."""
@@ -384,6 +425,25 @@ def cmd_briefcase(a):
     )
     path = os.path.join(d, "roles", a.role + ".json")
     pack = load(path) if os.path.exists(path) else fail(f"the role '{a.role}' has no pack yet")
+    if a.add:
+        fill_skill(d, a, path, pack)
+        return
+    if a.suggest:
+        has = {k["id"] for k in pack.get("skills", [])}
+        offer = [k for i, k in skill_library(a.role).items() if i not in has]
+        if a.json:
+            print(json.dumps(offer, indent=2))
+            return
+        print(
+            f"Skills on offer for {a.role} that its briefcase does not hold:"
+            if offer
+            else "Nothing on offer."
+        )
+        for k in offer:
+            print(f"  {k['id']}  ({k['origin']})\n      {k['does']}")
+        if offer:
+            print(f"Add one with `briefcase --role {a.role} --add <skill> --by NAME`, then approve the pack.")
+        return
     names = {p["name"] for p in rm["people"]}
     held = [h for h in role["held_by"] if h in names]
     seat_ids = [h for h in role["held_by"] if os.path.exists(seat_path(d, h))]
@@ -449,7 +509,10 @@ def cmd_briefcase(a):
             print(f"      uses: {', '.join(r['uses'])}")
     print("Skills")
     for k in out["skills"]:
-        print(f"  {k['id']}: {k['does']}")
+        size = k.get("model") or {}
+        sized = f"  [{size.get('tier', '')} model, {size.get('effort', '')} effort]" if size else ""
+        proved = f"  [last proved on {k['tested_on']}]" if k.get("tested_on") else ""
+        print(f"  {k['id']}: {k['does']}{sized}{proved}")
         for n, step in enumerate(k.get("steps", []), 1):
             print(f"      {n}. {step}")
     print(f"Guidance: {len(out['guidance'])} lesson(s) accepted into this role")
@@ -532,6 +595,9 @@ def register(cmd):
     p = cmd("briefcase", cmd_briefcase, "a role's routines, skills and decisions, and who carries it")
     p.add_argument("--role", required=True)
     p.add_argument("--json", action="store_true")
+    p.add_argument("--suggest", action="store_true", help="skills on offer that the role does not hold")
+    p.add_argument("--add", help="add a skill from those on offer; the pack then waits for approval")
+    p.add_argument("--by")
     p = cmd(
         "waive-second-approval",
         cmd_waive,

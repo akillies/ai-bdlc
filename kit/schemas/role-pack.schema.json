@@ -232,6 +232,34 @@
               "type": "string"
             },
             "description": "What it has to be given"
+          },
+          "model": {
+            "type": "object",
+            "description": "The size of model the skill needs, so a small job is not sent to a large model.",
+            "properties": {
+              "tier": {
+                "enum": [
+                  "small",
+                  "mid",
+                  "frontier"
+                ]
+              },
+              "effort": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              }
+            }
+          },
+          "tested_on": {
+            "type": "string",
+            "description": "The model version this skill was last proved on. A skill proved on another model than the one in use is reported."
+          },
+          "origin": {
+            "type": "string",
+            "description": "Where the skill came from: a shared skill, a pack, or the person who wrote it."
           }
         }
       },

@@ -36,6 +36,12 @@ def write_entry(d, seat_id):
     )
     skills = "\n".join(
         f"  - {line(k['id'])}: {line(k['does'])}"
+        + (
+            f" (needs a {line((k.get('model') or {}).get('tier', 'mid'))} model at "
+            f"{line((k.get('model') or {}).get('effort', 'medium'))} effort)"
+            if k.get("model")
+            else ""
+        )
         + "".join(f"\n      {n}. {line(step)}" for n, step in enumerate(k.get("steps", []), 1))
         for k in (pack.get("skills", []) if approved else [])
     )

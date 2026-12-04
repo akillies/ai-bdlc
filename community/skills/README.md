@@ -13,4 +13,6 @@ Each skill has a folder with two files:
 |---|---|---|
 | [dimmer](dimmer/SKILL.md) | Shapes what a seat says to a person by the hour of that person's day: fewer words, shorter sentences and fewer choices as the day goes on, with every fact, figure and warning kept exact | Experimental, 0.1 |
 
+To put one in a role's briefcase, run `bdlc.py briefcase <folder> --role <role> --suggest` to see what is on offer, then `--add <skill> --by "Your Name"`, and approve the pack.
+
 To add one, open a pull request with the folder and a line in this table. Say what it does, what it needs, and what would show it was a mistake.

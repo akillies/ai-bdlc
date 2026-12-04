@@ -2,6 +2,13 @@
 
 Changes to the specification. Changes to normative requirements are listed first in each entry.
 
+## Unreleased
+
+- Skill fill. `briefcase --suggest` lists the skills on offer that a role does not hold, from the shared skills and the kit's packs, and `briefcase --add` puts one in the role's briefcase, where it waits for the pack to be approved again. A seat cannot add one (R-ROL-8, strengthened).
+- A skill may state the size of model it needs and the model version it was last proved on. A skill proved on another model than the one in use is reported each week.
+- Shared skills in [community/skills/](community/skills/README.md), with the Dimmer as the first: it shapes what a seat says to a person by the hour of that person's day.
+- Ten draft RFCs from the first adopter, RFC-0019 to RFC-0028.
+
 ## 0.7 (2026-12-03)
 
 From the first business to adopt it. A folder made with 0.6 works as it is; `migrate` marks it as 0.7. Entries already in its record cannot be erased, and every entry written from now on can. Eight requirements added and one strengthened, 78 in all.

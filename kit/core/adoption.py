@@ -63,6 +63,19 @@ def strays(d):
     return sorted(x for x in os.listdir(d) if x not in kept and not x.startswith("."))
 
 
+def unproved_skills(d):
+    """Skills decay (spec §6.2): one that says which model it was last proved on, in a role whose
+    seat now runs another, is reported until someone tests it again."""
+    out = []
+    for s in seats(d):
+        now_on = (s.get("model") or {}).get("version") or ""
+        path = os.path.join(d, "roles", s["role"] + ".json")
+        for k in load(path).get("skills", []) if os.path.exists(path) else []:
+            if k.get("tested_on") and now_on and k["tested_on"] != now_on:
+                out.append(f"{s['role']}/{k['id']} (proved on {k['tested_on']}, seat runs {now_on})")
+    return sorted(set(out))
+
+
 def stage(d):
     mark = os.path.join(d, "bdlc.json")
     return load(mark).get("stage") if os.path.exists(mark) else None
@@ -300,6 +313,13 @@ def cmd_conformance(a):
             for p_ in sorted(glob.glob(os.path.join(a.dir, "evaluations", "*.json")))
             if not load(p_)["cases"]
         ]
+        stale = unproved_skills(a.dir)
+        if stale:
+            n = len(stale)
+            print(
+                f"  {n} skill{'s' if n != 1 else ''} last proved on another model than the one in use"
+                + (": " + ", ".join(stale) if a.all else "  (--all lists them)")
+            )
         out_of_place = strays(a.dir)
         if out_of_place:
             n = len(out_of_place)

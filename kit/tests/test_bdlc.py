@@ -1968,6 +1968,54 @@ class Foundation(Base):
         self.assertIn("the day's token budget (1000) would be passed", out["reasons"][0])
         self.assertTrue(bdlc_load(os.path.join(self.d, "seats", SEAT + ".json"))["stopped"])
 
+    def test_a_role_is_filled_with_skills_on_offer_and_a_person_approves_each(self):
+        self.init()
+        role = "finance"
+        offer = json.loads(
+            self.run_tool("briefcase", self.d, "--role", role, "--suggest", "--json", ok=0).stdout
+        )
+        self.assertIn("dimmer", [k["id"] for k in offer])
+        self.assertNotIn("draft-reminder", [k["id"] for k in offer])  # the role already holds it
+        self.run_tool("sign", self.d, f"role:{role}", "--by", OWNER, ok=0)
+        add = ("briefcase", self.d, "--role", role, "--add", "dimmer", "--by")
+        self.env = {"BDLC_ACTOR": "seat:" + SEAT}
+        self.assertNotEqual(
+            self.run_tool(*add, OWNER).returncode, 0
+        )  # a seat does not fill its own briefcase
+        self.env = {}
+        out = self.run_tool(*add, OWNER, ok=0).stdout
+        self.assertIn("waits for approval again", out)
+        pack = bdlc_load(os.path.join(self.d, "roles", role + ".json"))
+        added = next(k for k in pack["skills"] if k["id"] == "dimmer")
+        self.assertEqual((added["origin"], pack["approval"]["approved_by"]), ("shared skill: dimmer", ""))
+        self.assertEqual(self.record()[-1]["type"], "skill_added")
+        self.assertNotEqual(self.run_tool(*add, OWNER).returncode, 0)  # not twice
+        # Until the pack is approved as it stands, the seat is handed none of the role's skills.
+        self.run_tool("entry", self.d, "--seat", SEAT, ok=0)
+        with open(os.path.join(self.d, "entry", SEAT + ".md")) as f:
+            self.assertIn("not yours to follow yet", f.read())
+
+        # A skill says what size of model it needs and which model it was last proved on.
+        def size(p):
+            k = next(x for x in p["skills"] if x["id"] == "dimmer")
+            k.update(model={"tier": "small", "effort": "low"}, tested_on="model-a")
+
+        self.edit(f"roles/{role}.json", size)
+        self.run_tool("sign", self.d, f"role:{role}", "--by", OWNER, ok=0)
+        self.run_tool("entry", self.d, "--seat", SEAT, ok=0)
+        with open(os.path.join(self.d, "entry", SEAT + ".md")) as f:
+            entry = f.read()
+        self.assertIn("- dimmer:", entry)
+        self.assertIn("(needs a small model at low effort)", entry)
+        self.assertNotIn("last proved on another model", self.run_tool("conformance", self.d).stdout)
+        # Skills decay: when the seat moves to a new model, the skill is reported until it is proved again.
+        self.run_tool(
+            "set", self.d, "model_version", "--seat", SEAT, "--value", "model-b", "--by", OWNER, ok=0
+        )
+        out = self.run_tool("conformance", self.d, "--all").stdout
+        self.assertIn("1 skill last proved on another model than the one in use", out)
+        self.assertIn("finance/dimmer (proved on model-a, seat runs model-b)", out)
+
 
 if __name__ == "__main__":
     unittest.main()

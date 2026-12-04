@@ -230,7 +230,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 
 | Area | Commands |
 |---|---|
-| Setting up | `init` (`--lite` for the smallest start, `--foundation` for a business still being formed), `foundation`, `compass`, `pack`, `people`, `away`, `seat`, `retire`, `register`, `waive-second-approval`, `entry`, `briefcase` |
+| Setting up | `init` (`--lite` for the smallest start, `--foundation` for a business still being formed), `foundation`, `compass`, `pack`, `people`, `away`, `seat`, `retire`, `register`, `waive-second-approval`, `entry`, `briefcase` (`--suggest` and `--add` fill a role with skills on offer) |
 | Documents | `get`, `put`, `sign`, `attest`, `validate`, `conformance`, `ontology` |
 | The list | `rank`, `score` |
 | Direction | `position`, `plan`, `checkpoint`, `allocate`, `signal`, `experiment`, `close-forecast`, `owns` |

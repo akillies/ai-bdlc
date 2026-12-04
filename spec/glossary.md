@@ -28,7 +28,7 @@ Definitions of the terms the core documents use. Terms used only in a guide or a
 | **Standard** (rubric) | The written description of what good means for a task, in terms a reviewer can observe. Approved by the person accountable for the function. |
 | **Role map** | The organization chart of roles, the people and seats that hold them, and who each reports to. See [the specification](spec.md). |
 | **Role pack** (briefcase) | For one role: purpose, the decisions it owns, routines, the skills they call, guidance, data, handoffs and measures. Whoever carries the role, a person or a seat, works from it. |
-| **Skill** | A sub-routine in a role pack, written once and called by any routine of the role: what it does, what it needs and its steps. |
+| **Skill** | A sub-routine in a role pack, written once and called by any routine of the role: what it does, what it needs and its steps. A shared skill is a published template for one. It takes effect only inside an approved role pack. |
 | **Stand-in** | A role's seat keeping the role's routines running while no person holds the role, at the level it has earned and answering to a named person. |
 | **Handoff contract** | The fields one role must pass to the next, stated in advance. |
 | **Ask** | A question a seat brings to a person, with its purpose, options, recommendation and evidence. See [the specification](spec.md). |
