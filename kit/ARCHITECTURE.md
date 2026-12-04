@@ -60,7 +60,7 @@ The MCP server and the adapters run the command line as a separate process. They
 | `checks` | Validation across the whole folder | §14 |
 | `adoption` | The adoption level reached; Stage 0 for a business being formed; the data dictionary; migration | §14 |
 | `levers` | One view of the business and every control a person can move | |
-| `inventory` | How much of the business is written, tested and portable | |
+| `inventory` | How much of the business is written, tested and portable; a skill's benchmark and its bake off | §7 |
 | `entry` | The entry file a harness reads for a seat; the weekly carry forward note | §10 |
 | `engineering` | The handover to and from engineering | §13, [bridge](../spec/ai-sdlc-bridge.md) |
 | `cli` | Assembles the command line from each module and each layer | |
@@ -101,6 +101,7 @@ A business folder is a set of plain files, each with a schema in `schemas/`, and
 | Seat, categories | `seats/<seat>.json` | `seat` |
 | Action catalogue | `actions/<seat>.json` | `actions` |
 | Evaluation set, cases | `evaluations/<category>.json` | `evaluation-set` |
+| Skill benchmark | `evaluations/skills/<role>.<skill>.json` | `skill-benchmark` |
 | Boundaries, zones | `BOUNDARIES.json` | `boundaries` |
 | Register | `REGISTER.json` | `register` |
 | Priorities, items | `PRIORITIES.json` | `priorities` |

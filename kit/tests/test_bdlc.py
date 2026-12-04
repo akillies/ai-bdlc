@@ -2013,8 +2013,82 @@ class Foundation(Base):
             "set", self.d, "model_version", "--seat", SEAT, "--value", "model-b", "--by", OWNER, ok=0
         )
         out = self.run_tool("conformance", self.d, "--all").stdout
-        self.assertIn("1 skill last proved on another model than the one in use", out)
+        self.assertIn("1 skill due for a bake off on the model now in use", out)
         self.assertIn("finance/dimmer (proved on model-a, seat runs model-b)", out)
+
+    def test_a_skill_is_baked_off_on_real_tasks_when_the_model_changes(self):
+        self.init()
+        role, skill = "finance", "draft-reminder"
+        os.makedirs(os.path.join(self.d, "evaluations", "skills"))
+        cases = [
+            {"id": f"t{i}", "task": f"Reminder for invoice {i}", "good": "Polite, exact amount"}
+            for i in range(5)
+        ]
+        bench = {"role": role, "skill": skill, "owner": OWNER, "pass_mark": 0.8, "cases": cases}
+        with open(os.path.join(self.d, "evaluations", "skills", f"{role}.{skill}.json"), "w") as f:
+            json.dump(bench, f)
+        self.assertIn("valid", self.run_tool("validate", self.d).stdout)
+        # Routines form a chain: one says which others it starts from, and the link is checked.
+        first = bdlc_load(os.path.join(self.d, "roles", role + ".json"))["routines"][0]["id"]
+
+        def link(p, to):
+            p["routines"][-1]["follows"] = to
+
+        self.edit(f"roles/{role}.json", lambda p: link(p, [first, "sales/no-such-routine"]))
+        self.assertIn(
+            "follows 'sales/no-such-routine', which is not another routine",
+            self.run_tool("validate", self.d).stdout,
+        )
+        self.edit(f"roles/{role}.json", lambda p: link(p, [first]))
+        self.assertIn("valid", self.run_tool("validate", self.d).stdout)
+        self.assertIn(
+            f"starts from: {first}", self.run_tool("briefcase", self.d, "--role", role, ok=0).stdout
+        )
+        # A skill with a benchmark that has never been run is due.
+        self.assertIn(
+            f"{role}/{skill} (never run, seat runs model-a)", self.run_tool("bakeoff", self.d).stdout
+        )
+
+        def run(scorer, model, **variants):
+            scored = {k: [{"id": f"t{i}", "pass": i < v} for i in range(5)] for k, v in variants.items()}
+            path = os.path.join(self.tmp, "bake.json")
+            with open(path, "w") as f:
+                json.dump({"scorer": scorer, "model_version": model, "variants": scored}, f)
+            return self.run_tool("bakeoff", self.d, "--role", role, "--skill", skill, "--results", path)
+
+        self.assertNotEqual(
+            run(SEAT, "model-a", current=5).returncode, 0
+        )  # a seat does not score its own skill
+        self.assertNotEqual(
+            run(OWNER, "model-a", rewrite=5).returncode, 0
+        )  # the skill in use is always scored
+        p = run(OWNER, "model-a", current=5)
+        self.assertIn("The skill in use is proved on model-a", p.stdout)
+        self.assertIn("No skill is due", self.run_tool("bakeoff", self.d).stdout)
+        # A step change in the model: the skill is due again, and the bake off picks between variants.
+        self.run_tool(
+            "set", self.d, "model_version", "--seat", SEAT, "--value", "model-b", "--by", OWNER, ok=0
+        )
+        self.assertIn(
+            "(proved on model-a, seat runs model-b)", self.run_tool("conformance", self.d, "--all").stdout
+        )
+        p = run(OWNER, "model-b", current=3, rewrite=5)
+        self.assertIn("rewrite 100%, current 60%", p.stdout)
+        self.assertIn("'rewrite' did better than the skill in use", p.stdout)
+        entry = self.record()[-1]
+        self.assertEqual((entry["type"], entry["winner"], entry["passed"]), ("bakeoff", "rewrite", False))
+        self.assertIn(
+            f"{role}/{skill}", self.run_tool("bakeoff", self.d).stdout
+        )  # still due: the winner is not in use yet
+        # On a tie the skill in use keeps its place, and once it passes on the new model it is no longer due.
+        p = run(OWNER, "model-b", current=5, rewrite=5)
+        self.assertNotIn("did better", p.stdout)
+        self.assertIn("No skill is due", self.run_tool("bakeoff", self.d).stdout)
+        # A benchmark for a skill the role does not hold is a mistake in the folder.
+        bench["skill"] = "nothing"
+        with open(os.path.join(self.d, "evaluations", "skills", f"{role}.nothing.json"), "w") as f:
+            json.dump(bench, f)
+        self.assertIn("holds no skill called 'nothing'", self.run_tool("validate", self.d).stdout)
 
 
 if __name__ == "__main__":

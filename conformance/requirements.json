@@ -288,7 +288,8 @@
     },
     "R-EVL-6": {
       "tests": [
-        "Behaviour.test_placeholder_cases_block_promotion_and_evidence_is_tied_to_the_model"
+        "Behaviour.test_placeholder_cases_block_promotion_and_evidence_is_tied_to_the_model",
+        "Foundation.test_a_skill_is_baked_off_on_real_tasks_when_the_model_changes"
       ]
     },
     "R-EVL-7": {

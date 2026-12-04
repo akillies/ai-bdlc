@@ -28,7 +28,9 @@ Definitions of the terms the core documents use. Terms used only in a guide or a
 | **Standard** (rubric) | The written description of what good means for a task, in terms a reviewer can observe. Approved by the person accountable for the function. |
 | **Role map** | The organization chart of roles, the people and seats that hold them, and who each reports to. See [the specification](spec.md). |
 | **Role pack** (briefcase) | For one role: purpose, the decisions it owns, routines, the skills they call, guidance, data, handoffs and measures. Whoever carries the role, a person or a seat, works from it. |
-| **Skill** | A sub-routine in a role pack, written once and called by any routine of the role: what it does, what it needs and its steps. A shared skill is a published template for one. It takes effect only inside an approved role pack. |
+| **Skill** | A sub-routine in a role pack that helps a routine get finished, written once and called by any routine of the role: what it does, what it needs and its steps. Skills need tuning as models change. A shared skill is a published template for one. It takes effect only inside an approved role pack. |
+| **Benchmark** (of a skill) | Real tasks with known good answers for one skill, kept with the evaluation sets where no seat can open them. |
+| **Bake off** | A recorded run of a skill's benchmark, scored by someone other than a seat of that role. It says whether the skill in use is proved on a model, and when a rewrite is offered, which of the two did better. |
 | **Stand-in** | A role's seat keeping the role's routines running while no person holds the role, at the level it has earned and answering to a named person. |
 | **Handoff contract** | The fields one role must pass to the next, stated in advance. |
 | **Ask** | A question a seat brings to a person, with its purpose, options, recommendation and evidence. See [the specification](spec.md). |
@@ -67,7 +69,7 @@ Definitions of the terms the core documents use. Terms used only in a guide or a
 | **Seat** (agent seat) | A defined position an agent occupies: its role, its accountable person, its task categories, its limits and its level in each category. The seat is the position. The model running in it can change. |
 | **Function** | A part of the business with its own work and owner, such as sales, finance or delivery. A function has one or more roles. |
 | **Task category** | One kind of recurring task within a role, narrow enough to have its own evaluation set. Autonomy is earned per category. |
-| **Routine** | A recurring task of a role, placed on the calendar, with a playbook and a token budget. |
+| **Routine** | One of the persistent, recurring parts of a role's job: a bucket of output and decisions that comes round each day or week, placed on the calendar, with a playbook and a token budget. A role's routines together are its job description in working form. |
 | **Fact** | A statement the business treats as settled, approved by a person, carrying its source and four times: valid from, valid to, recorded, superseded. |
 | **Signal** | An observation from outside or inside the business, with source and date, before anyone has judged it. Signals feed the market force input, the trust figure and the demand picture. |
 | **Lesson** | A person's correction of a seat's work, with its reason, held as proposed until a person accepts it into guidance. |

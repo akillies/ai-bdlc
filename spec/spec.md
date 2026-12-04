@@ -150,8 +150,10 @@ An evaluation set is the test for one task category: real cases, a written stand
 - **R-EVL-3 (T).** The seat under evaluation MUST NOT be its own scorer. The scorer MUST be a listed person or a different seat.
 - **R-EVL-4 (T).** One failure on a must-never-fail case MUST fail the evaluation whatever the overall rate.
 - **R-EVL-5 (T).** A case invented to get started MUST be marked a placeholder, and a set that holds a placeholder MUST NOT support a promotion. A synthetic or redacted case MUST name the real work it stands for.
-- **R-EVL-6 (T).** Evaluation and shadow evidence counts only for the seat it was gathered on, on the model that seat now runs on, against the current version of the set, and within a stated period (suggested 90 days).
+- **R-EVL-6 (T).** Evaluation and shadow evidence counts only for the seat it was gathered on, on the model that seat now runs on, against the current version of the set, and within a stated period (suggested 90 days). A skill MAY have a benchmark: real tasks with known good answers, kept with the evaluation sets. Where it has one, an implementation MUST report the skill as due for a bake off whenever the model its role's seat runs on is not one the skill in use has passed on. A bake off MUST score the skill in use, and any other variant offered, on every case, by someone other than a seat of that role, and MUST name the variant that did best, the skill in use keeping its place on a tie.
 - **R-EVL-7 (A).** Every reversal, complaint or error a person catches in a category SHOULD be added to that category's set as a case.
+
+Skills are tested the same way at a smaller grain. A role's routines are the persistent, recurring parts of its job: the buckets of output and decisions that come round each day or week. A skill is a sub-routine that helps a routine get finished, and it is written against the model of the day. A step change in models can leave a skill as dead weight or wrong without anyone noticing, so a skill is proved again each time the model changes, on real tasks, and when there is a rewrite the results choose between the two. The people who use the skill are then told what changed and why.
 
 A category with no evaluation set stays at drafting. In a small firm most categories never gather thirty held-back cases, and stay there by design.
 

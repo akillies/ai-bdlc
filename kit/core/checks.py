@@ -66,6 +66,7 @@ def validate(d):
         check_actions(d, errs)
         check_inference(d, errs)
         check_homes(d, errs)
+        check_skill_benchmarks(d, names, errs)
         check_priorities(d, pri, errs)
         check_register(d, errs)
         check_version(d, errs)
@@ -129,6 +130,14 @@ def check_role_map(d, rm, names, errs):
 
 
 def check_role_packs(d, role_ids, errs):
+    known = set()  # every routine in the business, as role/id, for the links between them
+    for p in files(d, "roles"):
+        if os.path.basename(p) != "role-map.json":
+            pack = load(p)
+            if isinstance(pack, dict) and isinstance(pack.get("routines"), list):
+                known |= {
+                    f"{pack.get('role')}/{r.get('id')}" for r in pack["routines"] if isinstance(r, dict)
+                }
     for p in files(d, "roles"):
         if os.path.basename(p) == "role-map.json":
             continue
@@ -147,6 +156,14 @@ def check_role_packs(d, role_ids, errs):
                     errs.append(
                         f"{os.path.basename(p)}: routine '{r['id']}' uses the skill '{used}', "
                         "which this role's pack does not hold"
+                    )
+            # A routine may start from the output of others, and says which.
+            for prior in r.get("follows", []):
+                ref = prior if "/" in prior else f"{pack['role']}/{prior}"
+                if ref not in known or ref == f"{pack['role']}/{r['id']}":
+                    errs.append(
+                        f"{os.path.basename(p)}: routine '{r['id']}' follows '{prior}', "
+                        "which is not another routine in this business"
                     )
 
 
@@ -309,6 +326,21 @@ def check_register(d, errs):
             errs.append(
                 f"REGISTER: {x['kind']} '{x['id']}' is owned by '{x['owner']}', who is not a listed person"
             )
+
+
+def check_skill_benchmarks(d, names, errs):
+    """Each benchmark is for a skill a role holds, and is kept by a listed person."""
+    for p in sorted(glob.glob(os.path.join(d, "evaluations", "skills", "*.json"))):
+        n = "evaluations/skills/" + os.path.basename(p)
+        b = validate_file(p, "skill-benchmark", errs)
+        if not b:
+            continue
+        pack = os.path.join(d, "roles", b["role"] + ".json")
+        held = [k["id"] for k in load(pack).get("skills", [])] if os.path.exists(pack) else []
+        if b["skill"] not in held:
+            errs.append(f"{n}: the role '{b['role']}' holds no skill called '{b['skill']}'")
+        if b["owner"] not in names:
+            errs.append(f"{n}: owner '{b['owner']}' is not a listed person")
 
 
 def check_homes(d, errs):

@@ -6,6 +6,7 @@
 - **Affects:** spec/spec.md §8.4, R-AUT-1, R-AUT-11, R-AUT-12, R-AUT-13, §10.1; kit/schemas/actions.schema.json, evaluation-set.schema.json, boundaries.schema.json; kit/core/levels.py, roster.py, adoption.py; conformance/requirements.json
 - **Answers:** issue #7
 - **Extends:** RFC-0004 (cases from live corrections), RFC-0016 (data model hygiene, personal-data classes), RFC-0008 (conformance depth)
+- **Note:** Since this draft was written, the kit gained a benchmark and a bake off for skills (R-EVL-6): real tasks with known good answers, rerun at every step change in models, with the results choosing between a skill and its rewrite. The maintainer's direction is that a routine already running earns its standing that way, on tested evidence. The backfill in section 1 stays a proposal and is the less preferred route.
 
 ## Problem
 

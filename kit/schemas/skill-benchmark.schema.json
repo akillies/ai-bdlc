@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Skill benchmark",
+  "description": "Real tasks with known good answers for one skill of one role. Kept with the evaluation sets, where no seat can open it. Run as a bake off whenever the model changes or a skill is rewritten.",
+  "type": "object",
+  "required": [
+    "role",
+    "skill",
+    "owner",
+    "cases"
+  ],
+  "properties": {
+    "role": {
+      "type": "string",
+      "minLength": 1
+    },
+    "skill": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The listed person who knows this work and keeps the cases."
+    },
+    "pass_mark": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "The share of cases a skill must get right to count as proved. 0.9 when left out."
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "task",
+          "good"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "task": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A real piece of work the skill was used for."
+          },
+          "good": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The known good answer, or what a good answer must hold."
+          }
+        }
+      }
+    }
+  }
+}

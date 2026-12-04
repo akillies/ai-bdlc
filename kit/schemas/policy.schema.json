@@ -136,6 +136,10 @@
     "max_identical_requests_per_hour": {
       "type": "integer",
       "minimum": 1
+    },
+    "min_skill_cases": {
+      "type": "integer",
+      "minimum": 1
     }
   }
 }

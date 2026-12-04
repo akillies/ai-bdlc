@@ -109,6 +109,13 @@
               "type": "string"
             },
             "description": "The skills this routine calls, by id"
+          },
+          "follows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The routines whose output this one starts from: an id in this role, or role/id in another. It makes the chain between routines visible."
           }
         }
       }

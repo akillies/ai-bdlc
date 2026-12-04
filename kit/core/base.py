@@ -47,6 +47,7 @@ DEFAULT_POLICY = {
     "no_impact_days": 28,
     "default_approval_cap": 10,
     "min_held_back": 5,
+    "min_skill_cases": 5,  # real tasks with known good answers before a skill's bake off counts
     "min_held_back_to_act_alone": 30,
     "revalidation_days_internal": 365,
     "max_pending_per_seat": 5,
@@ -71,6 +72,7 @@ STRICTER_IS_HIGHER = (
     "cooldown_days_one_level",
     "min_held_back",
     "min_held_back_to_act_alone",
+    "min_skill_cases",
 )
 
 

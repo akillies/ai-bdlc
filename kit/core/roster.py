@@ -507,6 +507,8 @@ def cmd_briefcase(a):
         print(f"  {r['id']:<18} {when:<22} {r['category']:<24} {who}")
         if r.get("uses"):
             print(f"      uses: {', '.join(r['uses'])}")
+        if r.get("follows"):
+            print(f"      starts from: {', '.join(r['follows'])}")
     print("Skills")
     for k in out["skills"]:
         size = k.get("model") or {}

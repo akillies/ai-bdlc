@@ -99,6 +99,8 @@ KEPT = frozenset(
         "missing",
         "seats_moved",
         "seats_stopped",
+        "rates",
+        "winner",
         "skill",
         "origin",
         "reasons",
