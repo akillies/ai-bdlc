@@ -10,11 +10,11 @@
 
 ## Problem
 
-Four everyday actions fall between the lines of §8.1 and the boundaries file. A live adopter met each in its first week.
+Four everyday actions fall between the lines of §8.1 and the boundaries file. Each has been met in field use.
 
 1. **Applications and sign-ups.** A research routine drafts credit and grant applications. Each form accepts terms and states facts about the company. §8.1 rules out contracts and commitments at every level. It does not name the everyday click that accepts terms, creates an account or attests to a third party, though each binds the business.
-2. **Mixed audiences.** The adopter's chat workspace mixes members of the business with a wider network. `reach` (§6.3) assumes clean lines between internal and client audiences, so a seat could post internal material to a mixed channel labelled `internal`.
-3. **Post size.** An assistant's channel posts grow until people stop reading them. R-CTX-3 requires text to be "bounded in length" and gives no default.
+2. **Mixed audiences.** A chat workspace often mixes members of the business with a wider network. `reach` (§6.3) assumes clean lines between internal and client audiences, so a seat could post internal material to a mixed channel labelled `internal`.
+3. **Post size.** A seat's channel posts tend to grow until people stop reading them. R-CTX-3 requires text to be "bounded in length" and gives no default.
 4. **Win announcements.** Celebrating a landed engagement is a common routine, and it leaks deal values and client names.
 
 ### Failure modes
@@ -118,7 +118,7 @@ Finance teams already separate preparing a payment from releasing it. This appli
 
 ## Evidence
 
-Four owner rulings at a live adopter in its first week: a person makes the last click; a mixed channel is never internal; a soft size limit with detail in a thread; celebrate the help, never the money.
+Field evidence from one adopter, reported under RFC-0012, in the form of four operating rules: a person makes the last click; a mixed channel is never internal; a soft size limit applies, with detail in a thread; and an announcement celebrates the help and never the money.
 
 **What would show this was a mistake.** If prepare-to-submit drafts are routinely submitted unchanged and unread, the approval adds no protection and the pattern needs a different check. If post-size limits measurably reduce the information people act on, the default is too tight.
 

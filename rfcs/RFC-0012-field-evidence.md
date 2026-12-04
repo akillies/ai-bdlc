@@ -12,7 +12,7 @@ The thesis lists six dated ways it could be shown wrong and the direction layer 
 ## Proposal
 
 1. Define what a participating business publishes each quarter: counts by decision, promotions and demotions, reversals, upkeep hours, return by lever, drift between intended and actual effort. No client or personal data.
-2. Publish the author's own firm's figures first, including what went wrong.
+2. Publish the first adopter's figures first, including what went wrong.
 3. Keep a public table of each dated claim, its evidence so far, and its standing.
 4. Invite eight to twelve owner-led services firms to do the same before any claim is made about larger businesses.
 

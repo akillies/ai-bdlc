@@ -10,7 +10,7 @@
 
 ## Problem
 
-A seat in daily use with a live adopter began to propose changes to the rules it works under, at three scales:
+A seat in daily use comes to propose changes to the rules it works under, at three scales:
 
 1. **Its own prompts and tools (item 4).** A seat that proposes changes to itself is optimizing against whatever signal it can see. The specification has no kind of task for this, so self-change either goes unreviewed or is reviewed as ordinary work at whatever level the seat holds elsewhere.
 2. **The evidence it is promoted on (item 5).** The framework promotes a seat only after it passes held-back cases (§8.4), assuming they estimate behaviour on unseen work. That fails if the seat can read the cases or anything derived from them. The seat reads the knowledge store as part of its work; if the cases live there, the seat can study for its own exam. R-EVL-2 says held-back cases MUST NOT be shown to the seat, and says nothing about where they live or how leakage is detected.
@@ -128,7 +128,7 @@ Keeping training data and test data apart is established practice; this applies 
 
 ## Evidence
 
-At the adopter, the seat reads the company's knowledge store daily, and began proposing changes to its own routines and to both frameworks within its first weeks. The issues this RFC answers are themselves an instance of the loop in section C: drafted from real use, made generic, and filed by a person.
+Field evidence from one adopter, reported under RFC-0012: a seat with daily read access to the company's knowledge store proposed changes to its own routines and to both frameworks. The issues this RFC answers are themselves an instance of the loop in section C: drafted from real use, made generic, and filed by a person.
 
 **What would show this was a mistake.** If self-change scores on fresh slices track scores on decision slices closely over many changes, slice rotation is cost without benefit at that scale. If upstream proposals drafted by seats are accepted at a much lower rate than those drafted by people, the drafting role adds review load without value.
 

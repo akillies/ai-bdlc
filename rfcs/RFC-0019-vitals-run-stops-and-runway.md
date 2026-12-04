@@ -10,9 +10,9 @@
 
 ## Problem
 
-§11 says work starts for one of three reasons, one of which is "a vital sign leaving its safe band", and that "a cheap check runs before any costly work". The direction layer already has signals with a source, a band and a stale period (R-DIR-17, `signals.schema.json`). A live adopter, a small owner-led firm before its first revenue, built the first piece of its operating layer as exactly such a check: code with no model call that reads credits, daily spend, budget lines, runway and infrastructure cost, and raises an alarm. Writing it showed that the specification governs the reading and leaves the check itself ungoverned.
+§11 says work starts for one of three reasons, one of which is "a vital sign leaving its safe band", and that "a cheap check runs before any costly work". The direction layer already has signals with a source, a band and a stale period (R-DIR-17, `signals.schema.json`). Such a check is typically code with no model call that reads credits, daily spend, budget lines, runway and infrastructure cost, and raises an alarm. Building one shows that the specification governs the reading and leaves the check itself ungoverned.
 
-**Example.** The owner set the runway band at under three months. Nothing records that the owner set it, or when. The alarm carries money figures, and the channel it was first pointed at was wider than the data class allowed, so the check would have leaked what it guarded. The check has no model, so the held-back judgment cases of §7 do not fit it, and nothing says how it is tested instead. If the spend meter stops reporting, a check that compares readings with bands stays quiet indefinitely. Inside a run, R-MET-1 caps tokens per run and per week, but a seat that repeats one tool call in a loop spends its whole run budget before any person sees it. And although survive mode exists (direction §5) and the metabolism is specified (direction §10), nothing connects a short runway to what seats work on or how often costly routines run.
+**Example.** A runway band is set at under three months. Nothing records who set it, or when. The alarm carries money figures, and if it is pointed at a channel wider than the data class allows, the check discloses what it guards. The check has no model, so the held-back judgment cases of §7 do not fit it, and nothing says how it is tested instead. If the spend meter stops reporting, a check that compares readings with bands stays quiet indefinitely. Inside a run, R-MET-1 caps tokens per run and per week, but a seat that repeats one tool call in a loop spends its whole run budget before any person sees it. And although survive mode exists (direction §5) and the metabolism is specified (direction §10), nothing connects a short runway to what seats work on or how often costly routines run.
 
 ### Failure modes
 
@@ -137,7 +137,7 @@ Engineering teams already run watchers with tests, on-call alert hygiene and cir
 
 ## Evidence
 
-The adopter's first operating-layer component was this watcher, written in its first week. In writing it the owner made four rulings (band owner, alarm audience, test, staleness) and a first-week rule that agents never loop or spend tokens wantonly; each requirement above follows one of them. No measurement from use yet.
+Field evidence from one adopter, reported under RFC-0012: a watcher of this kind was built, and building it required four decisions the specification does not ask for (band owner, alarm audience, test, staleness) and a rule against loops and unbounded spend. Each requirement above follows one of them. No measurement from use yet.
 
 **What would show this was a mistake.** If, across adopters, replay fixtures catch no defects that the existing silent-signal flag would not have caught, R-MET-8 is cost without benefit. If the runway link's boosted items bring in no more cash within the runway than unboosted ones over several episodes, R-DIR-21 should be dropped. If run stops fire mostly on legitimate work, the defaults are too tight.
 

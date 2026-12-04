@@ -245,7 +245,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 
 Which tests meet which requirement of the specification is in [conformance/requirements.json](../conformance/requirements.json).
 
-## Dogfooding
+## A first run in your own business
 
 1. `init --lite` for one seat, or `init` with the line packs that fit and `retire` the roles the business does not have. Add a second person with `people`.
 2. Write the Compass with `compass` and this week's priorities with `put`, and approve them with `sign`. Over MCP this is a conversation.

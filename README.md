@@ -163,7 +163,7 @@ Stated plainly, so nobody has to find them.
 - **It trusts the name it is given.** The kit applies rules. It does not sign anyone in or isolate an agent. Identity and isolation come from the platform it runs on ([kit trust model](kit/README.md), RFC-0005).
 - **No connections to your systems.** It does not read your accounting, client or support software. Figures are entered by a person or a program you write (RFC-0002).
 - **It does not supply the agent.** Any assistant or agent that speaks MCP, or can run a command, can sit in a seat.
-- **Evidence is still to come.** The rules are tested. Whether a business that follows them does better is a claim with dated ways to be shown wrong ([thesis](THESIS.md)), and the first figures will come from the author's own firm.
+- **Evidence is still to come.** The rules are tested. Whether a business that follows them does better is a claim with dated ways to be shown wrong ([thesis](THESIS.md)), and the first figures will come from the first businesses to adopt it.
 - **Linux, macOS or WSL.** Standard-library Python, no dependencies.
 
 ## What is next
@@ -172,7 +172,7 @@ Twenty-eight draft proposals say what needs clarity or rework, from calibrating 
 
 ## Status
 
-Version 0.7, 3 December 2026 (first released as 0.6 on 1 December): a specification, a reference kit whose tests include the refusals, and a thesis that names what would show it wrong. It is going into use first at the author's own firm, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). The project has one maintainer, and issues are read weekly. Contributions and challenges are welcome ([CONTRIBUTING.md](.github/CONTRIBUTING.md), [GOVERNANCE.md](.github/GOVERNANCE.md)). If you are using it, add yourself to the [adopters list](community/ADOPTERS.md).
+Version 0.7, 3 December 2026 (first released as 0.6 on 1 December): a specification, a reference kit whose tests include the refusals, and a thesis that names what would show it wrong. It is in early use by a first adopter, and results, including negative ones, will be published as they arrive ([research agenda](docs/research-agenda.md)). The project has one maintainer, and issues are read weekly. Contributions and challenges are welcome ([CONTRIBUTING.md](.github/CONTRIBUTING.md), [GOVERNANCE.md](.github/GOVERNANCE.md)). If you are using it, add yourself to the [adopters list](community/ADOPTERS.md).
 
 Nothing here is legal, tax, accounting, employment or financial advice. Statements about employment, privacy, records and the regulation of AI describe good practice in general terms. They are illustrative and dated, differ by country, and must be confirmed with qualified advisers for each jurisdiction. The kit is provided as is, under the licence, with no warranty.
 

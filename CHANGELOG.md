@@ -9,11 +9,11 @@ Changes to the specification. Changes to normative requirements are listed first
 - A skill may have a benchmark of real tasks with known good answers. It is reported as due for a bake off whenever the model changes, and a bake off scores the skill in use against any rewrite on every case and names the one that did best (R-EVL-6, strengthened; `bakeoff`).
 - A routine may name the routines whose output it starts from, in its own role or another, and a link to a routine that does not exist is refused (`follows`).
 - Shared skills in [community/skills/](community/skills/README.md), with the Dimmer as the first: it shapes what a seat says to a person by the hour of that person's day.
-- Ten draft RFCs from the first adopter, RFC-0019 to RFC-0028.
+- Ten draft RFCs from field evidence, RFC-0019 to RFC-0028.
 
 ## 0.7 (2026-12-03)
 
-From the first business to adopt it. A folder made with 0.6 works as it is; `migrate` marks it as 0.7. Entries already in its record cannot be erased, and every entry written from now on can. Eight requirements added and one strengthened, 78 in all.
+From field evidence. A folder made with 0.6 works as it is; `migrate` marks it as 0.7. Entries already in its record cannot be erased, and every entry written from now on can. Eight requirements added and one strengthened, 78 in all.
 
 - A person's details can be taken out of the decision record. Each entry is chained over a sealed form of its text, so the decider can erase what an entry says and the record still verifies, shows that text was removed and by whom, and keeps who decided what and every number (R-REC-7, `erase`). Entries written by 0.6 as first released cannot be erased.
 - The boundaries may name classes of data the record refers to by reference only. A request about them that carries an email address or a telephone number is refused before it is written (R-REC-8).

@@ -12,7 +12,7 @@
 
 The record (§9) keeps who decided what. It does not keep the reasoning, the options rejected, or the test that would show a decision wrong, so calibration (RFC-0001) has nothing to close on. R-LRN-1 asks a question to carry purpose, question, recommendation and default. That is the right floor for routine questions and too thin for a decision with real stakes.
 
-A second failure surfaced at a live adopter. A person's ruling and the seat's additions were blended in the evidence. Later records attributed to the person guardrails and example thresholds the seat had proposed. An example figure offered by the seat ("say, three months") was later cited as the person's ruled value.
+A second failure appears in field use. A person's ruling and the seat's additions were blended in the evidence. Later records attributed to the person guardrails and example thresholds the seat had proposed. An example figure offered by the seat ("say, three months") was later cited as the person's ruled value.
 
 ### Failure modes
 
@@ -85,7 +85,7 @@ MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119 (Bradner, 1997). Identifi
 
 ## Alternatives considered
 
-- **Keep R-LRN-1 as is and add guidance.** Set aside: the adopter's blending failure happened under good intentions.
+- **Keep R-LRN-1 as is and add guidance.** Set aside: the blending failure occurs under good intentions.
 - **Require the full form for all questions.** Set aside: questions are cheap to ask and expensive to answer well; the stake threshold keeps routine flow light.
 - **Free-text rationale.** Set aside: it cannot be checked, closed, or scored.
 - **Attribute at document level only.** Set aside: blending happens within a paragraph.
@@ -110,7 +110,7 @@ Engineering teams keep decision records; research keeps pre-registration and lab
 
 ## Evidence
 
-At the adopter, records attributed a seat's guardrails and example thresholds to the owner within the first week. The decision catalogue pattern is in use in the adopter's knowledge store. No closure or calibration data yet.
+Field evidence from one adopter, reported under RFC-0012: records attributed a seat's guardrails and example thresholds to a person. The decision catalogue pattern is in use there. No closure or calibration data yet.
 
 **What would show this was a mistake.** If full-form decisions show no better closure or calibration than short-form ones after a year, the form costs more than it returns. If provenance labels are routinely wrong, the check should move from labels to automated comparison against transcripts.
 

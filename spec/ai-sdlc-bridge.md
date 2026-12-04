@@ -109,7 +109,7 @@ Three things have no home on the AI-SDLC side today and would need a proposal th
 | A reconciliation loop that enforces declared state | Not specified. The weekly review is the business-level loop |
 | Adapter contracts for trackers, source control and CI | An adapter for AI-SDLC tasks and a policy export. Connections to accounting, client and communication systems are the adopter's |
 | A tier of reviewer independence that can be re-derived | Not specified |
-| A reference implementation in daily use on its own development | A reference kit going into use at the author's own firm. AI-SDLC's is far more mature |
+| A reference implementation in daily use on its own development | A reference kit in early use by a first adopter. AI-SDLC's is far more mature |
 
 AI-BDLC covers ground AI-SDLC leaves out by design: the economics of the whole business, duties to people, roles outside engineering, and direction from the year to the week.
 

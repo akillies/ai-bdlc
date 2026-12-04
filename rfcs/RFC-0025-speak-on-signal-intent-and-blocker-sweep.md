@@ -9,11 +9,11 @@
 
 ## Problem
 
-Three lessons from a live adopter concern how a seat listens and when it speaks.
+Three lessons from field use concern how a seat listens and when it speaks.
 
-1. **Speak on signal (item 3).** Scheduled "daily" posts read as nagging. The people wanted a seat that keeps a live picture and speaks only when something matters: a blocker it can help clear, an opening toward revenue, a risk to the metabolism, or something it can build with them. §11 already says "nothing to do" is a correct and common result for a check. Nothing says the same for speech, and nothing scores noise as a failure.
-2. **Intent over commands (item 6).** People asked in plain words. The seat should pick the right view or sub-routine itself. Command forms are useful shortcuts and should never be required.
-3. **The blocker sweep (item 7).** The most useful recurring routine was a scan of the store, the task list and the owners' to-do list for anything waiting on a person, raised with the one person who can unblock it, in one line: what is waiting, why it matters, and the smallest next step. It stays silent on what is already resolved, and does not nag someone about an item they have already seen.
+1. **Speak on signal (item 3).** Scheduled daily posts are received as interruptions. People want a seat that keeps a live picture and speaks only when something matters: a blocker it can help clear, an opening toward revenue, a risk to the metabolism, or something it can build with them. §11 already says "nothing to do" is a correct and common result for a check. Nothing says the same for speech, and nothing scores noise as a failure.
+2. **Intent over commands (item 6).** People ask in plain words. The seat should pick the right view or sub-routine itself. Command forms are useful shortcuts and should never be required.
+3. **The blocker sweep (item 7).** A useful recurring routine is a scan of the store, the task list and each person's waiting decisions for anything waiting on a person, raised with the one person who can unblock it, in one line: what is waiting, why it matters, and the smallest next step. It stays silent on what is already resolved, and does not raise again an item a person has already seen.
 
 ### Failure modes
 
@@ -28,7 +28,7 @@ Three lessons from a live adopter concern how a seat listens and when it speaks.
 | Intent | Wrong sub-routine picked | Wrong action, possibly with stakes |
 | Intent | Out-of-scope request forced into an intent | Confident wrong answer (Larson et al., 2019) |
 | Sweep | Raised to everyone or to the wrong person | Diffused responsibility, nobody acts |
-| Sweep | Raises items already resolved, or re-raises items already seen | Nagging; the sweep is muted |
+| Sweep | Raises items already resolved, or re-raises items already seen | The sweep is treated as noise and muted |
 | Sweep | Long messages | The one actionable line is lost (RFC-0020) |
 
 ### Definitions
@@ -117,7 +117,7 @@ Operations teams page only for symptoms a person must act on and treat useless p
 
 ## Evidence
 
-At the adopter, scheduled daily posts were described by the people as nagging within days; the blocker sweep was the routine they asked to keep. People phrased requests naturally and did not learn command words.
+Field evidence from one adopter, reported under RFC-0012: scheduled daily posts were reported as unwelcome within days, the blocker sweep was the routine people asked to keep, and requests were phrased in natural language without command words.
 
 **What would show this was a mistake.** If signal-gated seats miss material events that scheduled posts would have surfaced, the criterion is too strict. If the blocker sweep does not reduce the age of open blockers over a quarter, it is another notification.
 

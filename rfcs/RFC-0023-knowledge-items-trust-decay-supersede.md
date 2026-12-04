@@ -9,7 +9,7 @@
 
 ## Problem
 
-§10 working knowledge is plain files with an approval state. Nothing says how stale an item is, how sure it is, which newer item replaced it, who may write it, or how a copy outside its home is kept honest. RFC-0017 specifies retrieval over the store and RFC-0018 specifies how the ontology changes; neither specifies the shape of a knowledge item or the rights to change one. A live adopter runs its company memory on a knowledge store built on the ai-sdlc knowledge store and decision catalogue patterns, and two problems surfaced in use.
+§10 working knowledge is plain files with an approval state. Nothing says how stale an item is, how sure it is, which newer item replaced it, who may write it, or how a copy outside its home is kept honest. RFC-0017 specifies retrieval over the store and RFC-0018 specifies how the ontology changes; neither specifies the shape of a knowledge item or the rights to change one. Field use of a company memory built on the AI-SDLC knowledge store and decision catalogue patterns surfaces two problems.
 
 **Example 1 (#9).** A fact about a supplier's terms was correct when written and wrong six months later. Nothing marked it as likely stale, nothing linked the newer fact to it, and a seat retrieved both with equal standing.
 
@@ -135,7 +135,7 @@ Wikis keep history and lack decay; records management has retention schedules an
 
 ## Evidence
 
-The adopter runs its company memory on a store with these fields and roles. The re-invention failure in example 2 happened three times in one week. No measured comparison yet.
+Field evidence from one adopter, reported under RFC-0012: a company memory with these fields and roles is in use, and the re-invention failure of example 2 recurred. No measured comparison yet.
 
 **What would show this was a mistake.** If items past half-life are re-verified unchanged in the large majority of cases, the classes are too short and the re-verify load is waste. If prior-work blocks are filled but the duplicate rate does not fall, the search is a formality and needs a stronger check, such as a person reviewing the block.
 

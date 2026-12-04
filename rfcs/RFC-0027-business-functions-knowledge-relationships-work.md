@@ -11,15 +11,15 @@
 
 The folder governs how a business decides: its Compass, priority list, roles, seats, evaluations, boundaries and record (§3). It is deliberately not where the business keeps what it knows, whom it deals with, or the work in progress. R-CTX-5 lets a business name those homes and requires every seat to be told where each kind of thing goes. It does not say what a home must do to be safe for seats to work in, or how the three homes refer to one another.
 
-A live adopter, a small owner-led services firm before its first revenue, showed what happens in that gap. The firm had a governed folder, a knowledge store and a contact store in design. Its work lived in five unjoined lists: a build backlog, a coordinating agent's ledger of requests in chat, a hand-kept file of things only a person could do, a decision catalogue, and the framework's own issue tracker. Four failures followed.
+Field use shows what happens in that gap. A business with a governed folder, a knowledge store and a contact store in design can still hold its work in five unjoined lists: a build backlog, a coordinating agent's ledger of requests in chat, a hand-kept file of things only a person can do, a decision catalogue, and an issue tracker. Four failures follow.
 
-**Example 1 (no joined id).** A request raised in chat became a backlog task, then a code change, then a decision, then a knowledge entry. Each step had its own identifier. No step pointed back, and two numbering schemes produced the same short number for different things, so "number 12" meant two items in one conversation.
+**Example 1 (no joined id).** A request raised in chat becomes a backlog task, then a code change, then a decision, then a knowledge entry. Each step has its own identifier. No step points back, and two numbering schemes can produce the same short number for different things, so that one number means two items in one conversation.
 
-**Example 2 (no delivery home).** The contact store's opportunity record ended at a stage called won. Nothing held the engagement that followed: its plan, its milestones, which tasks would go to agents, to the firm's people and to the client's people, or the link from a milestone to the invoice raised against it.
+**Example 2 (no delivery home).** A contact store's opportunity record ends at a stage called won. Nothing holds the engagement that follows: its plan, its milestones, which tasks go to agents, to the business's people and to the client's people, or the link from a milestone to the invoice raised against it.
 
-**Example 3 (status by hand).** The coordinating agent's ledger was seeded once and froze within days, because nobody typed updates into it. The work itself (merged changes, answered decisions, replies in threads) carried the status, and nothing read it.
+**Example 3 (status by hand).** A coordinating agent's ledger that is seeded once goes stale quickly, because nobody types updates into it. The work itself (merged changes, answered decisions, replies in threads) carries the status, and nothing reads it.
 
-**Example 4 (agent work invisible).** Backlog tasks and ledger entries named human owners only. Most of the work was done by agent seats at a person's direction, and the tracker credited it to whoever opened the session. The trust a seat earns per kind of task (§8.4) had no link to the work items it completed.
+**Example 4 (agent work invisible).** Backlog tasks and ledger entries name human owners only. Where most of the work is done by agent seats at a person's direction, the tracker credits it to whoever opened the session. The trust a seat earns per kind of task (§8.4) has no link to the work items it completes.
 
 ### Why general-purpose tools do not settle it
 
@@ -245,7 +245,7 @@ The categories follow Wohlin et al. (2012) and Runeson and Höst (2009).
 
 - **Construct validity.** "Status derived from evidence" assumes the events chosen are the right signal of progress. A merged change may not mean a task is done in the sense its requester meant. The measure in R-WRK-4 counts how state changed and says nothing about whether the state was right; a sample of derived changes should be checked by people.
 - **Internal validity.** The examples come from one adopter during a period in which several other changes were made at once (new seats, a new knowledge store). The failures attributed to missing joins may partly have other causes, such as the speed of the build.
-- **External validity.** The adopter is small, owner-led, services-based and pre-revenue. Larger firms already run trackers and contact systems with their own controls; for them the cost of R-FUN-2 and R-FUN-4 across existing systems may be high, and the gain smaller. Product firms may need kinds this RFC does not list.
+- **External validity.** The adopter is a small services firm at an early stage. Larger firms already run trackers and contact systems with their own controls; for them the cost of R-FUN-2 and R-FUN-4 across existing systems may be high, and the gain smaller. Product firms may need kinds this RFC does not list.
 - **Conclusion validity.** No measured comparison exists. Every claim that a requirement reduces a failure is a design argument from the cited literature and one case. The measurements above are proposed so that a later RFC can test the claims with counts.
 - **Reactivity.** Capacity declarations, once collected, may be shaped by what people think others will see. R-WRK-10 limits use; it cannot remove the effect, and adopters should expect declarations to drift toward what is acceptable to show (Campbell, 1979).
 
@@ -265,7 +265,7 @@ The categories follow Wohlin et al. (2012) and Runeson and Höst (2009).
 
 ## Evidence
 
-From one live adopter, described generically above: five unjoined lists of work, one coordinating agent's ledger that froze after its seed, a contact store design that ended at a won stage, and repeated identifier collisions in conversation. The adopter's own designs for a knowledge store and a separate contact store already meet most of R-FUN and R-REL; R-WRK is a design not yet in use.
+Field evidence from one adopter, reported under RFC-0012 and described generically above: five unjoined lists of work, one coordinating agent's ledger that froze after its seed, a contact store design that ended at a won stage, and repeated identifier collisions in conversation. The adopter's own designs for a knowledge store and a separate contact store already meet most of R-FUN and R-REL; R-WRK is a design not yet in use.
 
 **What would show this was a mistake.** If, after adoption, the share of state changes set by hand does not fall, derived status is not reaching the work and R-WRK-4 adds cost without benefit. If seats rarely own items even where they do the work, the seat model in R-WRK-2 does not fit how people assign work. If adopters keep a second list beside the work function after migration, one item model does not serve them, and the kinds or the interfaces are wrong.
 

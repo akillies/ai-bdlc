@@ -9,7 +9,7 @@
 
 ## Problem
 
-A live adopter's assistant runs a daily one-question interview of the founding partners, to capture what each knows and does. It works in a chat workspace that also holds people outside the business. R-PPL-5 says what must be true: knowledge captured from people is captured with their informed agreement and credited to them. It is attested only, and the tribal-knowledge guide assumes a person does the interviewing. An agent that interviews continuously raises questions a one-off interview does not: how often, how to stop, what happens to what was said, and whom it may ask.
+A seat can run a short recurring interview of the people in a business, to capture what each knows and does, often in a chat workspace that also holds people outside the business. R-PPL-5 says what must be true: knowledge captured from people is captured with their informed agreement and credited to them. It is attested only, and the tribal-knowledge guide assumes a person does the interviewing. An agent that interviews continuously raises questions a one-off interview does not: how often, how to stop, what happens to what was said, and whom it may ask.
 
 ### Failure modes
 
@@ -97,7 +97,7 @@ This is the ordinary practice of a careful interviewer, written as rules a gate 
 
 ## Evidence
 
-The adopter's owner made each of these rulings before the routine ran: caps, stop anywhere, read-back before use, nothing embarrassing or too personal about anyone, members only, and credit.
+Field evidence from one adopter, reported under RFC-0012: these rules were set before such a routine ran (caps, a stop that works anywhere, a read-back before use, nothing personal about anyone, members only, and credit).
 
 **What would show this was a mistake.** If the read-back step leads people to stop answering, the protection costs the capture it protects, and a lighter form (read-back weekly) should be tested.
 

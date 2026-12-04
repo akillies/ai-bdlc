@@ -10,11 +10,11 @@
 
 ## Problem
 
-A live adopter met four snags in its first week on the ladder.
+Field use of the ladder raises four difficulties.
 
-1. **Routines already live.** Three agent routines (a daily brief, task nudges and a daily one-question interview) ran before the business folder existed. R-AUT-1 starts every category at Level 0 or 1. Nothing legitimizes a routine already running at what amounts to Level 2, or says how to measure it. The owner ruled that such routines catch up by scoring their last 30 real outputs.
+1. **Routines already live.** A business often has agent routines running before it adopts the framework, such as a daily brief or task reminders. R-AUT-1 starts every category at Level 0 or 1. Nothing legitimizes a routine already running at what amounts to Level 2, or says how to measure it. One response is for such routines to catch up by scoring their last 30 real outputs.
 2. **No counted unit.** Promotion needs 30 completed items (Table 5). A weekly research sweep yields 10 to 35 findings. Counted per run it needs 30 weeks; counted per line it can be gamed. Counted per finding, scored keep, watch or pass, it needs about three runs.
-3. **A second approver who may not see the data.** R-AUT-12 needs two listed people. Money lines were at first restricted to one owner, and the only other listed person was barred from them, so money work could not be promoted without breaking the data rule. The adopter has since widened access, which resolves its case. The general case remains.
+3. **A second approver who may not see the data.** R-AUT-12 needs two listed people. Where a class of data is restricted to one person and the only other listed person is barred from it, work on that data cannot be promoted without breaking the data rule.
 4. **Costs are not rates.** The specification treats money as one class. An owner-run business shares cost lines with its leadership, and gives its other owners cost breakdowns at a cash call, while rates and revenue stay restricted.
 
 ### Failure modes
@@ -114,7 +114,7 @@ The R-AUT-12 approvals still apply to a backfill promotion.
 
 ## Alternatives considered
 
-- **No change: every live routine restarts at Level 0 or 1.** Honest and costly. Set aside because it stops routines that have already earned trust in practice, and pushes adopters to run them outside the record.
+- **No change: every live routine restarts at Level 0 or 1.** Consistent with the ladder, and costly. Set aside because it stops routines that have already earned trust in practice, and pushes adopters to run them outside the record.
 - **Backfill without a void window.** Set aside: backfill is weaker evidence than a forward shadow run, and the window lets live performance correct it quickly.
 - **Per-run units only.** Set aside: unreachable for weekly categories.
 - **Let the barred person see the data for the approval.** Set aside: it breaks the data rule the boundaries exist to keep.
@@ -141,7 +141,7 @@ Auditors sample past transactions to test a control that already operates; backf
 
 ## Evidence
 
-The adopter's three pre-existing routines and its weekly research sweep motivated items 1 and 2; its first data-access ruling created the barred-approver case of item 3; its cash-call practice motivated item 4. No forward data yet.
+Field evidence from one adopter, reported under RFC-0012, motivated each of the four items. No forward data yet.
 
 **What would show this was a mistake.** If backfilled categories are demoted within 90 days at a materially higher rate than categories promoted by forward shadow runs, backfill should be withdrawn. If per-unit counting produces acceptance rates that do not predict later reversals, the unit is wrong for that category.
 

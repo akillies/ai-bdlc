@@ -53,4 +53,4 @@ AI-SDLC's product algorithm faces the same question for its own exponents. A sha
 
 ## Evidence
 
-None yet. The first evidence will come from the author's own firm. The proposal is wrong if stated overrides stay rare and rankings are accepted without calibration.
+None yet. The first evidence will come from the first adopter. The proposal is wrong if stated overrides stay rare and rankings are accepted without calibration.
