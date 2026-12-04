@@ -150,7 +150,7 @@ AI-BDLC is an independent project. AI-SDLC has not reviewed or adopted any of it
 | [conformance/](conformance/README.md) | Fixtures, and the test or attestation behind every requirement | Normative |
 | [templates/](templates/README.md), [examples/](examples/README.md) | Paper forms for the first steps, and two worked examples | Informative |
 | [docs/](docs/guides/README.md) | Guides, [implementation paths](docs/implementation-paths.md), [references](docs/references.md), [research agenda](docs/research-agenda.md) | Informative |
-| [rfcs/](rfcs/README.md) | Eighteen draft proposals | Draft |
+| [rfcs/](rfcs/README.md) | Nineteen draft proposals | Draft |
 
 The kit is standard-library Python and needs Linux, macOS or WSL. It applies the fixed rules of the specification within a stated trust model, and does not supply the agent or the connections to a business's systems.
 
@@ -168,7 +168,7 @@ Stated plainly, so nobody has to find them.
 
 ## What is next
 
-Eighteen draft proposals say what needs clarity or rework, from calibrating the algorithm's weights to operating at a few hundred people: [rfcs/](rfcs/README.md). Pick one to argue with.
+Nineteen draft proposals say what needs clarity or rework, from calibrating the algorithm's weights to operating at a few hundred people: [rfcs/](rfcs/README.md). Pick one to argue with.
 
 ## Status
 
