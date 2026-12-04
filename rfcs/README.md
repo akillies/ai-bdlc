@@ -2,7 +2,7 @@
 
 Proposed changes to normative requirements. See [../../CONTRIBUTING.md](../.github/CONTRIBUTING.md) for the process and [RFC-0000-template.md](RFC-0000-template.md) for the format.
 
-Twenty-nine proposals are open. All are drafts by the maintainer, and none has yet been accepted.
+Twenty-eight proposals are open. All are drafts by the maintainer, and none has yet been accepted.
 
 ## Open proposals
 
@@ -38,4 +38,3 @@ Each names something in the specification that needs clarity or rework. They are
 | [RFC-0026](RFC-0026-self-change-held-back-cases-and-the-feedback-loop.md) | Seats that propose changes to their own rules: self-change, held-back cases out of reach, and the feedback loop | Draft |
 | [RFC-0027](RFC-0027-business-functions-knowledge-relationships-work.md) | The AI-native business functions: knowledge, relationships, and work | Draft |
 | [RFC-0028](RFC-0028-shared-skills-and-output-load.md) | Shared skills, and a first one for output load | Draft |
-| [RFC-0029](RFC-0029-the-chain-of-work.md) | The chain of work: jobs, routines, skills, and the briefcase that carries them | Draft |

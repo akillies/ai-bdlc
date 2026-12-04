@@ -9,7 +9,7 @@ Changes to the specification. Changes to normative requirements are listed first
 - A skill may have a benchmark of real tasks with known good answers. It is reported as due for a bake off whenever the model changes, and a bake off scores the skill in use against any rewrite on every case and names the one that did best (R-EVL-6, strengthened; `bakeoff`).
 - A routine may name the routines whose output it starts from, in its own role or another, and a link to a routine that does not exist is refused (`follows`).
 - Shared skills in [community/skills/](community/skills/README.md), with the Dimmer as the first: it shapes what a seat says to a person by the hour of that person's day.
-- Ten draft RFCs from the first adopter, RFC-0019 to RFC-0028, and RFC-0029, which defines job, routine, skill, chain, conductor and the rest of the working vocabulary and plans what follows.
+- Ten draft RFCs from the first adopter, RFC-0019 to RFC-0028.
 
 ## 0.7 (2026-12-03)
 
