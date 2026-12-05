@@ -115,7 +115,8 @@ def cmd_seat(a):
         if r["id"] == a.role and sid not in r["held_by"]:
             r["held_by"].append(sid)
     save(os.path.join(d, "roles", "role-map.json"), rm)
-    e = append(d, "seat_registered", seat=sid, levels={c: 0 for c in a.category}, by=a.by)
+    limits = load(seat_path(d, sid))["limits"]
+    e = append(d, "seat_registered", seat=sid, levels={c: 0 for c in a.category}, limits=limits, by=a.by)
     print(f"{e['id']}: added {sid} at Level 0 in {', '.join(a.category)}")
 
 
@@ -133,7 +134,7 @@ def cmd_register(a):
         fail("a seat must start at Level 0 or 1 in every category")
     if any(v == 1 for v in new.values()) and not a.reason:
         fail("starting a seat at Level 1 skips the Observer period. Give --reason; it is recorded")
-    e = append(d, "seat_registered", seat=a.seat, levels=new, by=a.by, reason=a.reason)
+    e = append(d, "seat_registered", seat=a.seat, levels=new, limits=seat["limits"], by=a.by, reason=a.reason)
     print(f"{e['id']}: registered {a.seat} {new}")
 
 

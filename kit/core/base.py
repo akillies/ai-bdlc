@@ -56,6 +56,7 @@ DEFAULT_POLICY = {
     "max_open_asks_per_seat": 3,
     "max_requests_per_hour": 120,
     "max_identical_requests_per_hour": 10,  # the same request, again and again: a loop
+    "max_same_action_per_hour": 30,  # the same action with one detail changed each time: also a loop
     "max_detail_chars": 4000,
     "reversal_window_days": 90,
 }
@@ -82,6 +83,7 @@ STRICTER_IS_LOWER = (
     "max_open_asks_per_seat",
     "max_requests_per_hour",
     "max_identical_requests_per_hour",
+    "max_same_action_per_hour",
     "max_detail_chars",
     "reversal",
     "reversal_level3",
@@ -167,22 +169,39 @@ def has_control(obj):
     return False
 
 
+_HELD = set()
+
+
 @contextlib.contextmanager
 def locked(d):
-    """One command at a time per business folder, from its first read to its last
-    write, so two calls cannot both act on the same state (for example, both spend
-    one approval)."""
+    """One writer at a time per business folder. A command holds it from its first read to its last
+    write, so two calls cannot both act on the same state (for example, both spend one approval), and
+    every write to the record takes it again, so code that calls the record directly is as safe. The
+    lock is a file of its own and never the record, which an erasure replaces."""
     rec_dir = os.path.join(d, "record")
     if not fcntl:
         fail(
             "this tool needs a POSIX system (Linux, macOS or WSL): without a file lock it cannot keep the record whole"
         )
-    if not os.path.isdir(rec_dir):
+    key = os.path.realpath(rec_dir)
+    if not os.path.isdir(rec_dir) or key in _HELD:
         yield
         return
-    with open(os.path.join(rec_dir, ".lock"), "w") as f:
+    try:
+        fd = os.open(
+            os.path.join(rec_dir, ".lock"), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o644
+        )
+    except OSError:
+        fail(
+            "the record's lock file cannot be opened as an ordinary file. A person must look at record/.lock"
+        )
+    with os.fdopen(fd, "r+") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
-        yield
+        _HELD.add(key)
+        try:
+            yield
+        finally:
+            _HELD.discard(key)
 
 
 def load(path):

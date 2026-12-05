@@ -346,6 +346,7 @@ def apply_pack(d, pack, owner, by):
                 "seat_registered",
                 seat=sid,
                 levels=fresh,
+                limits=seat["limits"],
                 by="pack:" + name,
                 note="added by a pack at Level 0; a registration and not a person's approval",
             )

@@ -1963,7 +1963,7 @@ class Foundation(Base):
         self.run_tool("stop", self.d, "--seat", SEAT, "--resume", "--by", OWNER, ok=0)
         # A day's budget: the gate stops the seat when a request would pass it.
         self.tick(days=1)
-        self.edit(f"seats/{SEAT}.json", lambda s: s["limits"].update(tokens_per_day=1000))
+        self.run_tool("set", self.d, "tokens_per_day", "--seat", SEAT, "--value", "1000", "--by", OWNER, ok=0)
         code, out = self.gate(summary="a large piece of work", tokens=1200)
         self.assertIn("the day's token budget (1000) would be passed", out["reasons"][0])
         self.assertTrue(bdlc_load(os.path.join(self.d, "seats", SEAT + ".json"))["stopped"])

@@ -1039,9 +1039,15 @@ def cmd_allocate(core, a):
         core.fail("an allocation needs --reason")
     for sid, n in budgets.items():
         s = core.load(core.seat_path(d, sid))
+        was = dict(s["limits"])
         s["limits"]["tokens_per_week"] = n
         s["limits"]["tokens_per_run"] = min(s["limits"]["tokens_per_run"], n)
         core.save(core.seat_path(d, sid), s)
+        for k in ("tokens_per_week", "tokens_per_run"):  # a budget moves by a lever, and a lever is recorded
+            if s["limits"][k] != was[k]:
+                core.append(
+                    d, "lever", lever=k, seat=sid, old=was[k], new=s["limits"][k], by=a.by, reason=a.reason
+                )
     if a.share:
         plan["portfolios"] = shares
         plan["approval"] = {"approved_by": "", "approved_on": ""}

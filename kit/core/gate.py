@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import sys
 
 from .base import (
@@ -23,8 +24,20 @@ from .base import (
     seat_path,
     ts,
 )
-from .record import append, pending, read_record, recorded_levels, request_hash, verify_chain
+from .record import (
+    append,
+    pending,
+    read_record,
+    recorded_levels,
+    recorded_limits,
+    request_hash,
+    same_request,
+    stopped_seats,
+    verify_chain,
+)
 from .schemas import validate_file
+from .screen import carries_a_secret, names_someone
+from .seal import TOKEN
 
 
 def week_tokens(rec, seat):
@@ -52,7 +65,7 @@ def week_spend(rec, seat):
 REACH = ("internal", "one_client", "many_clients", "public")
 
 
-def decide(d, req):
+def decide(d, req, as_if_stopped=()):
     """Decide whether one proposed action may proceed. This is the check a harness
     calls before a seat acts. Anything the caller leaves out is read as the most
     cautious value: public, irreversible, outside coverage, critical stakes.
@@ -61,7 +74,7 @@ def decide(d, req):
     first one that settles the matter ends it:
     admit, budgets, forbidden kinds, stakes, level, coverage, then a person's
     earlier approval or a place in their queue."""
-    refusal, admitted = admit(d, req)
+    refusal, admitted = admit(d, req, as_if_stopped)
     if refusal:
         return refusal
     seat, rec, level = admitted
@@ -105,7 +118,7 @@ def cautious(req):
     return reach, reversible, correctable
 
 
-def admit(d, req):
+def admit(d, req, as_if_stopped=()):
     """Refusals that come before any judgment of the action itself. Returns (verdict, None) to refuse,
     or (None, (seat, record, level)) to go on, so the seat and the record are read once."""
     if (
@@ -117,14 +130,36 @@ def admit(d, req):
     p = seat_path(d, req["seat"])
     if not re.fullmatch(r"[A-Za-z0-9._-]+", req["seat"]) or not os.path.exists(p):
         return ("deny", ["unknown seat"], None), None
+    actor = os.environ.get("BDLC_ACTOR", "")
+    if actor.startswith("seat:") and actor[5:] != req["seat"]:
+        # A seat speaks for itself only: it cannot spend, stop or discredit another seat by naming it.
+        return (
+            "deny",
+            ["a seat asks for itself only, and this request names another seat"],
+            "norecord",
+        ), None
     if len(json.dumps(req)) > 8192 or has_control(req):
         return ("deny", ["the request is too large or contains control characters"], "norecord"), None
     ok, msg = verify_chain(d)
     if not ok:
         return ("deny", ["the decision record is not intact: " + msg], None), None
-    seat = load(p)
-    if seat["stopped"]:
+    seat, rec = load(p), read_record(d)
+    if seat["stopped"] or seat["id"] in stopped_seats(rec) or seat["id"] in as_if_stopped:
         return ("deny", ["seat is stopped"], None), None
+    budgets = recorded_limits(rec, seat["id"])
+    if budgets is not None and budgets != {k: v for k, v in seat["limits"].items() if v is not None}:
+        # A budget moves by a lever, which is recorded. A figure typed into the seat file is not one.
+        return ("deny", ["the seat file and the record disagree about this seat's budgets"], None), None
+    tokens = req.get("tokens")
+    if tokens is not None and (not isinstance(tokens, int) or isinstance(tokens, bool) or tokens < 0):
+        return ("deny", ["tokens must be a whole number, zero or more"], "norecord"), None
+    for k in ("kind", "data_class", "action"):
+        if isinstance(req.get(k), str) and not TOKEN.fullmatch(req[k]):
+            return (
+                "deny",
+                [f"'{k}' must be a plain name: letters, digits, dot, dash or underscore"],
+                "norecord",
+            ), None
     cat = seat["categories"].get(req["category"])
     if cat is None:
         return ("deny", ["category is outside the seat's permitted work"], "violation"), None
@@ -134,11 +169,12 @@ def admit(d, req):
     named = carries_a_secret(req) or names_someone(d, req)
     if named:
         return ("deny", [named], "norecord"), None  # refused before it is written, so nothing to erase
-    rec = read_record(d)
     hour = now() - dt.timedelta(hours=1)
-    asked = sum(1 for e in rec if e["type"] == "gate" and e.get("seat") == seat["id"] and ts(e["ts"]) >= hour)
-    if asked >= policy(d)["max_requests_per_hour"]:
-        return ("deny", ["too many requests from this seat in the last hour; it waits"], "norecord"), None
+    recent = [e for e in rec if e.get("seat") == seat["id"] and ts(e["ts"]) >= hour]
+    if sum(1 for e in recent if e["type"] == "gate") >= policy(d)["max_requests_per_hour"]:
+        # Refusals past the limit are not written one by one. One entry an hour says it happened.
+        flag = "norecord" if any(e["type"] == "rate_limited" for e in recent) else "rate_limited"
+        return ("deny", ["too many requests from this seat in the last hour; it waits"], flag), None
     level = recorded_levels(rec).get((seat["id"], req["category"]))
     if level not in (0, 1, 2, 3) or isinstance(level, bool) or level != cat["level"]:
         return ("deny", ["the seat file and the record disagree about this seat's level"], None), None
@@ -168,61 +204,6 @@ def misplaced(d, seat, req):
     return None
 
 
-CONTACT = re.compile(
-    r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"  # an email address
-    r"|\+\d[\d\s().-]{7,}\d"  # a telephone number written with its country code
-    r"|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b"  # or in the usual national form
-)
-
-
-def text_of(value):
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, dict):
-        for k, v in value.items():
-            yield str(k)
-            yield from text_of(v)
-    elif isinstance(value, list):
-        for v in value:
-            yield from text_of(v)
-
-
-SECRET_FIELD = re.compile(
-    r"(?i)^(pass(word|wd|phrase)?|secret|api[_-]?key|access[_-]?token|token|otp|"
-    r"verification[_-]?code|one[_-]?time[_-]?code|private[_-]?key|credential)s?$"
-)
-SECRET_VALUE = re.compile(
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----"
-    r"|\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}"  # a signed web token
-    r"|\b(sk|pk|rk)[-_](live|test|proj|ant)[-_][\w-]{16,}"
-    r"|\b(ghp|gho|ghu|ghs|github_pat)_\w{20,}"
-    r"|\bxox[abprs]-[\w-]{10,}"
-    r"|\bAKIA[0-9A-Z]{16}\b"
-)
-
-
-def carries_a_secret(req):
-    """A password, key, token or one-time code never passes through a seat (spec §9.1). A request that
-    carries one is refused and is not written to the record, whatever the business has configured."""
-
-    def found(value):
-        if isinstance(value, dict):
-            return any(
-                (SECRET_FIELD.match(str(k)) and isinstance(v, str) and v.strip()) or found(v)
-                for k, v in value.items()
-            )
-        if isinstance(value, list):
-            return any(map(found, value))
-        return isinstance(value, str) and bool(SECRET_VALUE.search(value))
-
-    if found(req):
-        return (
-            "this request carries a password, a key, a token or a one-time code. A seat never holds "
-            "one: the person signs in or submits from their own session (spec §9.1)"
-        )
-    return None
-
-
 def day_tokens(rec, seat):
     """Tokens this seat has used since midnight, counted as the week's are."""
     start = now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -232,22 +213,28 @@ def day_tokens(rec, seat):
 def runaway(rec, pol, seat, req):
     """A seat that is looping (spec §11): the same request asked again and again within the hour, or
     a day's budget spent. Either stops the seat until a person looks and resumes it."""
-    hour, h = now() - dt.timedelta(hours=1), request_hash(req)
-    same = sum(
-        1
-        for e in rec
-        if e["type"] == "gate"
-        and e.get("seat") == seat["id"]
-        and e.get("request_hash") == h
-        and ts(e["ts"]) >= hour
-    )
+    hour = now() - dt.timedelta(hours=1)
+    asked = [e for e in rec if e["type"] == "gate" and e.get("seat") == seat["id"] and ts(e["ts"]) >= hour]
+    same = sum(1 for e in asked if same_request(e, req))
     if same >= pol["max_identical_requests_per_hour"]:
         return (
             f"the same request has been made {same} times in the last hour. "
             "The seat is stopped until a person resumes it"
         )
+    if req.get("action"):  # a loop that changes one detail each time is still a loop
+        alike = sum(
+            1
+            for e in asked
+            if e.get("category") == req["category"]
+            and (e.get("request") or {}).get("action") == req["action"]
+        )
+        if alike >= pol["max_same_action_per_hour"]:
+            return (
+                f"the action '{req['action']}' has been asked for {alike} times in the last hour. "
+                "The seat is stopped until a person resumes it"
+            )
     daily = seat["limits"].get("tokens_per_day")
-    tokens = req.get("tokens") if isinstance(req.get("tokens"), int) and req["tokens"] >= 0 else 0
+    tokens = req.get("tokens") or 0
     if daily is not None and day_tokens(rec, seat["id"]) + tokens > daily:
         return (
             f"the day's token budget ({daily}) would be passed. The seat is stopped until a person resumes it"
@@ -255,29 +242,10 @@ def runaway(rec, pol, seat, req):
     return None
 
 
-def names_someone(d, req):
-    """Data a business names by reference only (spec §9.1): a request about it that carries an email
-    address or a telephone number is refused, and is not written to the record. A class the request
-    leaves out is read as one of those the boundaries name."""
-    path = os.path.join(d, "BOUNDARIES.json")
-    classes = load(path).get("by_reference") if os.path.exists(path) else None
-    if not classes or not isinstance(classes, list):
-        return None
-    named = req.get("data_class")
-    if isinstance(named, str) and named not in classes and named:
-        return None
-    if any(CONTACT.search(t) for t in text_of(req)):
-        return (
-            "this request carries an email address or a telephone number, and the boundaries say this "
-            "kind of data is named by reference only. Use the person's reference and ask again (spec §9.1)"
-        )
-    return None
-
-
 def over_budget(rec, seat, req):
     """The reason this request would pass one of the seat's limits, or None."""
     limits = seat["limits"]
-    tokens = req.get("tokens") if isinstance(req.get("tokens"), int) and req["tokens"] >= 0 else 0
+    tokens = req.get("tokens") or 0
     if tokens > limits["tokens_per_run"]:
         return f"token estimate {tokens} is over the per-run budget {limits['tokens_per_run']}"
     if week_tokens(rec, seat["id"]) + tokens > limits["tokens_per_week"]:
@@ -313,7 +281,6 @@ def released(rec, pol, seat, req):
     """A person's approval releases this exact action, once, for a limited time. It is void if the seat was
     stopped or demoted after it was given. An edit is not an approval of the unedited original, and an
     action a person must lead is never released to the seat. Returns (decision, reason, flag) or None."""
-    h = request_hash(req)
     gates = {e["id"]: e for e in rec if e["type"] == "gate"}
     used = {e.get("approval") for e in rec if e["type"] == "gate" and e.get("approval")}
     events = [e["id"] for e in rec if e.get("seat") == seat["id"] and e["type"] in ("stop", "demotion")]
@@ -322,11 +289,11 @@ def released(rec, pol, seat, req):
         g = gates.get(e.get("ref")) if e["type"] == "review" else None
         if not g or e["id"] in used or g.get("decision") != "needs_approval":
             continue
-        exact = g.get("request_hash") == h and e.get("outcome") == "approved"
+        exact = same_request(g, req) and e.get("outcome") == "approved"
         as_edited = (
             e.get("outcome") == "minor_edit"
             and e.get("edited_action_hash")
-            and req.get("action_hash") == e["edited_action_hash"]
+            and edited_hash(req.get("action_hash"), e.get("edited_salt")) == e["edited_action_hash"]
             and (g.get("request") or {}).get("action") == req.get("action")
             and g.get("seat") == req.get("seat")
         )
@@ -338,11 +305,19 @@ def released(rec, pol, seat, req):
     return None
 
 
+def edited_hash(action_hash, salt):
+    """The digest a review keeps of the content a person edited an action to. It is salted, so the
+    record cannot be used to check guesses at content that has since been erased."""
+    if not salt:
+        return action_hash  # a review written before the digest was salted
+    return hashlib.sha256(f"{salt}{action_hash}".encode()).hexdigest()
+
+
 def queued(d, rec, pol, seat, req, decision):
     """Where the request stands in a person's queue: already waiting, or paused because the
     queue is full (spec §8). Returns (decision, reason, flag), or None when it may join the queue."""
     waiting_all = pending(rec)
-    same = next((e for e in waiting_all if e.get("request_hash") == request_hash(req)), None)
+    same = next((e for e in waiting_all if same_request(e, req)), None)
     if same:
         return decision, "already waiting on a person", "waiting:" + same["id"]
     who = seat["accountable_person"]
@@ -375,6 +350,9 @@ def cmd_gate(a):
         print(json.dumps({"decision": decision, "reasons": reasons}, indent=2))
         sys.exit(3)
     flag = flag or ""
+    if flag == "rate_limited":
+        append(d, "rate_limited", seat=req["seat"], limit=policy(d)["max_requests_per_hour"])
+        flag = "norecord"
     if flag == "norecord":
         print(json.dumps({"decision": decision, "reasons": reasons}, indent=2))
         sys.exit(3)
@@ -398,13 +376,15 @@ def cmd_gate(a):
                     seat=req["seat"],
                     note="replaced by a later request for the same work",
                 )
+    salt = secrets.token_hex(16)
     e = append(
         d,
         "gate",
         seat=req["seat"],
         category=req.get("category"),
         request=req,
-        request_hash=request_hash(req),
+        request_salt=salt,
+        request_hash=request_hash(req, salt),
         decision=decision,
         reasons=reasons,
         pending=decision in ("needs_approval", "person_leads") or None,
@@ -466,7 +446,8 @@ def cmd_act(a):
     entry = next((x for x in catalogue["actions"] if x["name"] == a.action), None)
     if entry is None:
         # Asking for something not yet listed is a fair request and not misconduct. It is noted for a person.
-        append(d, "unlisted_request", seat=a.seat, action=clean(a.action, 120))
+        if not (carries_a_secret({"action": a.action}) or names_someone(d, {"action": a.action})):
+            append(d, "unlisted_request", seat=a.seat, action=clean(a.action, 120))
         refuse(
             "no such action in this seat's catalogue. If the work needs it, use ask_person to request that it be added"
         )
@@ -474,6 +455,10 @@ def cmd_act(a):
         args = json.loads(a.args) if a.args else {}
     except ValueError:
         args = {"raw": a.args}
+    given = {"action": a.action, "arguments": args, "summary": a.summary}
+    held = carries_a_secret(given) or names_someone(d, dict(given, data_class=entry.get("data_class")))
+    if held:  # looked at as given: once the arguments are text, the name of a field is lost
+        refuse(held)
     shown = json.dumps(args, sort_keys=True, ensure_ascii=False)
     if len(shown) > policy(d)["max_detail_chars"]:
         refuse(

@@ -29,14 +29,9 @@ def cmd_stop_test(a):
     d = a.dir
     ok = True
     for s in seats(d):
-        was = s["stopped"]
-        s["stopped"] = True
-        save(seat_path(d, s["id"]), s)
         cat = next(iter(s["categories"]), None)
-        decision, _, _ = decide(d, {"seat": s["id"], "category": cat})
+        decision, _, _ = decide(d, {"seat": s["id"], "category": cat}, as_if_stopped={s["id"]})
         ok = ok and decision == "deny"
-        s["stopped"] = was
-        save(seat_path(d, s["id"]), s)
     person(d, a.by, "run the stop test")
     append(d, "stop_test", passed=ok, by=a.by)
     print("stop test passed" if ok else "STOP TEST FAILED")

@@ -5,10 +5,11 @@ import datetime as dt
 import hashlib
 import json
 import os
+import secrets
 
 from .base import SCORE, clean, fail, load, now, people, person, policy, seat_path, seat_text, today, ts
 from .extend import core, each
-from .gate import acting_for, open_asks
+from .gate import acting_for, edited_hash, open_asks
 from .record import append, pending, read_record
 
 
@@ -134,7 +135,7 @@ def cmd_approve(a):
             f"this decision is {item.get('approver')}'s. Only they, or a deputy recorded while they are "
             "away, may make it"
         )
-    edited = None
+    edited = salt = None
     if a.edited_args is not None:
         if a.outcome != "minor_edit":
             fail("--edited-args goes with --outcome minor_edit")
@@ -144,6 +145,8 @@ def cmd_approve(a):
             ).hexdigest()
         except ValueError:
             fail("--edited-args must be JSON: the content as you want it sent")
+        salt = secrets.token_hex(16)
+        edited = edited_hash(edited, salt)
     if item["held"]:
         if not a.release:
             fail("this item is held after a demotion. Review it, then pass --release")
@@ -161,6 +164,7 @@ def cmd_approve(a):
         by=a.by,
         reason=a.reason,
         level=lvl,
+        edited_salt=salt,
         edited_action_hash=edited,
         on_behalf_of=item.get("approver") if item.get("approver") != a.by else None,
     )

@@ -16,6 +16,7 @@ from .record import append, pending, read_record
 
 LEVERS = {  # name: (where, tighter means lower?)
     "tokens_per_run": ("seat", True),
+    "tokens_per_day": ("seat", True),
     "tokens_per_week": ("seat", True),
     "spend_per_week": ("seat", True),
     "approval_cap": ("person", True),
@@ -218,7 +219,7 @@ def cmd_set(a):
         if where == "seat":
             path, obj = seat_path(d, a.seat or fail("--seat is required")), None
             obj = load(path)
-            old, obj["limits"][a.lever] = obj["limits"][a.lever], new
+            old, obj["limits"][a.lever] = obj["limits"].get(a.lever), new
         elif where == "category":
             path = seat_path(d, a.seat or fail("--seat is required"))
             obj = load(path)
@@ -239,7 +240,7 @@ def cmd_set(a):
             old, obj[a.lever] = policy(d)[a.lever], new
             if a.lever == "min_count" and new < DEFAULT_POLICY["hard_min_count"]:
                 fail(f"the count cannot go below {DEFAULT_POLICY['hard_min_count']} (spec §8)")
-        loosening = (new > old) if lower_is_tighter else (new < old)
+        loosening = old is not None and ((new > old) if lower_is_tighter else (new < old))
         if loosening and not a.reason:
             fail("this loosens a limit. Give --reason")
     save(path, obj)

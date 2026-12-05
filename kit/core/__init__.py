@@ -28,11 +28,13 @@ from . import (
     record,
     roster,
     schemas,
+    screen,
+    seal,
     stop,
 )
 
 MODULES = (
-    base, extend, schemas, record, packs, ranking, gate, approvals, documents, roster, engineering,
+    base, extend, schemas, seal, screen, record, packs, ranking, gate, approvals, documents, roster, engineering,
     checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory,
 )  # fmt: skip
 
