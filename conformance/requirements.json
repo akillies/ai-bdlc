@@ -5,7 +5,8 @@
   "requirements": {
     "R-ADO-1": {
       "tests": [
-        "Foundation.test_a_business_being_formed_starts_at_stage_zero_and_leaves_by_the_decider"
+        "Foundation.test_a_business_being_formed_starts_at_stage_zero_and_leaves_by_the_decider",
+        "WhatWasSigned.test_stage_zero_is_left_only_by_meeting_it"
       ]
     },
     "R-AUT-1": {
@@ -125,7 +126,8 @@
     },
     "R-CMP-5": {
       "tests": [
-        "Foundation.test_one_line_has_one_money_measure_and_a_promised_number_comes_due"
+        "Foundation.test_one_line_has_one_money_measure_and_a_promised_number_comes_due",
+        "WhatWasSigned.test_a_draft_compass_changes_nothing_else"
       ]
     },
     "R-CTX-1": {
@@ -149,7 +151,9 @@
     },
     "R-CTX-5": {
       "tests": [
-        "Foundation.test_a_business_says_where_things_are_written_and_seats_are_told"
+        "Foundation.test_a_business_says_where_things_are_written_and_seats_are_told",
+        "WhatWasSigned.test_a_seat_is_instructed_only_by_what_a_person_approved",
+        "WhatWasSigned.test_a_file_out_of_place_is_seen_wherever_it_is"
       ]
     },
     "R-DIR-1": {
@@ -267,7 +271,8 @@
       "tests": [
         "Refusals.test_evidence_cannot_be_thin_or_self_scored",
         "Hardening.test_a_seat_does_not_act_alone_on_fewer_than_thirty_held_back_cases",
-        "Foundation.test_a_seat_never_sees_the_cases_it_is_tested_on"
+        "Foundation.test_a_seat_never_sees_the_cases_it_is_tested_on",
+        "WhatWasSigned.test_earlier_versions_of_held_back_cases_stay_closed"
       ]
     },
     "R-EVL-3": {
@@ -344,7 +349,11 @@
     },
     "R-MET-4": {
       "tests": [
-        "Foundation.test_a_seat_that_loops_or_spends_its_day_is_stopped_until_a_person_resumes_it"
+        "Foundation.test_a_seat_that_loops_or_spends_its_day_is_stopped_until_a_person_resumes_it",
+        "SeatLimits.test_a_seat_asks_for_itself_only",
+        "SeatLimits.test_a_seat_cannot_start_itself_or_raise_its_own_budget",
+        "SeatLimits.test_a_loop_is_stopped_even_when_each_request_differs",
+        "SeatLimits.test_requests_past_the_hourly_limit_leave_one_entry"
       ]
     },
     "R-PPL-1": {
@@ -440,17 +449,25 @@
     },
     "R-REC-7": {
       "tests": [
-        "Foundation.test_text_is_erased_from_the_record_and_the_record_still_verifies"
+        "Foundation.test_text_is_erased_from_the_record_and_the_record_still_verifies",
+        "RecordForm.test_an_erased_request_cannot_be_worked_back_from_what_the_record_keeps",
+        "RecordForm.test_an_entry_cannot_be_stripped_down_or_blanked_by_hand",
+        "RecordForm.test_no_figure_the_kit_computes_changes_when_every_entry_is_erased",
+        "RecordForm.test_a_record_never_returns_to_an_earlier_form"
       ]
     },
     "R-REC-8": {
       "tests": [
-        "Foundation.test_a_request_that_carries_contact_details_is_refused_and_not_written"
+        "Foundation.test_a_request_that_carries_contact_details_is_refused_and_not_written",
+        "Screen.test_no_command_writes_a_secret_or_contact_details_to_the_record",
+        "Screen.test_what_counts_as_contact_details_and_what_does_not"
       ]
     },
     "R-REC-9": {
       "tests": [
-        "Foundation.test_a_secret_never_passes_through_a_seat_or_into_the_record"
+        "Foundation.test_a_secret_never_passes_through_a_seat_or_into_the_record",
+        "Screen.test_no_command_writes_a_secret_or_contact_details_to_the_record",
+        "Screen.test_what_counts_as_a_secret_and_what_does_not"
       ]
     },
     "R-RES-1": {
@@ -512,7 +529,8 @@
     "R-ROL-8": {
       "tests": [
         "GateLimits.test_a_role_carries_a_briefcase_and_its_seat_stands_in_when_the_person_leaves",
-        "Foundation.test_a_role_is_filled_with_skills_on_offer_and_a_person_approves_each"
+        "Foundation.test_a_role_is_filled_with_skills_on_offer_and_a_person_approves_each",
+        "WhatWasSigned.test_a_seat_is_instructed_only_by_what_a_person_approved"
       ]
     }
   }

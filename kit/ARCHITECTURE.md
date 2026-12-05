@@ -45,7 +45,9 @@ The MCP server and the adapters run the command line as a separate process. They
 | `base` | Constants from the specification and the default policy; the clock; reading and writing files; the folder lock; people; the one way a command fails | §8 |
 | `schemas` | A small validator for the kit's JSON Schema files | |
 | `extend` | Loading layers and calling their hooks | |
-| `record` | The decision record: append, read, verify, anchor, and erasing an entry's text without breaking the chain | §9 |
+| `seal` | The forms a record entry is hashed in, and what an erasure removes and keeps | §9 |
+| `screen` | What is never written to the record: a secret, and contact details where people are named by reference | §9.1 |
+| `record` | The decision record: append, read, verify, anchor, and erasing an entry's text without breaking the chain. Also what the record says of a seat: its levels, its budgets and whether it is stopped | §9 |
 | `packs` | Starting a folder; loading and stacking packs | §3 |
 | `documents` | Governed documents: get, put, sign, the Compass, attestations, the ontology | §4, §10 |
 | `roster` | Seats, people, roles and their briefcases, the stand-in for a role with no person, and the register of what the business depends on | §6 |

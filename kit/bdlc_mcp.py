@@ -34,6 +34,19 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "bdlc.py")
+
+
+def halted(rec, seat):
+    """Whether the record has this seat stopped. The seat's file says the same, as a copy."""
+    state = False
+    for e in rec:
+        if e["type"] in ("stop", "resume") and e.get("seat") == seat:
+            state = e["type"] == "stop"
+        elif e["type"] == "person_removed" and seat in (e.get("seats_stopped") or []):
+            state = True
+    return state
+
+
 SERVER = {"name": "ai-bdlc", "version": "0.7.0"}
 MODERN = "2026-07-28"
 LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
@@ -345,7 +358,7 @@ class Kit:
             return json.dumps(
                 {
                     "seat": seat,
-                    "stopped": s["stopped"],
+                    "stopped": s["stopped"] or halted(rec, seat),
                     "accountable_person": s["accountable_person"],
                     "levels (0 Observer, 1 Junior, 2 Senior, 3 Principal)": levels,
                     "limits": s["limits"],

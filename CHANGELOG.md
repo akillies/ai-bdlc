@@ -10,6 +10,14 @@ Changes to the specification. Changes to normative requirements are listed first
 - A routine may name the routines whose output it starts from, in its own role or another, and a link to a routine that does not exist is refused (`follows`).
 - Shared skills in [community/skills/](community/skills/README.md), with the Dimmer as the first: it shapes what a seat says to a person by the hour of that person's day.
 - Ten draft RFCs from field evidence, RFC-0019 to RFC-0028.
+- The record has a third form. An entry is hashed under a prefix of its own, a record never returns to an earlier form, and an entry with text missing verifies only when a later entry says who removed it. An erasure now removes any key or number a seat supplied in free form, and the digest the record keeps of a request is salted, with the salt erased when the request is (R-REC-7, strengthened). Records written under the earlier forms verify as before.
+- A secret is refused in every kind of entry, and contact details in every kind that carries what a seat wrote, by one check inside the write to the record (R-REC-8 and R-REC-9, strengthened).
+- Whether a seat is stopped and what its budgets are is read from the record, so a change to the seat's own file neither resumes it nor raises a budget. A seat asks for itself only. A loop that changes one detail each time is stopped, and requests past the hourly limit leave one entry an hour (R-MET-4, strengthened; `set tokens_per_day`, `max_same_action_per_hour`).
+- Stage 0 is read from the record. It is left with a Compass that is approved and unchanged, the decider's own attestations, and a case from real work (R-ADO-1, strengthened).
+- A seat is handed its role pack and the table of where things are written as a person last approved them. A change that waits for approval adds nothing to a seat's instructions and takes nothing from them (R-ROL-8 and R-CTX-5, strengthened).
+- A Compass that is not yet approved changes no other file. The line takes its money measure when the Compass is approved, as a recorded change (R-CMP-5, strengthened).
+- Earlier versions of evaluation sets are kept inside the closed folder. `migrate` moves any that an earlier kit left under `history/` (R-EVL-2, strengthened).
+- A bake off is recorded by a named person and counts only for the cases and the wording it was run on. A result is a literal pass or fail for each case (R-EVL-6, strengthened; `bakeoff --by`).
 
 ## 0.7 (2026-12-03)
 

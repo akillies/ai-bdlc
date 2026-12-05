@@ -12,7 +12,7 @@ from .gate import week_tokens
 from .learning import lessons
 from .metering import compute
 from .ranking import rank
-from .record import append, pending, read_record
+from .record import append, pending, read_record, stopped_seats
 
 LEVERS = {  # name: (where, tighter means lower?)
     "tokens_per_run": ("seat", True),
@@ -37,7 +37,7 @@ def state(d):
     pri = load(os.path.join(d, "PRIORITIES.json"))
     level, missing = conformance(d)
     roc = {r["key"]: r for r in compute(d)}
-    wait = pending(rec)
+    wait, halted = pending(rec), stopped_seats(rec)
     rows = []
     for s in seats(d):
         used = week_tokens(rec, s["id"])
@@ -46,7 +46,7 @@ def state(d):
             {
                 "seat": s["id"],
                 "accountable": s["accountable_person"],
-                "stopped": s["stopped"],
+                "stopped": s["stopped"] or s["id"] in halted,  # the record decides; the file is a copy
                 "tier": s["model"].get("tier", ""),
                 "tokens_week": used,
                 "budget_week": s["limits"]["tokens_per_week"],

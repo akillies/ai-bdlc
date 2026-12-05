@@ -262,8 +262,10 @@ class EveryRequirementIsTestedOrAttested(Base):
         )
         tests = set()
         import test_direction
+        import test_record_form
+        import test_safeguards
 
-        for mod in (test_bdlc, test_direction, sys.modules[__name__]):
+        for mod in (test_bdlc, test_direction, test_record_form, test_safeguards, sys.modules[__name__]):
             for name in dir(mod):
                 cls = getattr(mod, name)
                 if isinstance(cls, type):
