@@ -110,8 +110,12 @@ class SeatLimits(Base):
             self.assertEqual((code, out["decision"]), (3, "deny"))
             self.assertIn("asks for itself only", out["reasons"][0])
         self.assertEqual(len(self.record()), n)
+        ask = ("--purpose", "p", "--question", "q", "--recommendation", "r", "--if-no-answer", "wait")
+        self.assertNotEqual(self.run_tool("ask", self.d, "--seat", SEAT, *ask).returncode, 0)
+        self.assertEqual(len(self.record()), n)
         self.env = {"BDLC_ACTOR": "seat:" + SEAT}
         self.assertEqual(self.gate(summary="its own work")[1]["decision"], "shadow")
+        self.run_tool("ask", self.d, "--seat", SEAT, *ask, ok=0)
 
     def test_a_seat_cannot_start_itself_or_raise_its_own_budget(self):
         self.init()
@@ -292,6 +296,22 @@ class WhatWasSigned(Base):
         self.assertEqual(os.listdir(os.path.join(self.d, "history", "evaluations")), [])
         self.assertNotIn("history/evaluations", self.run_tool("validate", self.d).stdout)
         self.assertEqual(len(os.listdir(os.path.join(self.d, "evaluations", ".history"))), 3)
+
+    def test_an_older_folder_is_brought_into_the_record_by_migrate(self):
+        self.init()
+        path = os.path.join(self.d, "record", "decisions.jsonl")
+        rec = self.record()
+        self.assertTrue(any("limits" in e for e in rec if e["type"] == "seat_registered"))
+        # As an earlier kit left it: budgets and the stage in files only.
+        self.edit(f"seats/{SEAT}.json", lambda s: s["limits"].update(tokens_per_week=5))
+        os.remove(path)
+        self.edit("bdlc.json", lambda m: m.update(stage="foundation"))
+        self.run_tool("migrate", self.d, "--by", OWNER)
+        kinds = [(e["type"], e.get("limits", {}).get("tokens_per_week")) for e in self.record()]
+        self.assertIn(("seat_registered", 5), kinds)
+        self.assertIn(("stage_entered", None), kinds)
+        self.edit("bdlc.json", lambda m: m.pop("stage"))
+        self.assertIn("Stage 0, foundation", self.run_tool("conformance", self.d).stdout)
 
     def test_a_file_out_of_place_is_seen_wherever_it_is(self):
         self.init()

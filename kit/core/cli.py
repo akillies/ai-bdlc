@@ -81,6 +81,9 @@ def main():
             return
         if not any(os.path.exists(os.path.join(a.dir, f)) for f in ("bdlc.json", "COMPASS.json")):
             fail(f"'{a.dir}' is not a business folder. Check the name, or create one with `init`")
+        actor = os.environ.get("BDLC_ACTOR", "")
+        if actor.startswith("seat:") and getattr(a, "seat", None) not in (None, actor[5:]):
+            fail("a seat speaks for itself only, and this names another seat")
         with locked(a.dir):
             a.fn(a)
     except (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError) as e:

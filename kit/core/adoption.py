@@ -11,7 +11,7 @@ from .checks import validate
 from .documents import ATTESTATIONS, FOUNDING
 from .inventory import skills_due
 from .metering import compute
-from .record import append, of, read_record, record_types, unchanged_since, verify_chain
+from .record import append, of, read_record, record_types, recorded_limits, unchanged_since, verify_chain
 
 
 def conformance(d):
@@ -284,6 +284,23 @@ def close_evaluation_history(d):
     return len(names)
 
 
+def into_the_record(d, by):
+    """A folder begun before the record held a seat's budgets, or the stage, has them only in files.
+    The person migrating vouches for the files as they stand, and from then on the record decides."""
+    rec, out = read_record(d), []
+    for s in seats(d):
+        if recorded_limits(rec, s["id"]) is None:
+            note = "budgets as the seat's file stated them at migration"
+            append(d, "seat_registered", seat=s["id"], levels={}, limits=s["limits"], by=by, note=note)
+            out.append(f"the budgets of {s['id']}")
+    mark = os.path.join(d, "bdlc.json")
+    staged = [e for e in rec if e["type"] in ("stage_entered", "stage_left")]
+    if not staged and os.path.exists(mark) and load(mark).get("stage") == "foundation":
+        append(d, "stage_entered", stage="foundation", by=by, note="as bdlc.json stated at migration")
+        out.append("Stage 0")
+    return out
+
+
 def cmd_migrate(a):
     """Stamp or update the folder's specification version. Each future change to a
     file format adds its step here, so an older folder can always be brought forward."""
@@ -295,6 +312,9 @@ def cmd_migrate(a):
     if moved:
         e = append(d, "migrated", from_version=old, to_version=SPEC_VERSION, by=a.by, moved=moved)
         print(f"{e['id']}: {moved} earlier versions of evaluation sets moved inside the closed folder")
+    brought = into_the_record(d, a.by)
+    if brought:
+        print("Now held by the record, where a change to a file cannot alter it: " + "; ".join(brought))
     if old == SPEC_VERSION:
         print(f"already at specification {SPEC_VERSION}")
         return
