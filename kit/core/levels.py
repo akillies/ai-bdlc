@@ -33,13 +33,26 @@ def cmd_eval(a):
     ):
         fail("no evaluation set for that seat and category")
     s = load(os.path.join(d, "evaluations", a.category + ".json"))
-    results = load(a.results)
+    try:
+        results = load(a.results)
+    except (OSError, ValueError) as e:
+        fail(f"the results file cannot be read as JSON ({e})")
+    if not isinstance(results, dict) or not isinstance(results.get("cases"), list):
+        fail('the results file must be an object with "scorer" and "cases"')
     scorer = results.get("scorer")
     if not scorer or scorer == a.seat:
         fail("results must name a scorer, and a seat must not score itself (spec §7)")
     if scorer not in people(d) and scorer not in {x["id"] for x in seats(d)}:
         fail("the scorer must be a listed person or another seat")
-    scored = {r["id"]: bool(r["pass"]) for r in results["cases"]}
+    scored = {}
+    for r in results["cases"]:
+        ok = isinstance(r, dict) and isinstance(r.get("id"), str) and r.get("pass") in (True, False)
+        if not ok or r["id"] in scored:  # a word such as "no" is not a result, and is never read as a pass
+            fail(
+                'each score names a case once and says "pass": true or false. This one does not: '
+                + json.dumps(r)[:120]
+            )
+        scored[r["id"]] = r["pass"]
     missing = [c["id"] for c in s["cases"] if c["id"] not in scored]
     if missing:
         fail("every case in the set must be scored. Missing: " + ", ".join(missing[:10]))

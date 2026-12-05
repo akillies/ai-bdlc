@@ -3,6 +3,7 @@
 and most of what it knows is read back from here."""
 
 import datetime as dt
+import glob
 import hashlib
 import json
 import os
@@ -129,6 +130,42 @@ def move_anchor(rec):
     anchor = os.environ.get("BDLC_ANCHOR")
     if anchor:  # the head of the chain, kept where a seat cannot write
         replaced(anchor, f"{len(rec)} {rec[-1]['hash']}\n")
+
+
+def history_path(d, rel):
+    """Where a superseded version of a document is kept. An evaluation set's earlier versions hold
+    held-back cases, so they stay inside the folder that is closed to seats (spec §7)."""
+    folder, name = os.path.split(rel)
+    if folder == "evaluations":
+        return os.path.join(d, "evaluations", ".history", name)
+    return os.path.join(d, "history", rel)
+
+
+def superseded(d, path, rel):
+    """Move the version in place to history, never deleting it. Returns its hash, or None."""
+    if not os.path.exists(path):
+        return None
+    old_hash, kept = file_hash(path), history_path(d, rel)
+    n = len(glob.glob(kept + ".v*")) + 1
+    os.makedirs(os.path.dirname(kept), exist_ok=True)
+    os.replace(path, f"{kept}.v{n}")
+    return old_hash
+
+
+def approved_version(d, path, rel, doc):
+    """The document as a person last approved it, and whether that is the file in place. When the file
+    has been changed since, the approved version is found among the superseded ones by the hash the
+    approval recorded. Returns (None, False) when no approved version can be found."""
+    signed = [e for e in read_record(d) if e["type"] == "document_approved" and e.get("doc") == doc]
+    if not signed:
+        return None, False
+    want = signed[-1].get("file_hash")
+    if os.path.exists(path) and file_hash(path) == want:
+        return load(path), True
+    for p in sorted(glob.glob(history_path(d, rel) + ".v*"), key=os.path.getmtime, reverse=True):
+        if file_hash(p) == want:
+            return load(p), False
+    return None, False
 
 
 def append(d, type_, **fields):

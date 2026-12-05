@@ -172,6 +172,11 @@ def check_evaluation_sets(d, names, errs):
     sets = {}
     bounds = os.path.join(d, "BOUNDARIES.json")
     closed = (load(bounds).get("closed") or []) if os.path.exists(bounds) else []
+    if glob.glob(os.path.join(d, "history", "evaluations", "*")):
+        errs.append(
+            "history/evaluations: earlier versions of evaluation sets, with their held-back cases, are kept "
+            "where a seat can read them. Run `migrate` to move them inside the closed folder (spec §7)"
+        )
     for p in files(d, "evaluations"):
         s = validate_file(p, "evaluation-set", errs)
         if not s:

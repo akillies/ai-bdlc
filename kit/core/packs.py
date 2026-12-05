@@ -115,6 +115,8 @@ def cmd_init(a):
     }
     save(os.path.join(d, "ONTOLOGY.json"), onto)
     append(d, "init", name=a.name, packs=a.domain or [])
+    if a.foundation:
+        append(d, "stage_entered", stage="foundation", by=a.owner or "init")
     if a.domain:
         if not a.owner:
             fail("--owner is required with --domain: every seat needs a named accountable person")

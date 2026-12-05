@@ -89,7 +89,7 @@ KEPT_2 = frozenset(
         "title",
     )
 )
-KEPT = KEPT_2 | {"to", "on_behalf_of"}
+KEPT = KEPT_2 | {"to", "on_behalf_of", "bench_hash", "skill_hash"}
 # In form 2 these two were unsalted digests of text, so there they go when the text goes.
 KEPT_2 = KEPT_2 - {"request_hash", "edited_action_hash"}
 # A digest is only as hard to guess as its salt. When a field is erased, the salt field beside it goes too.

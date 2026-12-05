@@ -30,7 +30,7 @@ def conformance(d):
     names = {p["name"] for p in rm["people"]}
     changed = not unchanged_since(d, os.path.join(d, "PRIORITIES.json"), "priorities_reviewed")
     missing[1] += directed(comp, pri, rm, names, pol, changed) + one_measure(d, comp)
-    if stage(d) == "foundation":
+    if stage(d, rec) == "foundation":
         missing[0] = founding(d, comp, rm, names, rec)
     missing[2] += recorded(d, rec, pri, bnd)
     missing[3] += enforced(d, rec, bnd, names, pol)
@@ -53,6 +53,12 @@ GOVERNED = frozenset((
 ))  # fmt: skip
 
 
+# Files a tool leaves that are no one's knowledge, and what each governed folder holds.
+TOOLING = frozenset((".git", ".gitignore", ".gitattributes", ".DS_Store", ".claude", ".mcp.json"))
+SHAPES = {"roles": ".json", "seats": ".json", "actions": ".json", "evaluations": ".json", "entry": ".md"}
+SHAPES["record"] = ("decisions.jsonl", ".lock")
+
+
 def strays(d):
     """Where the boundaries say what is written where (spec §10.1): the files in this folder that the
     folder does not govern and the business has not said it keeps here."""
@@ -60,11 +66,25 @@ def strays(d):
     homes = load(path).get("homes") if os.path.exists(path) else None
     if not isinstance(homes, dict):
         return []
-    kept = GOVERNED | set(homes.get("kept_here") or ())
-    return sorted(x for x in os.listdir(d) if x not in kept and not x.startswith("."))
+    kept = GOVERNED | TOOLING | set(homes.get("kept_here") or ())
+    out = [x for x in os.listdir(d) if x not in kept]
+    for folder, suffix in SHAPES.items():  # inside a governed folder, only what that folder is for
+        inside = os.path.join(d, folder)
+        for x in os.listdir(inside) if os.path.isdir(inside) else ():
+            if os.path.isfile(os.path.join(inside, x)) and not x.endswith(suffix) and x not in TOOLING:
+                out.append(f"{folder}/{x}")
+    return sorted(out)
 
 
-def stage(d):
+def stage(d, rec=None):
+    """The stage the business is in, read from the record: the last time it entered or left Stage 0.
+    The mark in bdlc.json is a copy. It is believed only for a folder whose record never mentions the
+    stage, which is one begun before entering the stage was recorded."""
+    moves = [
+        e for e in (read_record(d) if rec is None else rec) if e["type"] in ("stage_entered", "stage_left")
+    ]
+    if moves:
+        return moves[-1].get("stage") if moves[-1]["type"] == "stage_entered" else None
     mark = os.path.join(d, "bdlc.json")
     return load(mark).get("stage") if os.path.exists(mark) else None
 
@@ -73,22 +93,27 @@ def founding(d, comp, rm, names, rec):
     """Stage 0 (spec §14.2): what a business being formed has in place before it takes up the levels."""
     out = []
     approver = comp["approval"].get("approved_by")
-    if not approver or approver not in names or not comp["why_we_exist"].get("text"):
-        out.append("the Compass is not filled in and approved by a listed person")
-    if rm.get("decider") not in names:
+    signed = unchanged_since(d, os.path.join(d, "COMPASS.json"), "document_approved", "compass")
+    if not signed or approver not in names or not comp["why_we_exist"].get("text"):
+        # A name typed into the file is not an approval: the record holds the hash of what was signed.
+        out.append("the Compass is not filled in and approved by a listed person (`sign compass`)")
+    decider = rm.get("decider")
+    if decider not in names:
         out.append("no listed person is named as the one who decides")
-    attested = {e["what"] for e in rec if e["type"] == "attestation"}
+    attested = {e["what"] for e in rec if e["type"] == "attestation" and e.get("by") == decider}
     out += [
-        f"no named person has attested '{k}': {text} (see `attest`)"
+        f"{decider or 'the decider'} has not attested '{k}': {text} (see `attest`)"
         for k, text in FOUNDING.items()
         if k not in attested
     ]
     real = False
     for p in sorted(glob.glob(os.path.join(d, "evaluations", "*.json"))):
-        real = real or any(not c.get("placeholder") for c in load(p).get("cases", []) if isinstance(c, dict))
+        cases = load(p).get("cases", [])
+        real = real or any(isinstance(c, dict) and c.get("origin") in ("real", "redacted") for c in cases)
     if not real:
         out.append(
-            "no kind of task has a real case yet: name one piece of repeatable work and keep its first case"
+            "no kind of task has a case from real work yet (a case marked real or redacted): name one piece "
+            "of repeatable work and keep its first case"
         )
     return out
 
@@ -244,6 +269,21 @@ def cmd_data(a):
     )
 
 
+def close_evaluation_history(d):
+    """Earlier versions of evaluation sets were once kept under history/, which is open to seats. They
+    hold held-back cases, so they are moved inside evaluations/, which is closed. Returns how many."""
+    old, new = os.path.join(d, "history", "evaluations"), os.path.join(d, "evaluations", ".history")
+    names = sorted(os.listdir(old)) if os.path.isdir(old) else []
+    for n in names:
+        os.makedirs(new, exist_ok=True)
+        target, k = os.path.join(new, n), 0
+        while os.path.exists(target):  # never over a version already there
+            k += 1
+            target = os.path.join(new, f"{n}.moved{k}")
+        os.replace(os.path.join(old, n), target)
+    return len(names)
+
+
 def cmd_migrate(a):
     """Stamp or update the folder's specification version. Each future change to a
     file format adds its step here, so an older folder can always be brought forward."""
@@ -251,6 +291,10 @@ def cmd_migrate(a):
     person(d, a.by, "migrate the folder")
     mark = os.path.join(d, "bdlc.json")
     old = load(mark)["specification"] if os.path.exists(mark) else None
+    moved = close_evaluation_history(d)
+    if moved:
+        e = append(d, "migrated", from_version=old, to_version=SPEC_VERSION, by=a.by, moved=moved)
+        print(f"{e['id']}: {moved} earlier versions of evaluation sets moved inside the closed folder")
     if old == SPEC_VERSION:
         print(f"already at specification {SPEC_VERSION}")
         return
@@ -348,8 +392,9 @@ def cmd_foundation(a):
     d = a.dir
     mark = os.path.join(d, "bdlc.json")
     meta = load(mark) if os.path.exists(mark) else {"specification": SPEC_VERSION}
+    now_in = stage(d)
     if not a.enter and not a.leave:
-        if meta.get("stage") != "foundation":
+        if now_in != "foundation":
             print("This business is not in Stage 0. A business still being formed enters it with --enter")
             return
         left = conformance(d)[1].get(0, [])
@@ -362,18 +407,18 @@ def cmd_foundation(a):
     if a.by != decider:
         fail(f"the stage is changed by {decider or 'the decider, and none is named'}")
     if a.enter:
-        if meta.get("stage") == "foundation":
+        if now_in == "foundation":
             fail("this business is already in Stage 0")
         meta["stage"] = "foundation"
         save(mark, meta)
         print(append(d, "stage_entered", stage="foundation", by=a.by)["id"] + ": the business is in Stage 0")
         return
-    if meta.get("stage") != "foundation":
+    if now_in != "foundation":
         fail("this business is not in Stage 0")
     left = conformance(d)[1].get(0, [])
     if left:
         fail("Stage 0 is not finished: " + "; ".join(left))
-    meta.pop("stage")
+    meta.pop("stage", None)
     save(mark, meta)
     print(append(d, "stage_left", stage="foundation", by=a.by)["id"] + ": the business has left Stage 0")
 

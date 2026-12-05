@@ -1878,6 +1878,13 @@ class Foundation(Base):
         self.assertIn(
             "2 things in this folder belong in another home, by the boundaries: FIELD-NOTES.md, people", out
         )
+        # Where things go is an instruction, so a seat is told it only from boundaries a person approved.
+        self.run_tool("entry", self.d, "--seat", SEAT, ok=0)
+        with open(os.path.join(self.d, "entry", SEAT + ".md")) as f:
+            entry = f.read()
+        self.assertNotIn("contacts", entry)
+        self.assertIn("not approved as they stand", entry)
+        self.run_tool("sign", self.d, "boundaries", "--by", OWNER, ok=0)
         self.run_tool("entry", self.d, "--seat", SEAT, ok=0)
         with open(os.path.join(self.d, "entry", SEAT + ".md")) as f:
             entry = f.read()
@@ -1990,10 +1997,14 @@ class Foundation(Base):
         self.assertEqual((added["origin"], pack["approval"]["approved_by"]), ("shared skill: dimmer", ""))
         self.assertEqual(self.record()[-1]["type"], "skill_added")
         self.assertNotEqual(self.run_tool(*add, OWNER).returncode, 0)  # not twice
-        # Until the pack is approved as it stands, the seat is handed none of the role's skills.
+        # Until the pack is approved as it stands, the seat keeps the skills last approved and is not
+        # handed the new one: a proposal takes nothing from a seat and gives it nothing.
         self.run_tool("entry", self.d, "--seat", SEAT, ok=0)
         with open(os.path.join(self.d, "entry", SEAT + ".md")) as f:
-            self.assertIn("not yours to follow yet", f.read())
+            entry = f.read()
+        self.assertIn("- draft-reminder:", entry)
+        self.assertNotIn("- dimmer:", entry)
+        self.assertIn("A change to this pack waits for approval", entry)
 
         # A skill says what size of model it needs and which model it was last proved on.
         def size(p):
@@ -2046,7 +2057,8 @@ class Foundation(Base):
         )
         # A skill with a benchmark that has never been run is due.
         self.assertIn(
-            f"{role}/{skill} (never run, seat runs model-a)", self.run_tool("bakeoff", self.d).stdout
+            f"{role}/{skill} (not proved as it stands, seat runs model-a)",
+            self.run_tool("bakeoff", self.d).stdout,
         )
 
         def run(scorer, model, **variants):
@@ -2054,7 +2066,33 @@ class Foundation(Base):
             path = os.path.join(self.tmp, "bake.json")
             with open(path, "w") as f:
                 json.dump({"scorer": scorer, "model_version": model, "variants": scored}, f)
-            return self.run_tool("bakeoff", self.d, "--role", role, "--skill", skill, "--results", path)
+            return self.run_tool(
+                "bakeoff", self.d, "--role", role, "--skill", skill, "--results", path, "--by", OWNER
+            )
+
+        # A mistake in the results is the person's to correct, and is said as one.
+        path = os.path.join(self.tmp, "bake.json")
+        for wrong in (
+            [],
+            {"scorer": OWNER, "model_version": "model-a", "variants": {"current": "all"}},
+            {"scorer": OWNER, "model_version": "model-a", "variants": {"current": [{"id": "t0"}]}},
+            {
+                "scorer": OWNER,
+                "model_version": "model-a",
+                "variants": {"current": [{"id": "t0", "pass": "no"}]},
+            },
+        ):
+            with open(path, "w") as f:
+                json.dump(wrong, f)
+            p = self.run_tool(
+                "bakeoff", self.d, "--role", role, "--skill", skill, "--results", path, "--by", OWNER
+            )
+            self.assertEqual(p.returncode, 1, wrong)
+            self.assertNotIn("defect", p.stdout + p.stderr)
+        self.assertNotEqual(  # nobody is named as recording it
+            self.run_tool("bakeoff", self.d, "--role", role, "--skill", skill, "--results", path).returncode,
+            0,
+        )
 
         self.assertNotEqual(
             run(SEAT, "model-a", current=5).returncode, 0
@@ -2065,6 +2103,33 @@ class Foundation(Base):
         p = run(OWNER, "model-a", current=5)
         self.assertIn("The skill in use is proved on model-a", p.stdout)
         self.assertIn("No skill is due", self.run_tool("bakeoff", self.d).stdout)
+        self.assertEqual(self.record()[-1]["by"], OWNER)
+        # The pass stands for the skill as written and the cases as they are. Reword the skill and it
+        # is due again; put the wording back and the pass stands again.
+        steps = bdlc_load(os.path.join(self.d, "roles", role + ".json"))["skills"]
+        steps = next(k for k in steps if k["id"] == skill)["steps"]
+
+        def reword(p, to):
+            next(k for k in p["skills"] if k["id"] == skill)["steps"] = to
+
+        self.edit(f"roles/{role}.json", lambda p: reword(p, ["Do it differently"]))
+        self.assertIn(f"{role}/{skill}", self.run_tool("bakeoff", self.d).stdout)
+        self.edit(f"roles/{role}.json", lambda p: reword(p, steps))
+        self.assertIn("No skill is due", self.run_tool("bakeoff", self.d).stdout)
+        # A note typed into a pack nobody approved proves nothing.
+        other = next(
+            k["id"]
+            for k in bdlc_load(os.path.join(self.d, "roles", role + ".json"))["skills"]
+            if k["id"] != skill
+        )
+
+        def note(p, on):
+            k = next(k for k in p["skills"] if k["id"] == other)
+            k.pop("tested_on", None) if on is None else k.update(tested_on=on)
+
+        self.edit(f"roles/{role}.json", lambda p: note(p, "model-a"))
+        self.assertIn(f"{role}/{other} (not proved as it stands", self.run_tool("bakeoff", self.d).stdout)
+        self.edit(f"roles/{role}.json", lambda p: note(p, None))
         # A step change in the model: the skill is due again, and the bake off picks between variants.
         self.run_tool(
             "set", self.d, "model_version", "--seat", SEAT, "--value", "model-b", "--by", OWNER, ok=0

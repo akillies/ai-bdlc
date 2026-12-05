@@ -24,7 +24,7 @@ from .base import (
 )
 from .gate import open_asks
 from .packs import ACTIONS_NOTE, apply_pack, new_category, seat_actions
-from .record import append, pending, read_record, recorded_levels, unchanged_since
+from .record import append, pending, read_record, recorded_levels, superseded, unchanged_since
 
 
 def cmd_seat(a):
@@ -398,7 +398,8 @@ def skill_library(role_id):
 
 def fill_skill(d, a, role_path, pack):
     """Add one skill from the library to a role's briefcase. It is a person's act, the pack waits
-    for approval again, and no seat is handed the skill until it is approved."""
+    for approval again, and no seat is handed the skill until it is approved. Until then the seat goes
+    on with the pack as it was last approved."""
     person(d, a.by, "add a skill to a role")
     library = skill_library(a.role)
     if a.add not in library:
@@ -409,6 +410,7 @@ def fill_skill(d, a, role_path, pack):
     if any(k["id"] == a.add for k in pack.get("skills", [])):
         fail(f"the role already holds the skill '{a.add}'")
     pack.setdefault("skills", []).append(library[a.add])
+    superseded(d, role_path, os.path.join("roles", a.role + ".json"))  # the approved version is kept
     save(role_path, reopened(pack, f"roles/{a.role}.json", f"the skill '{a.add}' was added"))
     e = append(d, "skill_added", role=a.role, skill=a.add, origin=library[a.add]["origin"], by=a.by)
     print(

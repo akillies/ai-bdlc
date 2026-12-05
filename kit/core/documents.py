@@ -2,7 +2,6 @@
 """Governed documents: read, replaced, signed and attested by named people, with every change recorded."""
 
 import datetime as dt
-import glob
 import json
 import os
 import re
@@ -10,7 +9,7 @@ import sys
 
 from .base import KIT, clean, fail, load, now, person, save, today
 from .checks import validate
-from .record import append, file_hash, read_record
+from .record import append, file_hash, read_record, superseded
 from .schemas import check
 
 
@@ -105,12 +104,7 @@ def cmd_put(a):
             fail(f"the decider is changed only by {old['decider']}")
     if schema == "seat":
         fail("seat files change only by promotion, demotion and levers")
-    old_hash = None
-    if os.path.exists(path):
-        old_hash = file_hash(path)
-        n = len(glob.glob(os.path.join(d, "history", rel + ".v*"))) + 1
-        os.makedirs(os.path.dirname(os.path.join(d, "history", rel)), exist_ok=True)
-        os.replace(path, os.path.join(d, "history", f"{rel}.v{n}"))  # superseded, never deleted
+    old_hash = superseded(d, path, rel)
     if approved:
         new["approval"] = {"approved_by": "", "approved_on": ""}
     if schema == "compass" and old_hash:
@@ -125,8 +119,6 @@ def cmd_put(a):
         replaced=old_hash,
         file_hash=file_hash(path),
     )
-    if schema == "compass":
-        one_line_follows(d, new)
     if schema == "compass" and compass_gaps(new):
         print(
             f"{e['id']}: saved. It cannot be signed yet. Still empty: " + ", ".join(compass_gaps(new)) + "."
@@ -135,9 +127,10 @@ def cmd_put(a):
     print(f"{e['id']}: saved {rel}." + (" It now waits for approval: `sign`." if approved else ""))
 
 
-def one_line_follows(d, compass):
-    """A business with one line has one money measure, the Compass's (spec §4). When the Compass
-    names it, the line is made to say the same, and the person is told."""
+def one_line_follows(d, compass, by):
+    """A business with one line has one money measure, the Compass's (spec §4). When a person approves
+    a Compass that names it, the line is made to say the same: as a change of its own, with the earlier
+    version kept and an entry in the record. A draft changes nothing."""
     path = os.path.join(d, "lines.json")
     stated = (compass["how_we_know"].get("money_measure") or "").strip()
     lines = load(path) if os.path.exists(path) else {}
@@ -147,7 +140,17 @@ def one_line_follows(d, compass):
     if was.casefold() == stated.casefold():
         return
     lines["lines"][0]["money_measure"] = stated
+    old_hash = superseded(d, path, "lines.json")
     save(path, lines)
+    append(
+        d,
+        "document_changed",
+        doc="lines",
+        by=by,
+        reason="the line's money measure follows the approved Compass",
+        replaced=old_hash,
+        file_hash=file_hash(path),
+    )
     print(
         f"The business has one line, so its money measure now follows the Compass: '{stated}'"
         + (f" (it was '{was}')." if was else ".")
@@ -268,6 +271,7 @@ def cmd_sign(a):
     e = append(d, "document_approved", doc=a.doc, by=a.by, file_hash=file_hash(path), reason=a.reason)
     print(f"{e['id']}: {rel} approved by {a.by}")
     if schema == "compass":
+        one_line_follows(d, doc, a.by)
         print(f'This is now what every seat reads first: "{clean(doc["why_we_exist"]["text"], 200)}"')
 
 
@@ -339,6 +343,9 @@ def cmd_attest(a):
         return
     person(d, a.by, "attest")
     table = {**ATTESTATIONS, **PRACTICES, **FOUNDING}
+    decider = load(os.path.join(d, "roles", "role-map.json")).get("decider")
+    if a.what in FOUNDING and a.by != decider:
+        fail(f"what Stage 0 asks for is attested by {decider or 'the decider, and none is named'}")
     if a.what not in table:
         fail("unknown attestation. Run `attest <folder> list`")
     e = append(d, "attestation", what=a.what, statement=table[a.what], by=a.by, note=a.note)

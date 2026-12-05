@@ -25,9 +25,9 @@
     },
     "pass_mark": {
       "type": "number",
-      "minimum": 0,
+      "minimum": 0.5,
       "maximum": 1,
-      "description": "The share of cases a skill must get right to count as proved. 0.9 when left out."
+      "description": "The share of cases a skill must get right to count as proved, never under a half. 0.9 when left out."
     },
     "cases": {
       "type": "array",

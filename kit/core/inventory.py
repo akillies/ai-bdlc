@@ -2,12 +2,13 @@
 """How much of the business is written, tested and portable: an inventory a buyer or auditor can check."""
 
 import glob
+import hashlib
 import json
 import os
 
-from .base import fail, load, people, policy, seats
+from .base import fail, load, people, person, policy, seats
 from .learning import lessons
-from .record import append, read_record, verify_chain
+from .record import append, file_hash, read_record, unchanged_since, verify_chain
 from .schemas import validate_file
 
 
@@ -133,30 +134,80 @@ def benchmark_path(d, role, skill):
     return os.path.join(d, "evaluations", "skills", f"{role}.{skill}.json")
 
 
-def proved_on(rec, role, skill):
-    """The model versions on which the skill in use passed its benchmark, newest last."""
+def skill_hash(skill):
+    """A digest of a skill as written: what it does, its steps and its size. What it was last tested
+    on is a note about the skill and not part of it."""
+    body = {k: v for k, v in skill.items() if k != "tested_on"}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+def proved_on(d, rec, role, skill):
+    """The model versions on which this skill, as it is written today, passed the benchmark as it
+    stands today, newest last. A pass on other cases, or by an earlier wording, proves nothing here."""
+    bench = benchmark_path(d, role, skill["id"])
+    if not os.path.exists(bench):
+        return []
+    now = (file_hash(bench), skill_hash(skill))
     return [
         e["model_version"]
         for e in rec
-        if e["type"] == "bakeoff" and e.get("role") == role and e.get("skill") == skill and e.get("passed")
+        if e["type"] == "bakeoff"
+        and e.get("role") == role
+        and e.get("skill") == skill["id"]
+        and e.get("passed")
+        if (e.get("bench_hash"), e.get("skill_hash")) == now
     ]
 
 
 def skills_due(d):
     """Skills decay (spec §7): a skill is due for a bake off when the model its role's seat runs on
     is not one the skill in use has been proved on. A skill with no benchmark and no note of what it
-    was proved on makes no claim, and is not listed."""
+    was proved on makes no claim, and is not listed. A note of what a skill was tested on counts only
+    in a pack a person approved as it stands."""
     rec, out = read_record(d), []
     for s in seats(d):
         now_on = (s.get("model") or {}).get("version") or ""
         path = os.path.join(d, "roles", s["role"] + ".json")
+        signed = unchanged_since(d, path, "document_approved", "role:" + s["role"])
         for k in load(path).get("skills", []) if os.path.exists(path) else []:
-            on = proved_on(rec, s["role"], k["id"]) + ([k["tested_on"]] if k.get("tested_on") else [])
+            on = proved_on(d, rec, s["role"], k) + ([k["tested_on"]] if k.get("tested_on") and signed else [])
             has_cases = os.path.exists(benchmark_path(d, s["role"], k["id"]))
-            if now_on and (on or has_cases) and now_on not in on:
-                last = f"proved on {on[-1]}" if on else "never run"
+            if now_on and (on or has_cases or k.get("tested_on")) and now_on not in on:
+                last = f"proved on {on[-1]}" if on else "not proved as it stands"
                 out.append(f"{s['role']}/{k['id']} ({last}, seat runs {now_on})")
     return sorted(set(out))
+
+
+def read_results(path, bench):
+    """A results file, checked before anything is computed from it. Returns (scorer, model, variants)
+    with each variant as {case id: passed}. A mistake in the file is the person's to correct, and is
+    said as one."""
+    try:
+        results = load(path)
+    except (OSError, ValueError) as e:
+        fail(f"the results file cannot be read as JSON ({e})")
+    if not isinstance(results, dict) or not isinstance(results.get("variants"), dict):
+        fail('the results file must be an object with "scorer", "model_version" and "variants"')
+    wanted, variants = [c["id"] for c in bench["cases"]], {}
+    for name, scored in results["variants"].items():
+        if not isinstance(scored, list) or not all(isinstance(r, dict) for r in scored):
+            fail(f"variant '{name}' must be a list of scores, one for each case")
+        got = {}
+        for r in scored:
+            if not isinstance(r.get("id"), str) or r.get("pass") not in (True, False) or r["id"] in got:
+                fail(
+                    f"variant '{name}': each score names a case once and says \"pass\": true or false. "
+                    f"This one does not: {json.dumps(r)[:120]}"
+                )
+            got[r["id"]] = r["pass"]
+        missing = [c for c in wanted if c not in got]
+        if missing:
+            fail(
+                f"every case must be scored for every variant. '{name}' is missing: "
+                + ", ".join(missing[:10])
+            )
+        variants[name] = got
+    return results.get("scorer"), results.get("model_version"), variants
 
 
 def cmd_bakeoff(a):
@@ -172,69 +223,66 @@ def cmd_bakeoff(a):
         for x in due:
             print("  " + x)
         return
-    if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
-        fail("a bake off is recorded by a person, never by a seat")
+    person(d, a.by, "record a bake off")
     if not a.role or not a.skill:
         fail("give --role and --skill with --results")
     pack_path = os.path.join(d, "roles", a.role + ".json")
     pack = load(pack_path) if os.path.exists(pack_path) else fail("no such role")
-    if not any(k["id"] == a.skill for k in pack.get("skills", [])):
+    skill = next((k for k in pack.get("skills", []) if k["id"] == a.skill), None)
+    if not skill:
         fail(f"the role '{a.role}' holds no skill called '{a.skill}'")
     errs = []
-    bench = validate_file(benchmark_path(d, a.role, a.skill), "skill-benchmark", errs)
+    bench_path = benchmark_path(d, a.role, a.skill)
+    bench = validate_file(bench_path, "skill-benchmark", errs)
     if errs or not bench:
         fail(
             f"the skill has no benchmark that can be read at evaluations/skills/{a.role}.{a.skill}.json: "
             + ("; ".join(errs) or "the file is missing")
         )
-    need = policy(d)["min_skill_cases"]
-    if len(bench["cases"]) < need:
-        fail(
-            f"the benchmark has {len(bench['cases'])} cases; at least {need} are needed for a result that counts"
-        )
-    results = load(a.results)
-    scorer, model, variants = results.get("scorer"), results.get("model_version"), results.get("variants")
+    need, ids = policy(d)["min_skill_cases"], [c["id"] for c in bench["cases"]]
+    if len(set(ids)) != len(ids):
+        fail("the benchmark names a case more than once. Each case is a different real task")
+    if len(ids) < need:
+        fail(f"the benchmark has {len(ids)} cases; at least {need} are needed for a result that counts")
+    mark = bench.get("pass_mark", 0.9)
+    if isinstance(mark, bool) or not isinstance(mark, (int, float)) or not 0.5 <= mark <= 1:
+        fail("the benchmark's pass_mark must be between 0.5 and 1")
+    scorer, model, variants = read_results(a.results, bench)
     role_seats = {s["id"] for s in seats(d) if s["role"] == a.role}
     if not scorer or scorer in role_seats:
         fail("results must name a scorer, and a seat must not score its own role's skill (spec §7)")
     if scorer not in people(d) and scorer not in {x["id"] for x in seats(d)}:
         fail("the scorer must be a listed person or another seat")
-    if not model or not isinstance(variants, dict) or INCUMBENT not in variants:
+    if not isinstance(model, str) or not model or INCUMBENT not in variants:
         fail(f"results must name the model_version and score the skill in use as the variant '{INCUMBENT}'")
-    rates = {}
-    for name, scored in variants.items():
-        got = {r["id"]: bool(r["pass"]) for r in scored}
-        missing = [c["id"] for c in bench["cases"] if c["id"] not in got]
-        if missing:
-            fail(
-                f"every case must be scored for every variant. '{name}' is missing: "
-                + ", ".join(missing[:10])
-            )
-        rates[name] = round(sum(got[c["id"]] for c in bench["cases"]) / len(bench["cases"]), 4)
+    rates = {name: round(sum(got[c] for c in ids) / len(ids), 4) for name, got in variants.items()}
     best = max(rates.values())
     winner = INCUMBENT if rates[INCUMBENT] == best else sorted(k for k, v in rates.items() if v == best)[0]
-    passed = rates[INCUMBENT] >= bench.get("pass_mark", 0.9)
+    passed = rates[INCUMBENT] >= mark
     e = append(
         d,
         "bakeoff",
         role=a.role,
         skill=a.skill,
         model_version=model,
-        n=len(bench["cases"]),
+        n=len(ids),
         rates=rates,
         winner=winner,
         passed=passed,
         scorer=scorer,
+        by=a.by,
+        bench_hash=file_hash(bench_path),  # the result stands for these cases and this wording only
+        skill_hash=skill_hash(skill),
     )
     table = ", ".join(f"{k} {v:.0%}" for k, v in sorted(rates.items(), key=lambda kv: -kv[1]))
-    print(f"{e['id']}: {a.role}/{a.skill} on {model}, {len(bench['cases'])} cases: {table}")
+    print(f"{e['id']}: {a.role}/{a.skill} on {model}, {len(ids)} cases: {table}")
     if winner != INCUMBENT:
         print(
             f"'{winner}' did better than the skill in use. Put its steps in the pack (`put role:{a.role}`), "
             "approve it, run the bake off again, and tell the people who use it what changed and why."
         )
     elif passed:
-        print(f"The skill in use is proved on {model}.")
+        print(f"The skill in use is proved on {model}, as it is written today and on these cases.")
     else:
         print(f"The skill in use fell short of its mark on {model}. It stays due until a variant passes.")
 
@@ -251,3 +299,4 @@ def register(cmd):
     p.add_argument("--role")
     p.add_argument("--skill")
     p.add_argument("--results", help="a file of scores for each variant of the skill, on every case")
+    p.add_argument("--by", help="the listed person recording the result")
