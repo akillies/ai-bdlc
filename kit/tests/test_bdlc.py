@@ -693,6 +693,15 @@ class Refusals(Base):
         self.log("shadow", "--agreement", "0.97", "--n", "40")
         self.evaluate()
         self.assertIn("0 of 14 days", self.promote(ok=1).stdout)
+        # The looser figures are refused aloud, each by name, so nobody believes a figure they did not get.
+        said = self.run_tool("validate", self.d, ok=1).stdout
+        for name in ("acceptance", "wilson_floor", "min_count", "min_days_at_level 0"):
+            self.assertIn(f"policy.json: {name} is stated as", said)
+        with open(os.path.join(self.d, "policy.json"), "w") as f:
+            json.dump({"acceptance": 0.97, "approval_valid_hours": 500}, f)
+        said = self.run_tool("validate", self.d).stdout
+        self.assertNotIn("acceptance", said)
+        self.assertIn("approval_valid_hours is stated as 500", said)
 
     def test_removed_entries_are_detected_against_the_anchor(self):
         self.env = {"BDLC_ANCHOR": os.path.join(self.tmp, "anchor")}

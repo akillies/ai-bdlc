@@ -267,6 +267,35 @@ def policy(d):
     return p
 
 
+def looser(d):
+    """Each figure a business states looser than the specification allows, as (name, stated, applied).
+    The applied figure is the specification's: a looser one is refused, and `validate` says so."""
+    path = os.path.join(d, "policy.json")
+    try:
+        stated = load(path) if os.path.exists(path) else {}
+    except (OSError, ValueError):
+        return []
+    if not isinstance(stated, dict):
+        return []
+
+    def number(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+    out = []
+    for names, worse in (
+        (STRICTER_IS_HIGHER, lambda v, least: v < least),
+        (STRICTER_IS_LOWER, lambda v, most: v > most),
+    ):
+        for k in names:
+            if number(stated.get(k)) and worse(stated[k], DEFAULT_POLICY[k]):
+                out.append((k, stated[k], DEFAULT_POLICY[k]))
+    days = stated.get("min_days_at_level")
+    for k, v in DEFAULT_POLICY["min_days_at_level"].items():
+        if isinstance(days, dict) and number(days.get(k)) and days[k] < v:
+            out.append((f"min_days_at_level {k}", days[k], v))
+    return out
+
+
 def seat_path(d, seat):
     return os.path.join(d, "seats", seat + ".json")
 

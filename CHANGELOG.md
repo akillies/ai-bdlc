@@ -26,6 +26,7 @@ Changes to the specification. Changes to normative requirements are listed first
 - A monthly check reports, from the record, whether each lesson accepted was corrected again afterwards. A role's week is rolled up by routine, item and lesson and never by person, a person's retro and carry forward stay theirs, and people's hours that rest on fewer than three people are not shown above the person (R-RHY-4, new; `week month`, `week show`).
 - A correction teaches by whichever command it is recorded, lessons that wait are in the accountable person's brief and are flagged after seven days, a proposal that repeats an earlier lesson names it, and accepted guidance is printed in the seat's entry file (R-LRN-2, strengthened; `log review --reason`, `lesson_max_age_days`).
 - The carry forward note counts one calendar week, takes `--week`, lists the lessons that wait, and is never written over once it exists. Signing the priority list sets the week it is for.
+- A figure stated looser than the specification allows is reported by `validate`, by name, with the figure that applies in its place. Until now it was replaced without a word (R-AUT-14, strengthened).
 
 ## 0.7 (2026-12-03)
 

@@ -5,7 +5,7 @@ import glob
 import os
 import sys
 
-from .base import SPEC_VERSION, load, people, policy, seat_path
+from .base import SPEC_VERSION, load, looser, people, policy, seat_path
 from .extend import core, each
 from .ranking import WEIGHTS, confirmations, confirmed, known
 from .record import read_record, recorded_levels, unchanged_since, verify_chain
@@ -49,6 +49,11 @@ def validate(d):
         changed_since_signed(d, name, schema, doc, errs)
     if os.path.exists(os.path.join(d, "policy.json")):
         validate_file(os.path.join(d, "policy.json"), "policy", errs)
+        for name, stated, applied in looser(d):  # refused aloud: a figure nobody got is not left looking set
+            errs.append(
+                f"policy.json: {name} is stated as {stated}, looser than the specification's {applied}. "
+                f"A figure may be stricter and never looser (R-AUT-14), so {applied} applies. Correct the file"
+            )
     pri = validate_file(os.path.join(d, "PRIORITIES.json"), "priorities", errs)
     rm = validate_file(os.path.join(d, "roles", "role-map.json"), "role-map", errs)
     if not rm:
