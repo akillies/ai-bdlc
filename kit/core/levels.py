@@ -3,6 +3,7 @@
 
 import datetime as dt
 import glob
+import hashlib
 import json
 import math
 import os
@@ -16,15 +17,15 @@ from .gate import week_tokens
 from .metering import compute
 from .record import append, level_since, of, read_record, verify_chain
 from .roster import register_flags
+from .stats import wilson_interval
 
 
 def cmd_eval(a):
     """Record the result of running an evaluation set. The scoring itself is done
     by a fixed rule, a person, or a separate model; this command checks the result
     against the set and refuses a seat scoring itself (spec §7)."""
-    if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
-        fail("an evaluation is recorded by a person, never by a seat")
     d = a.dir
+    person(d, a.by, "record an evaluation")
     if not re.fullmatch(r"[A-Za-z0-9._-]+", a.seat) or not os.path.exists(seat_path(d, a.seat)):
         fail("no such seat")
     seat = load(seat_path(d, a.seat))
@@ -63,6 +64,9 @@ def cmd_eval(a):
             f"the set has {len(held)} held-back cases; at least {need} are needed for a result that counts (spec §7)"
         )
     agreement = sum(1 for c in held if scored[c["id"]]) / len(held)
+    low, high = wilson_interval(sum(1 for c in held if scored[c["id"]]), len(held))
+    with open(os.path.join(d, "evaluations", a.category + ".json"), "rb") as f:
+        set_digest = hashlib.sha256(f.read()).hexdigest()
     mnf = [c["id"] for c in s["cases"] if c["kind"] == "must_never_fail" and not scored[c["id"]]]
     passed = agreement >= s["pass_mark"] and not mnf
     placeholders = sum(1 for c in s["cases"] if c.get("origin") == "placeholder")
@@ -73,6 +77,9 @@ def cmd_eval(a):
         category=a.category,
         set_version=s["version"],
         scorer=scorer,
+        by=a.by,
+        set_hash=set_digest,  # the result stands for the set as it was when it was scored
+        cases={c["id"]: scored[c["id"]] for c in s["cases"]},  # kept so the result can be analysed again
         placeholders=placeholders or None,
         model_version=seat["model"]["version"],
         agreement=round(agreement, 4),
@@ -85,6 +92,7 @@ def cmd_eval(a):
             {
                 "id": e["id"],
                 "agreement": round(agreement, 4),
+                "interval_95": [round(low, 4), round(high, 4)],
                 "on_held_back_cases": len(held),
                 "must_never_fail_failed": mnf,
                 "passed": passed,
@@ -584,6 +592,7 @@ def register(cmd):
     p.add_argument("--seat", required=True)
     p.add_argument("--category", required=True)
     p.add_argument("--results", required=True)
+    p.add_argument("--by", help="the listed person recording the result")
     p = cmd("demote", cmd_demote, "apply a demotion trigger")
     p.add_argument("--seat", required=True)
     p.add_argument("--category")

@@ -140,6 +140,18 @@
     "min_skill_cases": {
       "type": "integer",
       "minimum": 1
+    },
+    "min_skill_cases_proved": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "min_runs_per_case": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_decisions_per_case_set": {
+      "type": "integer",
+      "minimum": 1
     }
   }
 }

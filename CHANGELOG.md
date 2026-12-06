@@ -18,6 +18,9 @@ Changes to the specification. Changes to normative requirements are listed first
 - A Compass that is not yet approved changes no other file. The line takes its money measure when the Compass is approved, as a recorded change (R-CMP-5, strengthened).
 - Earlier versions of evaluation sets are kept inside the closed folder. `migrate` moves any that an earlier kit left under `history/` (R-EVL-2, strengthened).
 - A bake off is recorded by a named person and counts only for the cases and the wording it was run on. A result is a literal pass or fail for each case (R-EVL-6, strengthened; `bakeoff --by`).
+- A bake off is a guard against a skill getting worse, and no longer a contest of raw rates. The skill in use keeps its place unless a variant wins an exact paired test on the cases where the two differ, with a correction when several variants are offered. Every rate is printed with its interval. A pass on fewer than 20 decision cases, on fewer than three runs of each, or with a lower bound under the floor is reported as checked and not as proved. A benchmark may mark a case as one the skill must pass, and a case as one for development, which decides nothing. Cases that have chosen between variants three times give no more proof until fresh ones are added. A new model is compared with the last on the same cases, and a clear fall is flagged. A skill is proved for a model in a place. The record keeps the result of every case on every run (R-EVL-6, strengthened; `min_skill_cases_proved`, `min_runs_per_case`, `max_decisions_per_case_set`).
+- A benchmark can be written out one case to a line for an evaluation tool, by a named person, and the record says so (`bakeoff --export`).
+- An evaluation is recorded by a named person, and its entry keeps the result of each case, a digest of the set and the interval on the rate (`eval --by`).
 
 ## 0.7 (2026-12-03)
 

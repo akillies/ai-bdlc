@@ -235,7 +235,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 | The list | `rank`, `score` |
 | Direction | `position`, `plan`, `checkpoint`, `allocate`, `signal`, `experiment`, `close-forecast`, `owns` |
 | The gate | `gate`, `act`, `brief`, `approve`, `ask`, `answer` |
-| Evidence and levels | `bakeoff` (prove a skill on real tasks when the model changes, or pick between two versions), `log`, `eval`, `trust`, `promote`, `demote`, `watch`, `ack` |
+| Evidence and levels | `bakeoff` (check or prove a skill on real tasks when the model changes; a rewrite takes its place only by winning a paired test; `--export` writes the cases out for an evaluation tool), `log`, `eval`, `trust`, `promote`, `demote`, `watch`, `ack` |
 | Learning | `lessons`, `carry`, `mine` |
 | Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality` |
 | The record | `verify`, `anchor`, `migrate`, `erase` (the decider removes the text of one entry; the record still verifies) |

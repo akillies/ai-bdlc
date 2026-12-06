@@ -132,7 +132,7 @@ class Behaviour(Base):
         path = os.path.join(self.tmp, "r.json")
         with open(path, "w") as f:
             json.dump({"scorer": OWNER, "cases": [{"id": f"c{i}", "pass": i != 10} for i in range(1, 36)]}, f)
-        p = self.run_tool("eval", self.d, "--seat", SEAT, "--category", CAT, "--results", path)
+        p = self.run_tool("eval", self.d, "--seat", SEAT, "--category", CAT, "--results", path, "--by", OWNER)
         self.assertEqual(p.returncode, 1)
         self.assertEqual(json.loads(p.stdout)["must_never_fail_failed"], ["c10"])
 
@@ -471,7 +471,9 @@ class GateLimits(Base):
         plain("set", self.d, "baseline", "--seat", SEAT, "--category", "nope", "--value", "1", "--by", OWNER)
         plain("set", self.d, "baseline", "--seat", SEAT, "--category", CAT, "--value", "x", "--by", OWNER)
         plain("sign", self.d, "position", "--by", OWNER)
-        plain("eval", self.d, "--seat", SEAT, "--category", CAT, "--results", "no-such-file.json")
+        plain(
+            "eval", self.d, "--seat", SEAT, "--category", CAT, "--results", "no-such-file.json", "--by", OWNER
+        )
         plain("owns", self.d, "add", "--kind", "obligation", "--id", "a", "--name", "A", "--owner", OWNER,
               "--review-by", "notadate", "--by", OWNER)  # fmt: skip
         # A file that is not in its own form is reported by `validate`, and no command falls over it.
@@ -642,4 +644,4 @@ class GateLimits(Base):
         self.env = {"BDLC_ACTOR": "seat:" + SEAT}
         p = self.evaluate()
         self.assertNotEqual(p.returncode, 0)
-        self.assertIn("never by a seat", p.stdout + p.stderr)
+        self.assertIn("a seat may not record an evaluation", p.stdout + p.stderr)

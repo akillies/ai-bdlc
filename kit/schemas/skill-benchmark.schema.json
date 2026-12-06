@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Skill benchmark",
-  "description": "Real tasks with known good answers for one skill of one role. Kept with the evaluation sets, where no seat can open it. Run as a bake off whenever the model changes or a skill is rewritten.",
+  "description": "Real tasks with known good answers for one skill of one role. Kept with the evaluation sets, where no seat can open it. Run as a bake off whenever the model changes or a skill is rewritten. Twenty decision cases, each run three times, are needed before a pass is called proved.",
   "type": "object",
   "required": [
     "role",
@@ -52,6 +52,17 @@
             "type": "string",
             "minLength": 1,
             "description": "The known good answer, or what a good answer must hold."
+          },
+          "use": {
+            "enum": [
+              "decision",
+              "development"
+            ],
+            "description": "A decision case decides a bake off and is shown to nobody who writes a variant. A development case may be shown to them and decides nothing. Decision when left out."
+          },
+          "must_pass": {
+            "type": "boolean",
+            "description": "A case the skill must get right on every run, whatever its rate on the others."
           }
         }
       }

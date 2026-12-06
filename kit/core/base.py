@@ -48,6 +48,9 @@ DEFAULT_POLICY = {
     "default_approval_cap": 10,
     "min_held_back": 5,
     "min_skill_cases": 5,  # real tasks with known good answers before a skill's bake off counts
+    "min_skill_cases_proved": 20,  # decision cases before a pass is called proved and not only checked
+    "min_runs_per_case": 3,  # runs of each case before a pass is called proved: output varies run to run
+    "max_decisions_per_case_set": 3,  # bake offs one set of cases may decide before proof is withheld
     "min_held_back_to_act_alone": 30,
     "revalidation_days_internal": 365,
     "max_pending_per_seat": 5,
@@ -74,6 +77,8 @@ STRICTER_IS_HIGHER = (
     "min_held_back",
     "min_held_back_to_act_alone",
     "min_skill_cases",
+    "min_skill_cases_proved",
+    "min_runs_per_case",
 )
 
 
@@ -84,6 +89,7 @@ STRICTER_IS_LOWER = (
     "max_requests_per_hour",
     "max_identical_requests_per_hour",
     "max_same_action_per_hour",
+    "max_decisions_per_case_set",
     "max_detail_chars",
     "reversal",
     "reversal_level3",

@@ -117,7 +117,9 @@ class Base(unittest.TestCase):
         path = os.path.join(self.tmp, "results.json")
         with open(path, "w") as f:
             json.dump({"scorer": scorer, "cases": [{"id": f"c{i}", "pass": True} for i in ids]}, f)
-        return self.run_tool("eval", self.d, "--seat", SEAT, "--category", CAT, "--results", path)
+        return self.run_tool(
+            "eval", self.d, "--seat", SEAT, "--category", CAT, "--results", path, "--by", OWNER
+        )
 
     def level(self):
         with open(os.path.join(self.d, "seats", SEAT + ".json")) as f:
@@ -2025,7 +2027,7 @@ class Foundation(Base):
         )
         out = self.run_tool("conformance", self.d, "--all").stdout
         self.assertIn("1 skill due for a bake off on the model now in use", out)
-        self.assertIn("finance/dimmer (proved on model-a, seat runs model-b)", out)
+        self.assertIn("finance/dimmer (tested on model-a, seat runs model-b)", out)
 
     def test_a_skill_is_baked_off_on_real_tasks_when_the_model_changes(self):
         self.init()
@@ -2101,7 +2103,9 @@ class Foundation(Base):
             run(OWNER, "model-a", rewrite=5).returncode, 0
         )  # the skill in use is always scored
         p = run(OWNER, "model-a", current=5)
-        self.assertIn("The skill in use is proved on model-a", p.stdout)
+        # Five cases run once show the skill was checked. They are too few to call it proved.
+        self.assertIn("On model-a: CHECKED, not PROVED (5 decision cases, and proof needs 20", p.stdout)
+        self.assertIn("95% interval 57% to 100%", p.stdout)
         self.assertIn("No skill is due", self.run_tool("bakeoff", self.d).stdout)
         self.assertEqual(self.record()[-1]["by"], OWNER)
         # The pass stands for the skill as written and the cases as they are. Reword the skill and it
@@ -2135,16 +2139,21 @@ class Foundation(Base):
             "set", self.d, "model_version", "--seat", SEAT, "--value", "model-b", "--by", OWNER, ok=0
         )
         self.assertIn(
-            "(proved on model-a, seat runs model-b)", self.run_tool("conformance", self.d, "--all").stdout
+            "(checked on model-a, seat runs model-b)", self.run_tool("conformance", self.d, "--all").stdout
         )
+        # Two cases apart out of five is no evidence that a rewrite is better: the skill in use keeps
+        # its place, and the record keeps every case so the result can be looked at again.
         p = run(OWNER, "model-b", current=3, rewrite=5)
-        self.assertIn("rewrite 100%, current 60%", p.stdout)
-        self.assertIn("'rewrite' did better than the skill in use", p.stdout)
+        self.assertIn("paired: rewrite better on 2, worse on 0, same on 3 · exact McNemar p = 0.25", p.stdout)
+        self.assertIn("NO DETECTABLE DIFFERENCE. The skill in use keeps its place.", p.stdout)
+        self.assertIn("A person may still adopt a variant on judgment", p.stdout)
+        self.assertIn("fell short of its mark on model-b", p.stdout)
+        self.assertIn("Against model-a, same cases: 5 → 3", p.stdout)
         entry = self.record()[-1]
-        self.assertEqual((entry["type"], entry["winner"], entry["passed"]), ("bakeoff", "rewrite", False))
-        self.assertIn(
-            f"{role}/{skill}", self.run_tool("bakeoff", self.d).stdout
-        )  # still due: the winner is not in use yet
+        self.assertEqual((entry["type"], entry["winner"], entry["passed"]), ("bakeoff", "current", False))
+        self.assertEqual(entry["cases"]["rewrite"]["t4"], [True])
+        self.assertEqual((entry["decided"], entry["proved"], entry["runs"]), (True, False, 1))
+        self.assertIn(f"{role}/{skill}", self.run_tool("bakeoff", self.d).stdout)  # still due
         # On a tie the skill in use keeps its place, and once it passes on the new model it is no longer due.
         p = run(OWNER, "model-b", current=5, rewrite=5)
         self.assertNotIn("did better", p.stdout)
@@ -2154,6 +2163,120 @@ class Foundation(Base):
         with open(os.path.join(self.d, "evaluations", "skills", f"{role}.nothing.json"), "w") as f:
             json.dump(bench, f)
         self.assertIn("holds no skill called 'nothing'", self.run_tool("validate", self.d).stdout)
+
+    def test_a_skill_is_proved_only_on_enough_cases_and_a_challenger_must_win_a_paired_test(self):
+        self.init()
+        role, skill = "finance", "draft-reminder"
+        os.makedirs(os.path.join(self.d, "evaluations", "skills"))
+        cases = [
+            {"id": f"t{i}", "task": f"Reminder for invoice {i}", "good": "Exact amount"} for i in range(24)
+        ]
+        cases[0]["must_pass"] = True
+        cases += [
+            {"id": "d0", "task": "A case a writer may see", "good": "Exact amount", "use": "development"}
+        ]
+        bench_path = os.path.join(self.d, "evaluations", "skills", f"{role}.{skill}.json")
+        bench = {"role": role, "skill": skill, "owner": OWNER, "pass_mark": 0.8, "cases": cases}
+        with open(bench_path, "w") as f:
+            json.dump(bench, f)
+        self.assertIn("valid", self.run_tool("validate", self.d).stdout)
+
+        def run(model, place=None, **variants):
+            """Each variant is given as the set of decision cases it fails on every run."""
+            scored = {
+                k: [{"id": f"t{i}", "pass": [i not in bad] * 3} for i in range(24)]
+                for k, bad in variants.items()
+            }
+            results = {"scorer": OWNER, "model_version": model, "variants": scored}
+            if place:
+                results["runs_in"] = place
+            path = os.path.join(self.tmp, "bake.json")
+            with open(path, "w") as f:
+                json.dump(results, f)
+            return self.run_tool(
+                "bakeoff", self.d, "--role", role, "--skill", skill, "--results", path, "--by", OWNER
+            )
+
+        # Twenty four decision cases, three runs each, all passed: proved. The development case was
+        # not scored and is not missed.
+        p = run("model-a", current=set())
+        self.assertIn("24 decision cases", p.stdout)
+        self.assertIn("On model-a: PROVED", p.stdout)
+        self.assertTrue(self.record()[-1]["proved"])
+        # A pass with a lower bound under the floor is checked and not proved.
+        p = run("model-a", current={1, 2, 3})
+        self.assertIn("CHECKED, not PROVED (lower bound", p.stdout)
+        # A case that must pass overrides the rate.
+        p = run("model-a", current={0})
+        self.assertIn("failed a case it must pass: t0", p.stdout)
+        self.assertFalse(self.record()[-1]["passed"])
+        # A challenger takes the place only when it wins the cases where the two differ: five to none.
+        p = run("model-a", current={1, 2, 3, 4, 5}, rewrite=set())
+        self.assertIn(
+            "paired: rewrite better on 5, worse on 0, same on 19 · exact McNemar p = 0.03", p.stdout
+        )
+        self.assertIn("'rewrite' beat the skill in use", p.stdout)
+        self.assertEqual(self.record()[-1]["winner"], "rewrite")
+        # With two challengers the bar rises, and a challenger that fails a must-pass case never wins.
+        p = run("model-a", current={1, 2, 3, 4, 5}, rewrite=set(), other={0})
+        self.assertIn("(Holm)", p.stdout)
+        self.assertEqual(self.record()[-1]["winner"], "current")
+        # The same cases have now decided twice. A third decision wears them out, and proof is
+        # withheld until fresh decision cases are added.
+        p = run("model-a", current=set(), rewrite=set())
+        self.assertIn("These cases have now decided 3 bake offs", p.stdout)
+        p = run("model-a", current=set())
+        self.assertIn("CHECKED, not PROVED (these cases have already decided 3 bake offs)", p.stdout)
+        bench["cases"].append({"id": "t24", "task": "A fresh case", "good": "Exact amount"})
+        bench["cases"] = [c for c in bench["cases"] if c["id"] != "t23"]  # still 24, one of them new
+        with open(bench_path, "w") as f:
+            json.dump(bench, f)
+
+        def fresh(model, bad, place=None):
+            ids = [c["id"] for c in bench["cases"] if c.get("use") != "development"]
+            results = {
+                "scorer": OWNER,
+                "model_version": model,
+                "variants": {"current": [{"id": c, "pass": [c not in bad] * 3} for c in ids]},
+            }
+            if place:
+                results["runs_in"] = place
+            path = os.path.join(self.tmp, "bake.json")
+            with open(path, "w") as f:
+                json.dump(results, f)
+            return self.run_tool(
+                "bakeoff", self.d, "--role", role, "--skill", skill, "--results", path, "--by", OWNER
+            )
+
+        self.assertIn("On model-a: PROVED", fresh("model-a", set()).stdout)
+        # A new model is compared with the last one on the same cases, and a clear fall is flagged.
+        p = fresh("model-b", {"t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8"})
+        self.assertIn("Against model-a, same cases: 24 → 16, WORSE beyond the ten-point margin", p.stdout)
+        self.assertTrue(self.record()[-1]["regressed"])
+        # A skill is proved for a model in a place. A pass in one place says nothing of another.
+        places = {"cloud-ca": "A cloud region in Canada", "on-site": "The office machine"}
+        self.edit("BOUNDARIES.json", lambda b: b.update(inference={"places": places, "classes": {}}))
+        self.run_tool("set", self.d, "runs_in", "--seat", SEAT, "--value", "cloud-ca", "--by", OWNER, ok=0)
+        self.run_tool(
+            "set", self.d, "model_version", "--seat", SEAT, "--value", "model-c", "--by", OWNER, ok=0
+        )
+        self.assertIn("On model-c in on-site: PROVED", fresh("model-c", set(), place="on-site").stdout)
+        self.assertIn(f"{role}/{skill}", self.run_tool("bakeoff", self.d).stdout)
+        fresh("model-c", set(), place="cloud-ca")
+        self.assertNotIn(f"{role}/{skill}", self.run_tool("bakeoff", self.d).stdout)
+        # The cases can be written out for an evaluation tool, by a person, and the record says so.
+        out = os.path.join(self.tmp, "cases.jsonl")
+        self.run_tool(
+            "bakeoff", self.d, "--role", role, "--skill", skill, "--export", out, "--by", OWNER, ok=0
+        )
+        with open(out) as f:
+            lines = [json.loads(x) for x in f]
+        self.assertEqual(len(lines), 25)
+        self.assertEqual(set(lines[0]), {"id", "input", "target", "metadata"})
+        self.assertEqual(self.record()[-1]["type"], "benchmark_exported")
+        self.assertNotEqual(
+            self.run_tool("bakeoff", self.d, "--role", role, "--skill", skill, "--export", out).returncode, 0
+        )
 
     def test_a_write_never_covers_entries_removed_from_an_anchored_record(self):
         self.env = {"BDLC_ANCHOR": os.path.join(self.tmp, "anchor")}

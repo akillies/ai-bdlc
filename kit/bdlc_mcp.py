@@ -756,7 +756,17 @@ class Kit:
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
             json.dump({"scorer": a.get("scorer") or self.person, "cases": a["cases"]}, f)
         try:
-            return self.run("eval", "--seat", a["seat"], "--category", a["category"], "--results", f.name)
+            return self.run(
+                "eval",
+                "--seat",
+                a["seat"],
+                "--category",
+                a["category"],
+                "--results",
+                f.name,
+                "--by",
+                self.person,
+            )
         finally:
             os.unlink(f.name)
 
