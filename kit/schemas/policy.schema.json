@@ -112,6 +112,22 @@
       "type": "integer",
       "minimum": 0
     },
+    "lesson_max_age_days": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_carry_items_person": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_carry_items_seat": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_weeks_carried": {
+      "type": "integer",
+      "minimum": 1
+    },
     "max_open_asks_per_seat": {
       "type": "integer",
       "minimum": 0

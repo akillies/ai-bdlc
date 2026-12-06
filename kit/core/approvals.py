@@ -10,6 +10,7 @@ import secrets
 from .base import SCORE, clean, fail, load, now, people, person, policy, seat_path, seat_text, today, ts
 from .extend import core, each
 from .gate import acting_for, edited_hash, open_asks
+from .learning import propose, waiting
 from .record import append, pending, read_record
 
 
@@ -42,7 +43,8 @@ def cmd_brief(a):
     for_ = acting_for(rec, who)
     mine = sorted((e for e in pending(rec) if e.get("approver") in for_), key=lambda e: e["ts"])
     asks = sorted((e for e in open_asks(rec) if e["to"] in for_), key=lambda e: e["ts"])
-    n = len(mine) + len(asks)
+    open_lessons = waiting(d, rec, for_)
+    n = len(mine) + len(asks) + len(open_lessons)
     pri = load(os.path.join(d, "PRIORITIES.json"))
     print(
         f"Brief for {who}, {today().strftime('%a %d %b')}. "
@@ -98,6 +100,22 @@ def cmd_brief(a):
         print(
             f"  If you do not answer it proposes: {seat_text(e['if_no_answer'], 300)}  (that is not permission)"
         )
+    for e in open_lessons:  # a correction nobody decides teaches nothing, so it waits here in plain sight
+        k += 1
+        by = str(e.get("by") or "")
+        again = f"   proposed {e['times']} times" if e["times"] > 1 else ""
+        print(
+            f"\n{k} of {n}  LESSON?   {e['id']}   {clean(e.get('seat') or 'no seat', 40)}"
+            f"{' / ' + clean(e['category'], 40) if e.get('category') else ''}   waiting {waited(e)}{again}"
+        )
+        print("  " + (seat_text(e["text"]) if by.startswith("seat:") else clean(e["text"], 600)))
+        if e.get("repeats_was") == "accepted":
+            print(f"  This repeats {e['repeats']}, already accepted guidance: that guidance did not hold.")
+        if e.get("repeats_was") == "left_behind":
+            print(
+                f"  This repeats {e['repeats']}, which was left behind. Accepting it is a recorded reversal."
+            )
+        print("  Reply: accept, as it is or reworded  |  decline  |  leave behind, with a reason")
     since = now() - dt.timedelta(days=1)
     done = [e for e in rec if e["type"] == "gate" and e["decision"] == "allow" and ts(e["ts"]) >= since]
     sb = pri["scoreboard"]
@@ -153,6 +171,7 @@ def cmd_approve(a):
         append(d, "release", ref=item["id"], by=a.by)
     sp = seat_path(d, item["seat"])
     lvl = load(sp)["categories"].get(item["category"], {}).get("level") if os.path.exists(sp) else None
+    repeat = None
     e = append(
         d,
         "review",
@@ -170,17 +189,10 @@ def cmd_approve(a):
     )
     if a.reason and a.outcome in ("minor_edit", "rewritten", "rejected", "caught_person"):
         # A person's correction, with its reason, is the raw material of guidance (spec §10).
-        append(
-            d,
-            "lesson",
-            ref=e["id"],
-            seat=item["seat"],
-            category=item["category"],
-            text=a.reason,
-            by=a.by,
-            status="proposed",
-        )
+        _, repeat = propose(d, rec, a.reason, a.by, seat=item["seat"], category=item["category"], ref=e["id"])
     print(f"{e['id']}: {a.outcome} by {a.by}")
+    if repeat:
+        print(repeat)
     if a.outcome == "approved" and item["decision"] == "needs_approval":
         print(
             f"The seat may now send the identical request once, within {policy(d)['approval_valid_hours']} hours."

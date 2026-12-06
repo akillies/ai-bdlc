@@ -301,9 +301,9 @@ R-CTX-4 lets a business keep personal data on models it runs itself and send oth
 
 ### 10.3 Lessons
 
-- **R-LRN-2 (T).** When a person corrects a seat's work or answers its question and gives a reason, the reason MUST be kept as a proposed lesson. It becomes guidance only when a listed person accepts it. A seat MAY propose a lesson and MUST NOT accept one.
+- **R-LRN-2 (T).** When a person corrects a seat's work or answers its question and gives a reason, the reason MUST be kept as a proposed lesson. It becomes guidance only when a listed person accepts it. A seat MAY propose a lesson and MUST NOT accept one. This holds by whichever command the correction was recorded. A proposed lesson MUST be shown to the accountable person of its seat among what waits for them, and one undecided past a stated period (suggested seven days) MUST be flagged. A proposal that repeats an earlier lesson MUST name it, and one that repeats accepted guidance MUST be shown as guidance that did not hold. Accepted guidance MUST reach the seat in its entry file, read from the approved pack.
 
-Each role keeps a weekly carry forward note: done, learned, changed, open.
+Each role keeps a weekly carry forward note: done, learned, changed, open. The week it belongs to is defined in §11.1.
 
 ## 11. Rhythm and metabolism
 
@@ -315,6 +315,15 @@ Work starts for one of three reasons: a set time, an event, or a vital sign leav
 - **R-MET-4 (T).** A seat that makes the same request more than a stated number of times within an hour (suggested ten, and a business MAY set fewer), or whose request would pass its budget for the day where one is set, MUST be stopped by the gate. So MUST a seat that asks for the same action in the same kind of task more than a stated number of times within an hour (suggested thirty), whatever else in the request differs. The stop MUST be recorded with its reason, and only a listed person resumes the seat. Whether a seat is stopped, and what its budgets are, MUST be read from the record: a change to the seat's own file MUST NOT resume it or raise a budget. A seat MUST NOT make a request in another seat's name. Requests refused for passing the hourly limit MUST leave one entry in the record for each hour in which it happens. Where a day's budget is set, the seat's accountable person MUST be told when four fifths of it is used.
 
 Return on compute is a flag. Whether a seat pays is judged against a baseline taken before it started, over compute, review time and upkeep together, with the benefit following the ramp: nothing while the seat observes, part while a person approves everything, the full amount only where it acts alone.
+
+### 11.1 The week
+
+A week belongs to one briefcase: a seat's or a person's. It is closed with a retro (what to keep, what to change, what to correct) and a carry forward (what is taken into the next week and what is left behind), and the next week opens from what was carried.
+
+- **R-RHY-1 (T).** A week MUST be counted by the calendar (the ISO week) and not as a rolling period. A week is closed by a listed person: a seat's by its accountable person, and a person's own by that person and nobody else. The close MUST record the week, the person, and a digest of the retro and of the carry forward. An implementation MUST NOT write over a retro, a carry forward or a carry forward note that a person has written.
+- **R-RHY-2 (T).** A carry forward MUST be capped (suggested seven items for a person and five for a seat). An item carried longer than a stated number of weeks (suggested three) MUST be done, parked with its reason or left behind before the week is closed. A seat's entry file MUST show what was carried into the week as the person closed it, and MUST say when the week before is not closed. A carry forward changed after its close MUST NOT be passed to a seat.
+- **R-RHY-3 (T).** Leaving behind is a decision a listed person records with a reason: that a lesson or a carried item no longer applies. A lesson left behind MUST leave the guidance, and the seat MUST be shown it with the reason. A later proposal that repeats it MUST be shown with that reason, and accepting it MUST be recorded as a reversal.
+- **R-RHY-4 (T).** An implementation MUST provide a monthly check, from the record, of whether each lesson accepted was corrected again afterwards, and MUST record that it was run and by whom. Above a person, work MUST be rolled up by routine, item and lesson and never by person. A person's retro and carry forward are theirs: the record keeps a digest of them and not their text. A figure about people's hours that rests on fewer than three people MUST NOT be shown above the person. In a business of fewer than three people this hides no one, and the protection there is R-PPL-3.
 
 ## 12. People
 

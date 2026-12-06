@@ -245,6 +245,8 @@ def cmd_sign(a):
             fail(f"the list cannot be signed as it stands. {wrong[0]}{more}")
         pri = load(path)
         pri["reviewed_by"], pri["reviewed_on"] = a.by, today().isoformat()
+        monday = today() - dt.timedelta(days=today().weekday())
+        pri["week_of"] = monday.isoformat()  # the list is the list for the week it was signed in
         for k in ("money", "trust", "hours"):
             if getattr(a, k) is not None:
                 pri["scoreboard"][k] = getattr(a, k)

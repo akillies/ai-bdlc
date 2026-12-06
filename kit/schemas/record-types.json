@@ -10,7 +10,14 @@
     "salts": "one random salt for each field, used to seal its text. A field whose text was erased has none",
     "erased": "for each field whose text was erased, the seal that stands in for it in the hash"
   },
-  "carries_seat_text": ["gate", "unlisted_request", "ask", "lesson", "run", "handoff"],
+  "carries_seat_text": [
+    "gate",
+    "unlisted_request",
+    "ask",
+    "lesson",
+    "run",
+    "handoff"
+  ],
   "carries_seat_text_about": "The kinds of entry that carry what a seat wrote. Where the boundaries name data by reference only, one of these that holds an email address or a telephone number is not written. A secret is not written in any entry",
   "types": {
     "init": "The folder was created",
@@ -65,8 +72,11 @@
     "lever": "A control was changed",
     "watch": "The scheduled check ran",
     "acknowledged": "A person acknowledged a flag",
-    "lesson": "A proposed lesson from a correction, an answer, an experiment or a pivot",
-    "lesson_decided": "A person accepted or declined a lesson",
+    "lesson": "A proposed lesson from a correction, an answer, an experiment or a pivot. One that repeats an earlier lesson names it and how it stood",
+    "lesson_decided": "A person accepted or declined a lesson. Accepting one that was left behind names the entry it reverses",
+    "left_behind": "A person decided a lesson no longer applies, with the reason. A later proposal of the same thing is shown with it",
+    "week_closed": "A person closed one week of a briefcase, a seat's or their own: the ISO week, and a fingerprint of the retro and of the carry forward",
+    "month_checked": "A person ran the monthly check of whether accepted changes held: how many held and how many were corrected again",
     "to_engineering": "A priority item was sent to engineering with its context",
     "from_engineering": "Engineering's status and cost for an item were recorded",
     "stop": "A seat, or every seat, was stopped",

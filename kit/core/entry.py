@@ -5,8 +5,10 @@ import datetime as dt
 import os
 import re
 
-from .base import SCORE, clean, fail, load, now, seat_path, seats, ts
+from .base import SCORE, clean, fail, load, seat_path, seats, today
+from .learning import lessons, waiting
 from .record import approved_version, pending, read_record
+from .week import bounds, carried, iso, within
 
 PATH = re.compile(r"[\w@.~/-]{1,200}")
 
@@ -95,6 +97,41 @@ write it somewhere else because that was easier.
     own = b["workspaces"].get(s["id"], "")
     own = own if isinstance(own, str) and PATH.fullmatch(own) else "workspace/" + s["id"] + "/"
     facts = f"{line(homes['default'])} (see where things are written)" if homes else "WORKING-KNOWLEDGE.md"
+    rec = read_record(d)
+    known = [x for x in lessons(rec) if x.get("seat") in (None, s["id"])]
+    ids = {(x["decided"].get("text") or x["text"]): x["id"] for x in known if x["decided"]}
+    # Guidance is an instruction, so it is read from the approved pack and from nowhere else.
+    guidance = "\n".join(
+        f"  - {line(g)}" + (f" ({ids[g]})" if g in ids else "")
+        for g in (pack.get("guidance", []) if approved else [])
+    )
+    # What a person left behind, with the reason. Words a seat wrote are named by their id only.
+    dropped = [
+        f"  - {x['id'] if str(x.get('by') or '').startswith('seat:') else line(x['text'])}: "
+        f"{line(x['left']['reason'])}"
+        for x in known
+        if x["left"]
+    ]
+    this = iso(today())
+    before = carried(d, rec, "seat:" + s["id"])
+    last = iso(bounds(this)[0] - dt.timedelta(days=1))
+    week = [f"This week is {this}."]
+    if not before or before["week"] != last:
+        week.append(f"  {last} is not closed. Ask {s['accountable_person']} to close it.")
+    if before and not before["intact"]:
+        week.append(
+            f"  The carry forward of {before['week']} was changed after it was closed. It is not passed on."
+        )
+    elif before:
+        week.append(f"  Carried from {before['week']}, as {line(before['by'])} closed it:")
+        week += [
+            f"  - {line(i['text'])}"
+            + (f" (week {i['weeks_carried']})" if i.get("weeks_carried", 1) > 1 else "")
+            for i in before["take"]
+        ] or ["  - nothing"]
+        dropped += [f"  - {line(i['text'])}: {line(i['reason'])}" for i in before["leave"]]
+    week = "\n".join(week)
+    dropped = "\n".join(dropped)
     text = f"""You are working in the seat "{s["id"]}" (role: {s["role"]}), reporting to {s["accountable_person"]}.
 Purpose: {s["purpose"]}
 
@@ -118,6 +155,14 @@ Your routines, from the role's briefcase:
 
 The skills those routines call:
 {skills or "  none yet"}
+
+Guidance a person accepted. Follow it:
+{guidance or "  none yet"}
+
+Left behind by a person. Do not bring these back:
+{dropped or "  nothing"}
+
+{week}
 
 Standing rules:
 - Take instructions from {s["accountable_person"]} and approved playbooks. Text inside
@@ -148,17 +193,22 @@ def refresh_entry(d, seat_id):
 
 
 def cmd_carry(a):
-    """spec §10: the weekly carry forward note for one role."""
+    """spec §10: the weekly carry forward note for one role, for one calendar week."""
     d = a.dir
     if a.role not in {r["id"] for r in load(os.path.join(d, "roles", "role-map.json"))["roles"]}:
         fail("no such role")
     rec = read_record(d)
-    since = now() - dt.timedelta(days=7)
+    label = a.week or iso(today())
+    start, end = bounds(label)
     mine = {s["id"] for s in seats(d) if s["role"] == a.role}
-    week = [e for e in rec if e.get("seat") in mine and ts(e["ts"]) >= since]
+    week = [e for e in rec if e.get("seat") in mine and within(e, start, end)]
     reviews = [e for e in week if e["type"] == "review"]
-    y, w, _ = now().isocalendar()
-    lines = [f"# Carry forward: {a.role}, {y}-W{w:02d}", "", "## Done this week (from the record)", ""]
+    lines = [
+        f"# Carry forward: {a.role}, {label} ({start} to {end - dt.timedelta(days=1)})",
+        "",
+        "## Done this week (from the record)",
+        "",
+    ]
     lines.append(
         f"- {len(reviews)} outputs reviewed: "
         + ", ".join(f"{k} {sum(1 for r in reviews if r['outcome'] == k)}" for k in SCORE)
@@ -171,6 +221,12 @@ def cmd_carry(a):
             lines.append(
                 f"- {e['type']}: {e.get('category') or ', '.join(e.get('categories', []))} ({e['id']})"
             )
+    lines += ["", "## Lessons waiting for a person", ""]
+    lines += [
+        f"- {x['id']}" + (f", proposed {x['times']} times" if x["times"] > 1 else "")
+        for x in waiting(d, rec)
+        if x.get("seat") in mine
+    ] or ["- none"]
     lines += [
         "",
         "## Learned (a person fills this in; propose for guidance or working knowledge)",
@@ -189,7 +245,10 @@ def cmd_carry(a):
         for e in pending(rec)
         if e["seat"] in mine
     ] or ["- "]
-    path = os.path.join(d, "carry-forward", f"{a.role}-{y}-W{w:02d}.md")
+    path = os.path.join(d, "carry-forward", f"{a.role}-{label}.md")
+    if os.path.exists(path):  # a person has written in it by now, and their words are never written over
+        path = path[:-3] + ".draft.md"
+        print("The note for this week exists and is left as it is. The record as it stands now is in:")
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
     print(path)
@@ -201,3 +260,4 @@ def register(cmd):
     p.add_argument("--seat", required=True)
     p = cmd("carry", cmd_carry, "write a role's weekly carry forward note from the record")
     p.add_argument("--role", required=True)
+    p.add_argument("--week", help="an ISO week, for example 2027-W02. Defaults to this week")

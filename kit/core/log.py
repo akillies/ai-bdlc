@@ -6,8 +6,9 @@ import os
 import sys
 
 from .base import DEMOTIONS, SCORE, fail, load, person, seat_path
+from .learning import propose
 from .levels import demote
-from .record import append
+from .record import append, read_record
 
 BY_A_PERSON = ("review", "outcome", "reversal", "measure", "shadow", "incident", "handoff")
 REQUIRED = {
@@ -44,8 +45,16 @@ def cmd_log(a):
             level=lvl,
             model_version=a.model_version,
             item=a.item,
+            reason=a.reason,
             **f,
         )
+        if a.reason and a.outcome != "approved":
+            # A correction teaches the seat by whichever command it is recorded (R-LRN-2).
+            _, repeat = propose(
+                d, read_record(d), a.reason, a.by, seat=a.seat, category=a.category, ref=e["id"]
+            )
+            if repeat:
+                print(repeat, file=sys.stderr)
     elif a.what == "run":
         e = append(
             d,
@@ -191,6 +200,7 @@ def register(cmd):
         "fields",
     ):
         p.add_argument("--" + f)
+    p.add_argument("--reason", help="for review: why the work was corrected. Kept as a proposed lesson")
     p.add_argument("--outcome", choices=list(SCORE))
     for f, t in (
         ("rounds", int),

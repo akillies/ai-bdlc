@@ -14,6 +14,7 @@ from .base import DEMOTIONS, SCORE, clean, fail, load, now, people, person, poli
 from .entry import refresh_entry
 from .extend import core, each
 from .gate import week_tokens
+from .learning import waiting
 from .metering import compute
 from .record import append, level_since, of, read_record, verify_chain
 from .roster import register_flags
@@ -572,6 +573,14 @@ def cmd_watch(a):
                     f"{(now() - ts(k['proposed_on'])).days} days ago and is undecided. "
                     f"Approve it, map it to an existing kind, or decline it"
                 )
+    rec = read_record(d)
+    for x in waiting(d, rec):
+        days = (now() - ts(x["ts"])).days
+        if days > pol["lesson_max_age_days"]:
+            out.append(
+                f"LESSON {x['id']}: proposed {days} days ago and undecided. "
+                f"Tell {x['answers_to'] or 'a listed person'}: accept it, decline it or leave it behind"
+            )
     for fn in each("watch"):
         out += fn(core(), d)
     print("\n".join(out) if out else "nothing to do")

@@ -5,14 +5,187 @@ import collections
 import glob
 import json
 import os
+import re
 
-from .base import clean, fail, load, person, policy, save, seat_path, seat_text, seats, today
+from .base import clean, fail, load, now, person, policy, save, seat_path, seat_text, seats, today
 from .record import append, file_hash, read_record
+
+WORD = re.compile(r"[a-z0-9]+")
+COMMON = frozenset(
+    [
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "by",
+        "for",
+        "from",
+        "in",
+        "is",
+        "it",
+        "of",
+        "on",
+        "or",
+        "that",
+        "the",
+        "this",
+        "to",
+        "with",
+    ]
+)
+ALIKE = 0.6  # the share of words two lessons must have in common to be shown as the same lesson
 
 
 def lessons(rec):
+    """Every lesson, with how it was decided and whether it was left behind. A lesson that repeats one
+    still waiting is decided when that one is."""
     done = {e["ref"]: e for e in rec if e["type"] == "lesson_decided"}
-    return [dict(e, decided=done.get(e["id"])) for e in rec if e["type"] == "lesson"]
+    left = {e["ref"]: e for e in rec if e["type"] == "left_behind"}
+    out = []
+    for e in rec:
+        if e["type"] != "lesson":
+            continue
+        decided = done.get(e["id"])
+        if not decided and e.get("repeats_was") == "proposed":
+            decided = done.get(e.get("repeats"))
+        out.append(dict(e, decided=decided, left=left.get(e["id"])))
+    return out
+
+
+def words(text):
+    return {w for w in WORD.findall(str(text).lower()) if w not in COMMON}
+
+
+def alike(a, b):
+    """Whether two lessons say the same thing, by the words they share. The comparison is plain on
+    purpose: it is shown to a person, who decides, and it never decides anything itself."""
+    x, y = words(a), words(b)
+    if min(len(x), len(y)) < 3:
+        return bool(x) and x == y
+    return len(x & y) / len(x | y) >= ALIKE
+
+
+def earlier(rec, text, seat):
+    """The earlier lesson this text repeats, and how that one stands: left behind, accepted, or still
+    proposed. One left behind is found first, so nothing dropped is relearned by accident."""
+    found = {}
+    for x in lessons(rec):
+        apart = seat is not None and x.get("seat") is not None and x["seat"] != seat
+        if x.get("repeats") or apart:
+            continue
+        state = "left_behind" if x["left"] else (x["decided"] or {}).get("decision", "proposed")
+        if state != "declined" and alike(x["text"], text):
+            found.setdefault(state, x)
+    for state in ("left_behind", "accepted", "proposed"):
+        if state in found:
+            return found[state], state
+    return None, None
+
+
+def propose(d, rec, text, by, seat=None, category=None, ref=None):
+    """Keep a correction as a proposed lesson, whichever command it came through, and say so when it
+    repeats one already known. Returns the entry and a line for the person, or None."""
+    was, state = earlier(rec, text, seat)
+    e = append(
+        d,
+        "lesson",
+        ref=ref,
+        seat=seat,
+        category=category,
+        text=clean(text, 600),
+        by=by,
+        status="proposed",
+        repeats=was["id"] if was else None,
+        repeats_was=state,
+    )
+    said = {
+        "left_behind": "was left behind: {why}. Accepting it now is recorded as a reversal",
+        "accepted": "is already accepted guidance, so that guidance did not hold",
+        "proposed": "is still waiting for a person",
+    }
+    note = None
+    if was:
+        why = clean((was["left"] or {}).get("reason") or "", 200)
+        note = f"{e['id']} repeats {was['id']}, which " + said[state].format(why=why)
+    return e, note
+
+
+def guidance_changed(d, role, by, change, reason):
+    """Change a role's guidance on a person's authority. An approved pack is approved again as changed."""
+    path = os.path.join(d, "roles", str(role) + ".json")
+    if not role or not os.path.exists(path):
+        return
+    pack = load(path)
+    change(pack["guidance"])
+    approved = (pack.get("approval") or {}).get("approved_by")
+    if approved:  # a person's change to an approved pack is an approval of the pack as changed
+        pack["approval"] = {"approved_by": by, "approved_on": today().isoformat(), "reason": reason}
+    save(path, pack)
+    if approved:
+        append(
+            d, "document_approved", doc="role:" + str(role), by=by, file_hash=file_hash(path), reason=reason
+        )
+
+
+def waiting(d, rec, for_=None):
+    """Lessons no person has decided, each once with the times it was proposed, oldest first. With
+    `for_`, only those from seats that answer to one of these people, and those from no seat."""
+    answers_to = {s["id"]: s["accountable_person"] for s in seats(d)}
+    out = []
+    for x in lessons(rec):
+        if x["decided"] or x["left"] or x.get("repeats_was") == "proposed":
+            continue
+        if for_ is not None and x.get("seat") and answers_to.get(x["seat"]) not in for_:
+            continue
+        times = 1 + sum(1 for y in rec if y["type"] == "lesson" and y.get("repeats") == x["id"])
+        out.append(dict(x, times=times, answers_to=answers_to.get(x.get("seat"))))
+    return out
+
+
+def role_of(d, item):
+    sp = seat_path(d, item["seat"]) if item.get("seat") else None
+    return load(sp)["role"] if sp and os.path.exists(sp) else None
+
+
+def leave(d, a, item):
+    """A person decides a lesson no longer applies. It leaves the guidance, and the record keeps the
+    decision and its reason, so a later proposal of the same thing is shown with why it was dropped."""
+    if not a.reason:
+        fail("give --reason: why this no longer applies. A later proposal of the same thing is shown with it")
+    if not item or item["left"]:
+        fail("no such lesson, or it is already left behind")
+    decided = item["decided"]
+    if decided and decided["decision"] != "accepted":
+        fail("that lesson was declined, so it is not in use and there is nothing to leave behind")
+    if not decided:
+        append(d, "lesson_decided", ref=item["id"], decision="declined", by=a.by, role=a.role, text=None)
+    else:
+        text = decided.get("text") or item["text"]
+        guidance_changed(
+            d,
+            decided.get("role") or role_of(d, item),
+            a.by,
+            lambda g: g.remove(text) if text in g else None,
+            "lesson left behind",
+        )
+        with open(os.path.join(d, "WORKING-KNOWLEDGE.md"), "a") as f:
+            f.write(f"- {today()}: no longer applies: {text} ({item['id']}; left behind by {a.by})\n")
+    y, w, _ = now().isocalendar()
+    e = append(
+        d,
+        "left_behind",
+        ref=item["id"],
+        subject="lesson",
+        seat=item.get("seat"),
+        category=item.get("category"),
+        reason=clean(a.reason, 300),
+        by=a.by,
+        week=f"{y}-W{w:02d}",
+    )
+    print(f"{e['id']}: {item['id']} left behind by {a.by}")
 
 
 def cmd_lessons(a):
@@ -24,12 +197,13 @@ def cmd_lessons(a):
     rec = read_record(d)
     if a.action == "list":
         for e in lessons(rec):
-            state = e["decided"]["decision"] if e["decided"] else "proposed"
+            state = "left" if e["left"] else e["decided"]["decision"] if e["decided"] else "proposed"
             who = str(e.get("by") or "")
             body = seat_text(e["text"]) if who.startswith("seat:") else clean(e["text"], 600)
             print(
                 f"  {e['id']}  {state:<9} {clean(e.get('seat') or '', 40):<18} "
                 f"{clean(e.get('category') or '', 40):<22} {body}  (from {clean(who, 60)})"
+                + (f"  repeats {e['repeats']}" if e.get("repeats") else "")
             )
         return
     if a.action == "propose":
@@ -41,44 +215,26 @@ def cmd_lessons(a):
             >= policy(d)["max_open_lessons_per_seat"]
         ):
             fail("this seat already has many lessons waiting for a person. Wait until some are decided")
-        e = append(
-            d, "lesson", seat=a.seat, category=a.category, text=clean(a.text, 600), by=a.by, status="proposed"
-        )
+        e, note = propose(d, rec, a.text, a.by, seat=a.seat, category=a.category)
         print(e["id"])
+        if note:
+            print(note)
         return
-    person(d, a.by, "accept or decline a lesson")
+    person(d, a.by, "accept, decline or leave behind a lesson")
     item = next((e for e in lessons(rec) if e["id"] == a.id), None)
+    if a.action == "leave":
+        return leave(d, a, item)
     if not item or item["decided"]:
         fail("no such open lesson")
+    reverses = None
     if a.action == "accept":
-        seat = (
-            load(seat_path(d, item["seat"]))
-            if item.get("seat") and os.path.exists(seat_path(d, item["seat"]))
-            else None
-        )
-        role = a.role or (seat["role"] if seat else None)
+        if item.get("repeats_was") == "left_behind":
+            reverses = next(
+                (e["id"] for e in rec if e["type"] == "left_behind" and e["ref"] == item["repeats"]), None
+            )
+        role = a.role or role_of(d, item)
         text = a.text or item["text"]
-        path = os.path.join(d, "roles", str(role) + ".json")
-        if role and os.path.exists(path):
-            pack = load(path)
-            pack["guidance"].append(text)
-            approved = (pack.get("approval") or {}).get("approved_by")
-            if approved:  # accepting a lesson into an approved pack is an approval of the pack as changed
-                pack["approval"] = {
-                    "approved_by": a.by,
-                    "approved_on": today().isoformat(),
-                    "reason": "lesson accepted",
-                }
-            save(path, pack)
-            if approved:
-                append(
-                    d,
-                    "document_approved",
-                    doc="role:" + str(role),
-                    by=a.by,
-                    file_hash=file_hash(path),
-                    reason="lesson accepted",
-                )
+        guidance_changed(d, role, a.by, lambda g: g.append(text), "lesson accepted")
         with open(os.path.join(d, "WORKING-KNOWLEDGE.md"), "a") as f:
             f.write(f"- {today()}: {text} (source: {item.get('by')}, {item['id']}; accepted by {a.by})\n")
     e = append(
@@ -89,8 +245,11 @@ def cmd_lessons(a):
         by=a.by,
         role=a.role,
         text=a.text,
+        reverses=reverses,
     )
     print(f"{e['id']}: {a.action} {item['id']}")
+    if reverses:
+        print(f"This reverses {reverses}, where the same lesson was left behind. The reversal is recorded.")
     if a.action == "accept":
         print(
             f"Added to the role's guidance and to WORKING-KNOWLEDGE.md on {a.by}'s authority. The "
@@ -193,6 +352,6 @@ def register(cmd):
     p = cmd(
         "lessons", cmd_lessons, "the feedback loop: corrections become guidance when a person accepts them"
     )
-    p.add_argument("action", choices=["list", "propose", "accept", "decline"])
-    for f in ("id", "by", "text", "seat", "category", "role"):
+    p.add_argument("action", choices=["list", "propose", "accept", "decline", "leave"])
+    for f in ("id", "by", "text", "seat", "category", "role", "reason"):
         p.add_argument("--" + f)

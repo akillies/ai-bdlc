@@ -331,7 +331,9 @@
     "R-LRN-2": {
       "tests": [
         "Flow.test_flow",
-        "Mcp.test_a_working_cycle_over_mcp"
+        "Mcp.test_a_working_cycle_over_mcp",
+        "Week.test_a_logged_correction_waits_in_the_brief_and_is_flagged_when_it_goes_undecided",
+        "Week.test_a_repeat_is_named_and_one_after_acceptance_shows_the_guidance_did_not_hold"
       ]
     },
     "R-MET-1": {
@@ -355,6 +357,28 @@
         "SeatLimits.test_a_seat_cannot_start_itself_or_raise_its_own_budget",
         "SeatLimits.test_a_loop_is_stopped_even_when_each_request_differs",
         "SeatLimits.test_requests_past_the_hourly_limit_leave_one_entry"
+      ]
+    },
+    "R-RHY-1": {
+      "tests": [
+        "Week.test_a_week_is_closed_by_the_seats_person_and_carried_as_closed",
+        "Week.test_the_carry_note_counts_one_calendar_week_and_never_writes_over_a_persons_words"
+      ]
+    },
+    "R-RHY-2": {
+      "tests": [
+        "Week.test_a_week_is_closed_by_the_seats_person_and_carried_as_closed"
+      ]
+    },
+    "R-RHY-3": {
+      "tests": [
+        "Week.test_what_is_left_behind_leaves_the_guidance_and_is_not_relearned_by_accident"
+      ]
+    },
+    "R-RHY-4": {
+      "tests": [
+        "Week.test_a_repeat_is_named_and_one_after_acceptance_shows_the_guidance_did_not_hold",
+        "Week.test_a_persons_week_is_their_own_and_a_roles_week_is_rolled_up_by_work"
       ]
     },
     "R-PPL-1": {

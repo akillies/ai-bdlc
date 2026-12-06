@@ -24,6 +24,7 @@ from . import (
     record,
     roster,
     stop,
+    week,
 )
 from .base import fail, locked
 from .extend import LAYER_COMMANDS, core, each
@@ -46,6 +47,7 @@ MODULES = (
     inventory,
     levers,
     learning,
+    week,
     record,
 )
 

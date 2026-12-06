@@ -56,6 +56,10 @@ DEFAULT_POLICY = {
     "max_pending_per_seat": 5,
     "approval_valid_hours": 72,
     "max_open_lessons_per_seat": 20,
+    "lesson_max_age_days": 7,  # a proposed lesson older than this is flagged until a person decides it
+    "max_carry_items_person": 7,  # what one person carries from one week into the next
+    "max_carry_items_seat": 5,
+    "max_weeks_carried": 3,  # after this an item is done, parked with its reason, or left behind
     "max_open_asks_per_seat": 3,
     "max_requests_per_hour": 120,
     "max_identical_requests_per_hour": 10,  # the same request, again and again: a loop
@@ -85,6 +89,10 @@ STRICTER_IS_HIGHER = (
 STRICTER_IS_LOWER = (
     "approval_valid_hours",
     "max_open_lessons_per_seat",
+    "lesson_max_age_days",
+    "max_carry_items_person",
+    "max_carry_items_seat",
+    "max_weeks_carried",
     "max_open_asks_per_seat",
     "max_requests_per_hour",
     "max_identical_requests_per_hour",

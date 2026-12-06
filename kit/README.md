@@ -191,7 +191,9 @@ Templates for both files are in [templates/](../templates/README.md). People sta
 
 ## The feedback loop
 
-When a person edits, rewrites or rejects a seat's work and says why, or answers a seat's question with a reason, the reason is kept as a proposed lesson. `lessons list` shows what is waiting. `lessons accept` writes it into the role's guidance and the working knowledge file, with its source, and every later run of that role reads it. A seat can propose a lesson and cannot accept one.
+When a person edits, rewrites or rejects a seat's work and says why, or answers a seat's question with a reason, the reason is kept as a proposed lesson. `lessons list` shows what is waiting. `lessons accept` writes it into the role's guidance and the working knowledge file, with its source, and every later run of that role reads it. A seat can propose a lesson and cannot accept one. A correction recorded with `log review --reason` is kept the same way. Lessons that wait are listed in the accountable person's `brief`, and `watch` flags one that has waited more than a week. A proposal that repeats an earlier lesson says so: if the earlier one was accepted, the guidance did not hold. `lessons leave --id ID --reason WHY` records that a lesson no longer applies. It leaves the guidance, the seat is told not to bring it back, and a later proposal of the same thing is shown with the reason.
+
+**The week.** A week belongs to one briefcase, a seat's or a person's, and is an ISO calendar week. `week draft --briefcase seat:finance-seat --by NAME` writes a retro (keep, change, correct) and a carry forward from the record, and never writes over one that exists. `week close` records the close with a digest of both, after checking the carry forward against its cap and against the number of weeks an item may be carried. The seat's entry file then shows what was carried, as closed, and says when the week before is not closed. A carry forward changed after its close is passed to nobody. A person's week is their own: only they close it, the files may be kept outside the folder with `--retro` and `--carry`, and the record holds digests only. `week show --role ROLE` rolls a role's week up by routine, item and lesson, never by person. `week month --by NAME` reports whether each lesson accepted that month was corrected again.
 
 ## Levers
 
@@ -236,7 +238,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 | Direction | `position`, `plan`, `checkpoint`, `allocate`, `signal`, `experiment`, `close-forecast`, `owns` |
 | The gate | `gate`, `act`, `brief`, `approve`, `ask`, `answer` |
 | Evidence and levels | `bakeoff` (check or prove a skill on real tasks when the model changes; a rewrite takes its place only by winning a paired test; `--export` writes the cases out for an evaluation tool), `log`, `eval`, `trust`, `promote`, `demote`, `watch`, `ack` |
-| Learning | `lessons`, `carry`, `mine` |
+| Learning | `lessons`, `carry`, `week`, `mine` |
 | Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality` |
 | The record | `verify`, `anchor`, `migrate`, `erase` (the decider removes the text of one entry; the record still verifies) |
 | Extending | `layers` |

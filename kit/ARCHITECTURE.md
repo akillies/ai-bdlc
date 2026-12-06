@@ -65,6 +65,7 @@ The MCP server and the adapters run the command line as a separate process. They
 | `inventory` | How much of the business is written, tested and portable; a skill's benchmark and its bake off | §7 |
 | `stats` | The interval on a rate, the exact paired test, the correction for several comparisons, the interval on a paired difference | §7, §8 |
 | `entry` | The entry file a harness reads for a seat; the weekly carry forward note | §10 |
+| `week` | The week of a briefcase: draft, close and open; a role's week rolled up by work; the monthly check | §11.1 |
 | `engineering` | The handover to and from engineering | §13, [bridge](../spec/ai-sdlc-bridge.md) |
 | `cli` | Assembles the command line from each module and each layer | |
 

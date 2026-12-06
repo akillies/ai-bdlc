@@ -24,6 +24,7 @@ from .base import (
     seat_path,
     ts,
 )
+from .learning import propose
 from .record import (
     append,
     pending,
@@ -589,15 +590,11 @@ def cmd_answer(a):
         fail("no such open ask")
     e = append(d, "answer", ref=a.id, seat=item["seat"], by=a.by, answer=a.answer, reason=a.reason)
     if a.reason:  # a recurring answer becomes guidance, so the question is not asked twice (spec §11)
-        append(
-            d,
-            "lesson",
-            ref=e["id"],
-            seat=item["seat"],
-            text=f"{item['question']} Answer: {a.answer}. {a.reason}",
-            by=a.by,
-            status="proposed",
+        _, repeat = propose(
+            d, rec, f"{item['question']} Answer: {a.answer}. {a.reason}", a.by, seat=item["seat"], ref=e["id"]
         )
+        if repeat:
+            print(repeat)
     print(f"{e['id']}: answered {a.id}")
 
 
