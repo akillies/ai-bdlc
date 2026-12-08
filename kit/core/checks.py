@@ -7,6 +7,7 @@ import sys
 
 from .base import SPEC_VERSION, load, looser, people, policy, seat_path
 from .extend import core, each
+from .gate import reach_of
 from .ranking import WEIGHTS, confirmations, confirmed, known
 from .record import read_record, recorded_levels, unchanged_since, verify_chain
 from .schemas import validate_file
@@ -276,9 +277,10 @@ def check_actions(d, errs):
         for x in catalogue["actions"]:
             if x["category"] not in cats:
                 errs.append(f"actions/{sid}.json: '{x['name']}' names a category the seat does not have")
-            if x.get("correctable") and x["reach"] != "one_client":
+            if x.get("correctable") and reach_of(x["reach"]) != "one_party":
                 errs.append(
-                    f"actions/{sid}.json: '{x['name']}' is marked correctable but does not go to one client"
+                    f"actions/{sid}.json: '{x['name']}' is marked correctable but does not go to one "
+                    "outside party"
                 )
 
 

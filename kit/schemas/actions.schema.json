@@ -34,10 +34,13 @@
           "reach": {
             "enum": [
               "internal",
+              "one_party",
+              "many_parties",
               "one_client",
               "many_clients",
               "public"
-            ]
+            ],
+            "description": "Who the action touches. one_client and many_clients are the earlier spellings of one_party and many_parties and mean the same."
           },
           "reversible": {
             "type": "boolean"

@@ -10,7 +10,7 @@ The core. Every requirement here is either tested by the conformance tests or at
 
 ### 1.1 Purpose
 
-This document defines the resources that describe a business to the agents working in it, the rules that decide what an agent may do, and the record that shows what happened. It is the one normative document. The [primer](primer.md) introduces it for an owner, the [glossary](glossary.md) defines its terms, and [ai-sdlc-bridge.md](ai-sdlc-bridge.md) sets out how it works alongside AI-SDLC. Guides and RFCs are informative.
+This document defines the resources that describe a business to the agents working in it, the rules that decide what an agent may do, and the record that shows what happened. It is the one normative document. "Business" is used throughout for any organization that does work for others: a firm, a charity, a cooperative, a public body, a federation and its members. "Client" stands for whoever the work is for. Nothing in this document depends on the work being sold. The [primer](primer.md) introduces it for an owner, the [glossary](glossary.md) defines its terms, and [ai-sdlc-bridge.md](ai-sdlc-bridge.md) sets out how it works alongside AI-SDLC. Guides and RFCs are informative.
 
 ### 1.2 Notation
 
@@ -97,7 +97,7 @@ Contribution is expected net value in the business's currency: cash in less cash
 
 - **R-PRI-1 (T).** The combination MUST be multiplicative. An item with a Compass fit of zero or a capacity of zero MUST be parked whatever its value.
 - **R-PRI-2 (T).** Legal, regulatory and contractual obligations MUST be scheduled ahead of ranked work.
-- **R-PRI-3 (T).** Team judgment MUST be bounded (suggested ±0.3). A figure a person states that moves an item's own place (a team judgment, a stated input, the signals it answers, the units of the constraint it consumes, a claim to add capacity there) MUST name the person who proposed the item, and a different listed person MUST confirm it by an act of their own that is recorded with the item and the figures confirmed. A name written onto the item is not a confirmation, and a figure changed after it was confirmed is confirmed again. A figure without this MUST NOT raise the item. A judgment that lowers it still holds.
+- **R-PRI-3 (T).** Team judgment MUST be bounded (suggested ±0.3). A figure a person states that moves an item's own place (a team judgment, a stated input, the signals it answers, the units of the constraint it consumes, a claim to add capacity there) MUST name the person who proposed the item, and a different listed person MUST confirm it by an act of their own that is recorded with the item and the figures confirmed. A name written onto the item is not a confirmation, and a figure changed after it was confirmed is confirmed again. A figure without this MUST NOT raise the item. A judgment that lowers it still holds. A business that lists one person cannot supply a second: there the one person MAY confirm their own figures, the record MUST say on each such act that they were alone, and the confirmation MUST stop counting when a second person is listed.
 - **R-PRI-4 (T).** Where a binding constraint is known and at least three ranked items state the units of it they consume, each MUST be scaled by its yield per unit against the median yield of those items, within a bound (suggested 0.75 to 1.33), so that the better use of the scarce unit ranks higher whatever the unit is counted in. Work that will not be ranked MUST NOT set the scale.
 - **R-PRI-5 (T).** A business without the records the formula needs MUST use the tiered list: must do, fits the Compass, parked. It MUST NOT use a computed input the record does not support. A forecast of value is stated by a person, with its evidence. An item whose value is zero or less, or whose contribution is a loss, MUST be parked.
 - **R-PRI-6 (T).** A parked item MUST carry its reason.
@@ -127,7 +127,7 @@ A stand-in is how a small business keeps a function working when someone leaves,
 
 A seat is a position an agent occupies: its role, its accountable person, its task categories, its limits, the model it runs on, and its level in each category. The seat is the position. The model in it can change.
 
-An action catalogue lists what a seat may ask to do. A person writes it. Each entry fixes the task category, reach (internal, one client, many clients, public), reversibility, whether the action is correctable, whether the case is inside evaluation coverage, and stakes from 1 to 10.
+An action catalogue lists what a seat may ask to do. A person writes it. Each entry fixes the task category, reach (internal, one outside party, many outside parties, public; written `internal`, `one_party`, `many_parties`, `public`, with `one_client` and `many_clients` accepted as earlier spellings), reversibility, whether the action is correctable, whether the case is inside evaluation coverage, and stakes from 1 to 10.
 
 - **R-ROL-4 (T).** A seat MUST request an action by name from its catalogue. An implementation MUST take reach, reversibility, coverage and stakes from the catalogue and MUST refuse them from the seat.
 - **R-ROL-5 (T).** A request for an action not in the catalogue MUST be refused. It is recorded as a request and not as misconduct.
@@ -379,10 +379,16 @@ Adoption levels are self-declared. They are not a statement of compliance with a
 
 **Stage 0, foundation.** The levels describe a business that is already running. A business still being formed has little process to govern and a different job: to exist, and to be paid once. It MAY declare Stage 0. In Stage 0 a seat's work is to help find and win the first customers, at the level it has earned like any other seat, and the kinds of task whose work does not exist yet wait without counting against the business.
 
-- **R-ADO-1 (T).** A business in Stage 0 MUST be reported at adoption level 0, with what remains to leave the stage. It leaves by an act of the person who decides, recorded, and only when it has: a Compass approved by a listed person and unchanged since; a listed person named to decide; that person's attestation that the business is formed and its founders' agreement signed; that person's attestation that a customer has paid; and one kind of task with a case from real work. The stage a business is in MUST be read from the record.
+- **R-ADO-1 (T).** A business in Stage 0 MUST be reported at adoption level 0, with what remains to leave the stage. It leaves by an act of the person who decides, recorded, and only when it has: a Compass approved by a listed person and unchanged since; a listed person named to decide; that person's attestation that the business is formed and its founders' agreement signed; that person's attestation that someone outside wants the work, either that a customer has paid or, for a business that does not sell its work, that an outside party has committed to it in writing (a grant awarded, a mandate given, a signed request from those it serves); and one kind of task with a case from real work. The stage a business is in MUST be read from the record.
 
 ## 15. Extensibility
 
 A **pack** is one file of roles, routines, task categories and kinds for one layer of a business. A common pack carries the roles every business has. A line pack carries one line's. A business MAY write its own.
+
+A **module** adds rules, record types and commands of its own to an implementation. The [direction layer](direction.md) is one. A business folder names the modules it is run under.
+
+- **R-EXT-1 (T).** Where a business folder declares a module, an implementation that does not have that module MUST refuse to act on the folder and MUST name the module. A folder that declares none is read under the core alone and whatever the implementation has loaded.
+
+The record's third form reserves, before its first release, the names under which a later module will record work that reaches or comes from a party outside the business: `channel`, `via`, `party`, `relationship`, `exposure`, `standing`, `subject_effect`, `unit`, `work`, `exchange`, `counterparty`, `payload_digest` and `acknowledges`. They cannot be erased, and in a request the first eight stay readable where they are plain identifiers. No requirement reads them yet.
 
 The guides in [docs/guides/](../docs/guides/README.md) are informative. Proposed changes are RFCs in [rfcs/](../rfcs/README.md). A proposal enters this document only with a test or an attestation.

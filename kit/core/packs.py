@@ -19,6 +19,7 @@ from .base import (
     seats,
     today,
 )
+from .extend import LAYERS
 from .record import append, read_record, record_path, recorded_levels
 from .schemas import validate_file
 
@@ -46,7 +47,7 @@ def cmd_init(a):
     ):
         os.makedirs(os.path.join(d, sub))
     open(record_path(d), "w").close()
-    mark = {"specification": SPEC_VERSION, "created": started}
+    mark = {"specification": SPEC_VERSION, "created": started, "modules": [m.LAYER for m in LAYERS]}
     if a.foundation:
         mark["stage"] = "foundation"  # a business still being formed (spec §14.2)
     save(os.path.join(d, "bdlc.json"), mark)
@@ -204,7 +205,7 @@ def seat_actions(categories, info):
                     "name": "send-" + c,
                     "description": f"Send one {c} item to one existing client or contact",
                     "category": c,
-                    "reach": "one_client",
+                    "reach": "one_party",
                     "reversible": False,
                     "correctable": False,
                     "in_coverage": False,

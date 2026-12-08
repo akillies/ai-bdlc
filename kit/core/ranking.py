@@ -41,7 +41,17 @@ def confirmed(d, item, names=None, scores=None):
     names = known(d) if names is None else names
     scores = confirmations(d) if scores is None else scores
     who, by = item.get("proposed_by"), item.get("scored_by")
-    return who in names and by in names and who != by and scores.get(item.get("id")) == (by, figures(item))
+    if who not in names or by not in names or scores.get(item.get("id")) != (by, figures(item)):
+        return False
+    return who != by or alone(d) == who
+
+
+def alone(d):
+    """The one listed person of a business that lists one, or None. A rule that asks for two different
+    people cannot be met by one. Such a business is exempt while it lists one person, the record says
+    so on each act, and the exemption ends the day a second person is listed."""
+    listed = list(people(d))
+    return listed[0] if len(listed) == 1 else None
 
 
 def cmd_score(a):
@@ -56,15 +66,22 @@ def cmd_score(a):
     )
     if item.get("proposed_by") not in people(d):
         fail("the item must first name the listed person who proposed it (proposed_by)")
-    if item["proposed_by"] == a.by:
+    solo = alone(d) == a.by
+    if item["proposed_by"] == a.by and not solo:
         fail("the figures on an item are confirmed by someone other than the person who proposed it")
     stated = [k for k in WEIGHTS if item.get(k)]
     if not stated:
         fail("this item states no figure that needs a second person")
     item["scored_by"] = a.by
     save(path, pri)
-    e = append(d, "scored", item=item["id"], by=a.by, figures=figures(item), stated=stated)
+    said = {"alone": True} if item["proposed_by"] == a.by else {}
+    e = append(d, "scored", item=item["id"], by=a.by, figures=figures(item), stated=stated, **said)
     print(f"{e['id']}: {a.by} confirmed {', '.join(stated)} on {item['id']}")
+    if said:
+        print(
+            "Recorded as confirmed alone: this business lists one person. The confirmation stops "
+            "counting when a second person is listed, and is then given by them."
+        )
     print("The list changed, so it waits for its weekly review again.")
 
 

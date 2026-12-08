@@ -9,7 +9,7 @@ import secrets
 
 from .base import SCORE, clean, fail, load, now, people, person, policy, seat_path, seat_text, today, ts
 from .extend import core, each
-from .gate import acting_for, edited_hash, open_asks
+from .gate import acting_for, edited_hash, open_asks, reach_of
 from .learning import propose, waiting
 from .record import append, pending, read_record
 
@@ -22,10 +22,10 @@ def waited(e):
 def risk_line(req):
     reach = {
         "internal": "stays inside the business",
-        "one_client": "goes to one client",
-        "many_clients": "goes to many clients",
+        "one_party": "goes to one outside party",
+        "many_parties": "goes to many outside parties",
         "public": "is public",
-    }.get(req.get("reach"), "its reach was not stated, so it is treated as public")
+    }.get(reach_of(req.get("reach")), "its reach was not stated, so it is treated as public")
     undo = "can be undone" if req.get("reversible") is True else "cannot be undone"
     fix = "; a wrong one can be put right with a follow-up" if req.get("correctable") is True else ""
     given = req.get("stakes")

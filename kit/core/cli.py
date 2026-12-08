@@ -83,6 +83,13 @@ def main():
             return
         if not any(os.path.exists(os.path.join(a.dir, f)) for f in ("bdlc.json", "COMPASS.json")):
             fail(f"'{a.dir}' is not a business folder. Check the name, or create one with `init`")
+        if a.cmd != "layers" and extend.lacking(a.dir):
+            fail(
+                "this folder declares a module this kit does not have: "
+                + ", ".join(extend.lacking(a.dir))
+                + ". The module carries rules the folder's people agreed to, so nothing is done without "
+                "it. Install the module, or run a kit that has it (`layers` lists what this one has)"
+            )
         actor = os.environ.get("BDLC_ACTOR", "")
         if actor.startswith("seat:") and getattr(a, "seat", None) not in (None, actor[5:]):
             fail("a seat speaks for itself only, and this names another seat")

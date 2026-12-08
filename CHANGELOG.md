@@ -4,6 +4,11 @@ Changes to the specification. Changes to normative requirements are listed first
 
 ## Unreleased
 
+- For any organization. The specification states that "business" means any organization that does work for others, and nothing depends on the work being sold. A business that does not sell its work leaves Stage 0 on a written commitment from an outside party (`attest first-commitment`) in place of a first payment (R-ADO-1, widened).
+- Reach is written `one_party` and `many_parties`. `one_client` and `many_clients` are still accepted and mean the same.
+- A business that lists one person confirms its own stated figures, the record says on each act that the person was alone, and the confirmation stops counting when a second person is listed (R-PRI-3, widened).
+- A business folder declares its modules in `bdlc.json`, and a kit that lacks one refuses the folder and names it (R-EXT-1, new). Effect on conformance: one requirement added.
+- The record's third form, not yet released, reserves thirteen names for work that reaches or comes from a party outside the business. No rule reads them yet.
 - Skill fill. `briefcase --suggest` lists the skills on offer that a role does not hold, from the shared skills and the kit's packs, and `briefcase --add` puts one in the role's briefcase, where it waits for the pack to be approved again. A seat cannot add one (R-ROL-8, strengthened).
 - A skill may state the size of model it needs and the model version it was last proved on. A skill proved on another model than the one in use is reported each week.
 - A skill may have a benchmark of real tasks with known good answers. It is reported as due for a bake off whenever the model changes, and a bake off scores the skill in use against any rewrite on every case and names the one that did best (R-EVL-6, strengthened; `bakeoff`).

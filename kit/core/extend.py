@@ -37,6 +37,21 @@ def load_layers():
 LAYERS = load_layers()
 
 
+def lacking(d):
+    """The modules a folder declares that this kit has not loaded. A folder made by an earlier kit
+    declares none, and is read as before. A declared module adds rules, so a kit without it would run
+    the folder under fewer rules than its people agreed to. That is refused, never worked around."""
+    mark = os.path.join(d, "bdlc.json")
+    if not os.path.exists(mark):
+        return []
+    with open(mark) as f:
+        declared = json.load(f).get("modules") or []
+    if not isinstance(declared, list):
+        return ["(the list in bdlc.json is not a list)"]
+    have = {m.LAYER for m in LAYERS}
+    return [str(m) for m in declared if m not in have]
+
+
 def core():
     return sys.modules[__package__]
 

@@ -59,6 +59,6 @@ Anything else on the object is internal and may move.
 
 ## What is stable
 
-Within a major version: the file schemas in `kit/schemas/`, the format of record entries, the names and arguments of commands and MCP tools, and the layer functions above. Text printed for people may change. A business folder states the specification it was made under in `bdlc.json`, and `migrate` brings an older folder forward.
+Within a major version: the file schemas in `kit/schemas/`, the format of record entries, the names and arguments of commands and MCP tools, and the layer functions above. Text printed for people may change. A business folder states the specification it was made under in `bdlc.json`, with the modules it is run under (`modules`, a list of layer names; `init` writes the layers loaded at the time). A kit that lacks a declared module refuses the folder and names it. A folder from an earlier kit declares none and is read as before. `migrate` brings an older folder forward.
 
 See [RFC-0014](../rfcs/RFC-0014-kit-architecture-and-contracts.md) for what is still to do.

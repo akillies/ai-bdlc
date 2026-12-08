@@ -264,6 +264,7 @@ class EveryRequirementIsTestedOrAttested(Base):
         import test_direction
         import test_record_form
         import test_safeguards
+        import test_seams
         import test_week
 
         mods = (
@@ -271,6 +272,7 @@ class EveryRequirementIsTestedOrAttested(Base):
             test_direction,
             test_record_form,
             test_safeguards,
+            test_seams,
             test_week,
             sys.modules[__name__],
         )

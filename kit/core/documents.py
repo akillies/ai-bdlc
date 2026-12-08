@@ -303,7 +303,14 @@ ATTESTATIONS = {
 FOUNDING = {
     "formed": "The business is formed and the agreement between its founders is signed",
     "first-revenue": "A customer has paid for work, and the money has been received",
+    "first-commitment": (
+        "A party outside the organization has committed to the work in writing: a grant awarded, a "
+        "mandate given, or a signed request from those it serves"
+    ),
 }
+# Someone outside wants the work. One of these shows it: the first for an organization that sells its
+# work, the second for one that does not.
+DEMAND = ("first-revenue", "first-commitment")
 
 
 PRACTICES = {

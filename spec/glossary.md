@@ -57,7 +57,7 @@ Definitions of the terms the core documents use. Terms used only in a guide or a
 | **Company memory** (knowledge store) | The durable store of the Compass, the decision record, playbooks and business facts, with human approval for anything treated as settled. |
 | **Playbook** | A written, reusable way of doing a whole task that an agent or a person can follow. A skill is a smaller step that several routines share. |
 | **Shadow mode** | An agent performs a task on live inputs without acting, and its outputs are compared with what people did. The primary evidence for granting autonomy. |
-| **Reversibility and reach** | How cleanly an action can be undone, and how far it travels (internal, one client, many clients, public). Sets which actions may run on silent consent. |
+| **Reversibility and reach** | How cleanly an action can be undone, and how far it travels (internal, one outside party, many outside parties, public). Sets which actions may run on silent consent. |
 | **Parked list** | Work blocked by a zero on Compass fit or capacity, kept visible with a reason and a re-check date. |
 | **Qualified person** | A person with the licence, registration or independence a regulation requires for a sign-off. |
 | **Stages** | See it, Record it, Write it down, Hand it off, Offer it, Improve it. See [pathway.md](../docs/guides/pathway.md). |

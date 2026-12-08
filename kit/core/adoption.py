@@ -8,7 +8,7 @@ import os
 
 from .base import KIT, SPEC_VERSION, fail, load, now, person, policy, save, seats, today, ts
 from .checks import validate
-from .documents import ATTESTATIONS, FOUNDING
+from .documents import ATTESTATIONS, DEMAND, FOUNDING
 from .inventory import skills_due
 from .metering import compute
 from .record import append, of, read_record, record_types, recorded_limits, unchanged_since, verify_chain
@@ -104,8 +104,14 @@ def founding(d, comp, rm, names, rec):
     out += [
         f"{decider or 'the decider'} has not attested '{k}': {text} (see `attest`)"
         for k, text in FOUNDING.items()
-        if k not in attested
+        if k not in attested and k not in DEMAND
     ]
+    if not attested & set(DEMAND):
+        out.append(
+            f"{decider or 'the decider'} has not attested that someone outside wants the work: "
+            + ", or ".join(f"'{k}' ({FOUNDING[k]})" for k in DEMAND)
+            + " (see `attest`)"
+        )
     real = False
     for p in sorted(glob.glob(os.path.join(d, "evaluations", "*.json"))):
         cases = load(p).get("cases", [])

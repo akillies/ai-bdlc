@@ -6,7 +6,8 @@
     "R-ADO-1": {
       "tests": [
         "Foundation.test_a_business_being_formed_starts_at_stage_zero_and_leaves_by_the_decider",
-        "WhatWasSigned.test_stage_zero_is_left_only_by_meeting_it"
+        "WhatWasSigned.test_stage_zero_is_left_only_by_meeting_it",
+        "Seams.test_an_organization_that_does_not_sell_leaves_stage_zero_on_a_written_commitment"
       ]
     },
     "R-AUT-1": {
@@ -262,6 +263,11 @@
         "Direction.test_new_money_or_compute_is_proposed_by_share_and_decided_by_a_person"
       ]
     },
+    "R-EXT-1": {
+      "tests": [
+        "Seams.test_a_folder_that_declares_a_module_the_kit_lacks_is_refused"
+      ]
+    },
     "R-EVL-1": {
       "tests": [
         "Behaviour.test_an_evaluation_set_needs_a_boundary_case_a_must_never_fail_and_held_back_cases"
@@ -414,7 +420,8 @@
     },
     "R-PRI-3": {
       "tests": [
-        "Behaviour.test_priority_inputs_are_bounded_and_not_self_scored"
+        "Behaviour.test_priority_inputs_are_bounded_and_not_self_scored",
+        "Seams.test_one_person_confirms_their_own_figures_on_the_record_until_a_second_is_listed"
       ]
     },
     "R-PRI-4": {

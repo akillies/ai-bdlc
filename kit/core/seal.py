@@ -91,6 +91,28 @@ KEPT_2 = frozenset(
 )
 KEPT = KEPT_2 | {"to", "on_behalf_of", "bench_hash", "skill_hash", "set_sha", "set_hash", "runs_in"}
 KEPT = KEPT | {"retro_hash", "carry_hash", "week", "briefcase", "repeats", "reverses"}
+# Reserved before form 3 is first released, for work that reaches or comes from a party outside the
+# organization: who it was, under which relationship, through which door, what kind of answer it was,
+# and the receipt two records hold of one exchange. No rule reads them yet. They are named now because
+# naming one later would change which entries verify, and that is a new form.
+RESERVED = frozenset(
+    (
+        "channel",
+        "via",
+        "party",
+        "relationship",
+        "exposure",
+        "standing",
+        "subject_effect",
+        "unit",
+        "work",
+        "exchange",
+        "counterparty",
+        "payload_digest",
+        "acknowledges",
+    )
+)
+KEPT = KEPT | RESERVED
 # In form 2 these two were unsalted digests of text, so there they go when the text goes.
 KEPT_2 = KEPT_2 - {"request_hash", "edited_action_hash"}
 # A digest is only as hard to guess as its salt. When a field is erased, the salt field beside it goes too.
@@ -114,11 +136,37 @@ REQUEST_FIELDS = frozenset(
         "data_beyond_need",
         "data_class",
         "tokens",
+        # reserved with the names above: a request may state them, and the kit keeps them readable
+        "channel",
+        "via",
+        "party",
+        "relationship",
+        "exposure",
+        "standing",
+        "subject_effect",
+        "unit",
     )
 )
 # Form 3. Request text the kit computes from. It stays readable after an erasure when it is a plain
 # token (an identifier), and is digested like any other text when it is not.
-READ = frozenset(("seat", "category", "action", "reach", "kind", "data_class"))
+READ = frozenset(
+    (
+        "seat",
+        "category",
+        "action",
+        "reach",
+        "kind",
+        "data_class",
+        "channel",
+        "via",
+        "party",
+        "relationship",
+        "exposure",
+        "standing",
+        "subject_effect",
+        "unit",
+    )
+)
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 PLAIN_KEY = re.compile(r"[a-z0-9][a-z0-9_.-]{0,47}")
 

@@ -63,7 +63,16 @@ def week_spend(rec, seat):
     )
 
 
-REACH = ("internal", "one_client", "many_clients", "public")
+REACH = ("internal", "one_party", "many_parties", "public")
+# The names the first releases used. A client is one kind of outside party; a member, a resident, a
+# partner and a funder are others. Both spellings are accepted and mean the same.
+REACH_WAS = {"one_client": "one_party", "many_clients": "many_parties"}
+
+
+def reach_of(value):
+    """A stated reach in its current spelling, or None when it is not a reach."""
+    value = REACH_WAS.get(value, value) if isinstance(value, str) else None
+    return value if value in REACH else None
 
 
 def decide(d, req, as_if_stopped=()):
@@ -112,10 +121,10 @@ def decide(d, req, as_if_stopped=()):
 def cautious(req):
     """What a request says about itself, with anything missing read as the most cautious value: reach
     is public unless stated, and nothing is reversible or correctable unless it says so. Only an
-    action that goes to one client can be put right with a follow-up."""
-    reach = req.get("reach") if req.get("reach") in REACH else "public"
+    action that goes to one outside party can be put right with a follow-up."""
+    reach = reach_of(req.get("reach")) or "public"
     reversible = req.get("reversible") is True
-    correctable = req.get("correctable") is True and reach == "one_client"
+    correctable = req.get("correctable") is True and reach == "one_party"
     return reach, reversible, correctable
 
 
