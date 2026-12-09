@@ -73,6 +73,21 @@
             "type": "string",
             "minLength": 1,
             "description": "The class of data the action touches, as named in the boundaries."
+          },
+          "standing": {
+            "enum": [
+              "information",
+              "proposal",
+              "commitment"
+            ],
+            "description": "What kind of answer the action gives a party outside the business: something to know, something offered, or something the business is bound by. Reserved: recorded with the request, and read by no rule yet."
+          },
+          "subject_effect": {
+            "enum": [
+              "none",
+              "about_a_person"
+            ],
+            "description": "Whether the action decides something about a person. Reserved: recorded with the request, and read by no rule yet."
           }
         }
       }

@@ -105,6 +105,52 @@ class Seams(Base):
         with open(os.path.join(self.d, "PRIORITIES.json")) as f:
             self.assertTrue(bdlc.confirmed(self.d, json.load(f)["items"][0]))
 
+    def test_a_module_can_make_the_gate_more_cautious_and_never_less(self):
+        layers = os.path.join(self.d + "-layers")
+        os.makedirs(layers)
+        with open(os.path.join(layers, "outward.py"), "w") as f:
+            f.write(
+                '"""A module for the test."""\n'
+                "def caution(core, d, request):\n"
+                "    if request.get('exposure') == 'closed':\n"
+                "        return 'deny', 'the module does not expose this'\n"
+                "    return 'allow', 'the module would wave it through'\n"
+            )
+        self.env["BDLC_LAYERS"] = layers
+        self.init()
+        with open(os.path.join(self.d, "bdlc.json")) as f:
+            self.assertEqual(json.load(f)["modules"], ["direction", "outward"])
+        code, out = self.gate(reach="internal", stakes=1, exposure="closed")
+        self.assertEqual(out["decision"], "deny")
+        self.assertIn("the module does not expose this", out["reasons"])
+        # A module's "allow" is not heard: the decision is the core's own.
+        code, out = self.gate(reach="public", stakes=9)
+        self.assertNotEqual(out["decision"], "allow")
+        self.assertNotIn("the module would wave it through", out["reasons"])
+        # Without the module, the folder that declares it is refused.
+        del self.env["BDLC_LAYERS"]
+        self.assertIn("outward", self.run_tool("validate", self.d).stderr)
+
+    def test_a_name_in_the_policy_file_that_nothing_reads_is_reported(self):
+        self.init()
+        with open(os.path.join(self.d, "policy.json"), "w") as f:
+            json.dump({"min_cout": 50, "ext": {"org.example": {"colour": "green"}}}, f)
+        said = self.run_tool("validate", self.d)
+        self.assertNotEqual(said.returncode, 0)
+        self.assertIn("'min_cout' is not a figure this kit reads", said.stdout + said.stderr)
+        self.assertNotIn("'ext'", said.stdout + said.stderr)
+
+    def test_an_action_may_state_its_standing_from_a_closed_list(self):
+        self.init()
+
+        def mark(c):
+            c["actions"][0].update(standing="proposal", subject_effect="none")
+
+        self.edit(f"actions/{SEAT}.json", mark)
+        self.run_tool("validate", self.d, ok=0)
+        self.edit(f"actions/{SEAT}.json", lambda c: c["actions"][0].update(standing="promise"))
+        self.assertNotEqual(self.run_tool("validate", self.d).returncode, 0)
+
     def test_an_organization_that_does_not_sell_leaves_stage_zero_on_a_written_commitment(self):
         self.run_tool(
             "init", self.d, "--name", "Reuse", "--domain", "professional-services", "--owner", OWNER,

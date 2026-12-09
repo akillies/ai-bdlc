@@ -21,6 +21,7 @@ Copy `layers/_template.py`, rename it without the underscore, and keep the funct
 | `register(core, cmd)` | The kit starts | Nothing. Adds commands |
 | `validate(core, d, errs)` | `validate`, `conformance`, and before a document is saved | Nothing. Appends problems to `errs` |
 | `watch(core, d)` | The scheduled check | Flags, as sentences |
+| `caution(core, d, request)` | The gate decides on a request | Nothing, or a decision and a reason: `deny`, `person_does`, `person_leads` or `needs_approval`. It can make the gate more cautious and never less |
 | `score(core, d, item)` | Each item is ranked | A multiplier, and the inputs it covers with where each came from |
 | `order(core, d, first, ranked, parked)` | After ranking | The three lists, reordered |
 | `brief(core, d, people)` | A person's brief | Lines to add |

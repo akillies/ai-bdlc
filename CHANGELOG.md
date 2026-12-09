@@ -8,6 +8,9 @@ Changes to the specification. Changes to normative requirements are listed first
 - Reach is written `one_party` and `many_parties`. `one_client` and `many_clients` are still accepted and mean the same.
 - A business that lists one person confirms its own stated figures, the record says on each act that the person was alone, and the confirmation stops counting when a second person is listed (R-PRI-3, widened).
 - A business folder declares its modules in `bdlc.json`, and a kit that lacks one refuses the folder and names it (R-EXT-1, new). Effect on conformance: one requirement added.
+- A module may make the gate more cautious about a request and never less (R-EXT-2, new; the `caution` function of a layer). Effect on conformance: one requirement added.
+- `validate` reports a name in `policy.json` that the kit does not read, so a misspelt figure no longer looks set. A value of the business's own goes under `ext`.
+- An action may state its `standing` and `subject_effect` from closed lists. They are recorded and read by no rule yet.
 - The record's third form, not yet released, reserves thirteen names for work that reaches or comes from a party outside the business. No rule reads them yet.
 - Skill fill. `briefcase --suggest` lists the skills on offer that a role does not hold, from the shared skills and the kit's packs, and `briefcase --add` puts one in the role's briefcase, where it waits for the pack to be approved again. A seat cannot add one (R-ROL-8, strengthened).
 - A skill may state the size of model it needs and the model version it was last proved on. A skill proved on another model than the one in use is reported each week.

@@ -268,6 +268,11 @@
         "Seams.test_a_folder_that_declares_a_module_the_kit_lacks_is_refused"
       ]
     },
+    "R-EXT-2": {
+      "tests": [
+        "Seams.test_a_module_can_make_the_gate_more_cautious_and_never_less"
+      ]
+    },
     "R-EVL-1": {
       "tests": [
         "Behaviour.test_an_evaluation_set_needs_a_boundary_case_a_must_never_fail_and_held_back_cases"

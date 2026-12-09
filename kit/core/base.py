@@ -267,6 +267,20 @@ def policy(d):
     return p
 
 
+def unread(d):
+    """The names in policy.json that the kit does not read. A misspelt figure would otherwise look set
+    and change nothing. A value of the business's own goes under `ext`, which no rule reads."""
+    path = os.path.join(d, "policy.json")
+    try:
+        stated = load(path) if os.path.exists(path) else {}
+    except (OSError, ValueError):
+        return []
+    with open(os.path.join(KIT, "schemas", "policy.schema.json")) as f:
+        named = set(json.load(f).get("properties", {}))
+    known = set(DEFAULT_POLICY) | named | {"ext", "$schema"}
+    return sorted(k for k in stated if k not in known) if isinstance(stated, dict) else []
+
+
 def looser(d):
     """Each figure a business states looser than the specification allows, as (name, stated, applied).
     The applied figure is the specification's: a looser one is refused, and `validate` says so."""

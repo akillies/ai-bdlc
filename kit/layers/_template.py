@@ -24,6 +24,12 @@ def validate(core, d, errs):
     """Append a plain sentence to `errs` for each problem in the folder's files."""
 
 
+def caution(core, d, request):
+    """Return None, or (decision, reason) to make the gate more cautious about one request: "deny",
+    "person_does", "person_leads" or "needs_approval". A layer cannot make the gate less cautious."""
+    return None
+
+
 def watch(core, d):
     """Return a list of flags for the scheduled check, each a plain sentence."""
     return []

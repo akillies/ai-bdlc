@@ -24,6 +24,7 @@ from .base import (
     seat_path,
     ts,
 )
+from .extend import core, each
 from .learning import propose
 from .record import (
     append,
@@ -100,6 +101,9 @@ def decide(d, req, as_if_stopped=()):
     if kind in FORBIDDEN_KINDS:
         return "person_does", [f"no level permits '{kind}' (spec §8)"], None
     by_stakes, reasons = from_stakes(req, reach, reversible, correctable)
+    raised = cautions(d, req)
+    if raised and raised[0] == "deny":
+        return "deny", reasons + [raised[1]], None
     if level == 0:
         return "shadow", reasons + ["level 0: output is compared, nothing is acted on"], None
     if level >= 2 and (reach == "internal" and reversible or level == 3 and correctable):
@@ -111,11 +115,33 @@ def decide(d, req, as_if_stopped=()):
     if req.get("in_coverage") is not True and RANK[decision] < RANK["needs_approval"]:
         decision = "needs_approval"
         reasons.append("not shown to be inside evaluation coverage: goes to a person (spec §7)")
+    if raised and RANK[raised[0]] > RANK[decision]:
+        decision = raised[0]
+        reasons.append(raised[1])
     if decision in ("needs_approval", "person_leads"):
         settled = released(rec, pol, seat, req) or queued(d, rec, pol, seat, req, decision)
         if settled:
             return settled[0], reasons + [settled[1]], settled[2]
     return decision, reasons, None
+
+
+def cautions(d, req):
+    """What the loaded modules add to a decision, as the most cautious (decision, reason) any of them
+    gave, or None. A module may send an action to a person or refuse it. It cannot allow one: an
+    answer no more cautious than the core's own is dropped where it is compared, so a module can add
+    a rule and never take one away."""
+    worst = None
+    for fn in each("caution"):
+        said = fn(core(), d, dict(req))
+        if not said:
+            continue
+        decision, reason = said
+        if decision != "deny" and decision not in RANK:
+            continue
+        weight = len(RANK) if decision == "deny" else RANK[decision]
+        if worst is None or weight > worst[0]:
+            worst = (weight, decision, str(reason))
+    return worst and worst[1:]
 
 
 def cautious(req):
@@ -488,6 +514,8 @@ def cmd_act(a):
             "data_beyond_need",
             "data_class",
             "tokens",
+            "standing",
+            "subject_effect",
         )
         if k in entry
     }
