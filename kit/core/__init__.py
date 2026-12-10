@@ -26,6 +26,7 @@ from . import (
     packs,
     ranking,
     record,
+    rights,
     roster,
     schemas,
     screen,
@@ -34,8 +35,8 @@ from . import (
 )
 
 MODULES = (
-    base, extend, schemas, seal, screen, record, packs, ranking, gate, approvals, documents, roster, engineering,
-    checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory,
+    base, extend, schemas, seal, screen, record, rights, packs, ranking, gate, approvals, documents, roster,
+    engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory,
 )  # fmt: skip
 
 for _module in MODULES:

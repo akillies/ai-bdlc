@@ -29,6 +29,7 @@ def doc_ref(d, ref):
         "voice": ("VOICE.json", "voice", True),
         "signals": ("SIGNALS.json", "signals", False),
         "experiments": ("EXPERIMENTS.json", "experiments", False),
+        "rights": ("RIGHTS.json", "decision-rights", True),
     }
     named = {
         "role": ("roles", "role-pack", True),
@@ -43,7 +44,7 @@ def doc_ref(d, ref):
     else:
         fail(
             "unknown document. Use compass, boundaries, priorities, plan, voice, signals, experiments, "
-            "lines, role-map, "
+            "lines, role-map, rights, "
             "policy, role:<id>, evalset:<category> or actions:<seat>"
         )
     return os.path.join(d, rel), rel, schema, approved
@@ -257,6 +258,9 @@ def cmd_sign(a):
     path, rel, schema, approved = doc_ref(d, a.doc)
     if not approved:
         fail(f"{rel} does not carry an approval. Change it with `put`; the change is recorded")
+    decider = load(os.path.join(d, "roles", "role-map.json")).get("decider")
+    if a.doc == "rights" and not named and decider and a.by != decider:
+        fail(f"decision rights are approved by {decider}, who decides for this business")
     if not os.path.exists(path):
         fail(f"there is no {rel} yet. Write it with `put`, then approve it")
     doc = load(path)

@@ -57,6 +57,7 @@ A business is described by resources: plain files in one folder, each with a sch
 | Lines | `lines.json` | No |
 | Role map | `roles/role-map.json` | No |
 | Role pack | `roles/<role>.json` | Yes |
+| Decision rights (optional) | `RIGHTS.json` | Yes |
 | Seat | `seats/<seat>.json` | Changes only by the rules in §8 |
 | Action catalogue | `actions/<seat>.json` | No |
 | Evaluation set | `evaluations/<category>.json` | No |
@@ -140,6 +141,33 @@ A line is a part of the business with its own economics: a subscription product,
 
 - **R-ROL-6 (T).** A business with more than one line MUST declare its lines, each with its binding constraint, one money measure and one trust measure.
 - **R-ROL-7 (A).** Each client SHOULD have one account owner of record across every line, and a business with more than one line SHOULD name who decides when lines collide and how quickly they answer.
+
+### 6.5 Decision rights
+
+A business MAY state, for each kind of decision it makes, who has which part in it. The table is one governed file. Each row names a kind of decision and up to six parts, in this specification's own words:
+
+**Table 2a.** The parts a party can have in a decision
+
+| Part | Meaning | Who may hold it |
+|---|---|---|
+| proposes | Prepares the recommendation | A person, a role or a seat |
+| decides | Makes the decision and answers for it | Exactly one listed person |
+| must agree | Can stop the decision | Listed people |
+| gives input | Is asked before the decision | A person, a role or a seat |
+| carries out | Does the work once it is decided | A person, a role or a seat |
+| is told | Is informed afterwards | A person, a role or a seat |
+
+A row MAY name a task category. Where it does, the row governs the seats that work in that category.
+
+- **R-DEC-1 (T).** Every row of the decision rights MUST name exactly one listed person who decides. A seat or a role MUST NOT be named to decide or to agree, a person MUST NOT be named both to decide and to agree in one row, and no more than one row MAY cover a task category. An implementation MUST report a table that breaks any of these.
+- **R-DEC-2 (T).** Where a row names a task category, a seat's request in that category that goes to a person MUST go to the person the row names to decide. An approval MUST NOT release the request until every person named as one who must agree has agreed to that exact request, and an objection from any of them MUST stop it. Only a listed person named in the row, or a deputy recorded for them, may agree. An approval of edited content MUST NOT be released on agreement given to the request as it was first asked.
+- **R-DEC-3 (T).** The decision rights MUST take effect only as the person the role map names to decide, or a person the role map names to approve them, last approved them. A change that waits for approval MUST NOT add to the table in force and MUST NOT take from it.
+
+The table does not change what a seat may do without asking. A seat acts alone only where its level and the stakes allow (§8), within a kind of decision that a named person answers for. A business that states no decision rights is read as before: each seat's requests go to its accountable person (R-ROL-1).
+
+No standard this specification knows of requires that a named person hold every decision. Regulation and guidance ask for assigned people with the competence and authority to oversee, and for accountability that stays with the organization. Naming exactly one person is this specification's own, deliberately conservative, choice.
+
+Organizations already use named schemes for this: RACI, RAPID, DACI, DARE, MOCHA and others. The table is kept in the six parts above and can be read in any of them. The mappings, and where each loses something, are in the [decision rights guide](../docs/guides/decision-rights.md) and as data in [`kit/schemas/decision-schemes.json`](../kit/schemas/decision-schemes.json). They are informative.
 
 ## 7. Evaluation sets
 

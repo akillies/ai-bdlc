@@ -37,6 +37,7 @@ from .record import (
     stopped_seats,
     verify_chain,
 )
+from .rights import agreement, decider_for, row_for
 from .schemas import validate_file
 from .screen import carries_a_secret, names_someone
 from .seal import TOKEN
@@ -119,7 +120,7 @@ def decide(d, req, as_if_stopped=()):
         decision = raised[0]
         reasons.append(raised[1])
     if decision in ("needs_approval", "person_leads"):
-        settled = released(rec, pol, seat, req) or queued(d, rec, pol, seat, req, decision)
+        settled = released(d, rec, pol, seat, req) or queued(d, rec, pol, seat, req, decision)
         if settled:
             return settled[0], reasons + [settled[1]], settled[2]
     return decision, reasons, None
@@ -313,7 +314,7 @@ def from_stakes(req, reach, reversible, correctable):
     return decision, reasons
 
 
-def released(rec, pol, seat, req):
+def released(d, rec, pol, seat, req):
     """A person's approval releases this exact action, once, for a limited time. It is void if the seat was
     stopped or demoted after it was given. An edit is not an approval of the unedited original, and an
     action a person must lead is never released to the seat. Returns (decision, reason, flag) or None."""
@@ -337,6 +338,20 @@ def released(rec, pol, seat, req):
             continue
         if now() - ts(e["ts"]) > valid_for or any(x > e["id"] for x in events):
             continue
+        # Where the decision rights name people who must agree, the approval waits for each of them,
+        # and one objection stops it. They agreed to the request as it was asked, so an edit asks again.
+        waiting, objection = agreement(d, rec, g)
+        if objection:
+            return "deny", f"{objection.get('by')} did not agree to this request ({objection['id']})", None
+        if as_edited and not exact and (row_for(d, g.get("category")) or {}).get("must_agree"):
+            continue
+        if waiting:
+            who = ", ".join(waiting)
+            return (
+                "needs_approval",
+                f"approved by {e.get('by')}; waiting for the agreement of {who}",
+                "waiting:" + g["id"],
+            )
         return "allow", f"approved by {e.get('by')} ({e['id']})", "approval:" + e["id"]
     return None
 
@@ -424,7 +439,7 @@ def cmd_gate(a):
         decision=decision,
         reasons=reasons,
         pending=decision in ("needs_approval", "person_leads") or None,
-        approver=seat["accountable_person"],
+        approver=decider_for(d, seat, req.get("category")),
         approval=flag[9:] if flag.startswith("approval:") else None,
     )
     if flag == "overrun":

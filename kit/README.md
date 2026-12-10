@@ -109,6 +109,8 @@ A seat is offered no tool that approves, promotes, signs or moves a lever. What 
 
 **Who may decide.** A waiting item belongs to its approver. Only they can decide it, or a deputy recorded with `away --person P --deputy D --until DATE` while they are absent. An absence is recorded by the person who is away or by the business's decider, so nobody appoints themselves. An approver who wants a change can approve their own version in one step with `approve --outcome minor_edit --edited-args '{...}'`: the seat may then send exactly that content once.
 
+**Decision rights.** A business may state who has which part in each kind of decision, in `RIGHTS.json`: who proposes, who decides, who must agree, who gives input, who carries it out and who is told. Write it with `put FOLDER rights`, and the person who decides for the business approves it with `sign FOLDER rights`. Until then it changes nothing. Where a row names a kind of task, a seat's request in it goes to the person the row names to decide, and is released only when everyone named as one who must agree has agreed (`agree FOLDER ID --by NAME`, or `--object --reason`). `rights FOLDER` prints the table in force, and `rights FOLDER --as raci` reads it as RACI, RAPID, DACI, DARE, MOCHA or RASCI. Over MCP a person agrees with the `agree` tool.
+
 **What the gate answers.** `request_action`, `act` and `gate` return a decision and an exit code:
 
 | Decision | Exit | Meaning |

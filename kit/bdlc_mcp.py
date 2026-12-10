@@ -433,6 +433,15 @@ class Kit:
                 False,
             ),
             (
+                "agree",
+                "Agree to one waiting action, or object to it, only on the person's own instruction in this "
+                "conversation, where the decision rights name the person as one who must agree. The action is "
+                "released only when the person who decides approves it and everyone named agrees. An objection "
+                "needs a reason and stops the action.",
+                obj({"id": S, "object": B, "reason": S}, ["id"]),
+                False,
+            ),
+            (
                 "away",
                 "Record that you, or a named person, are away, with a deputy who decides for them until a date.",
                 obj({"person": S, "deputy": S, "until": S, "back": B, "reason": S}, ["person"]),
@@ -737,6 +746,10 @@ class Kit:
         if a.get("edited_arguments") is not None:
             args += ["--edited-args", json.dumps(a["edited_arguments"], sort_keys=True)]
         return self.run(*(args + (["--release"] if a.get("release_held") else [])))
+
+    def tool_agree(self, a):
+        args = _optional(a, ["agree", a["id"], "--by", self.person], "reason")
+        return self.run(*(args + (["--object"] if a.get("object") else [])))
 
     def tool_away(self, a):
         args = ["away", "--person", a["person"], "--by", self.person] + (["--back"] if a.get("back") else [])

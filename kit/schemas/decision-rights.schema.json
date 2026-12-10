@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC decision rights",
+  "description": "For each kind of decision: who proposes, who decides, who must agree, who gives input, who carries it out and who is told. One listed person decides each. A party is a listed person's name, role:<id> or seat:<id>; only a listed person decides or agrees.",
+  "type": "object",
+  "required": [
+    "decisions"
+  ],
+  "properties": {
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "decides"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "about": {
+            "type": "string",
+            "description": "The kind of decision, in a sentence"
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A kind of task. Where it is given, a seat's request in that kind of task goes to the person named to decide, and waits for everyone named to agree"
+          },
+          "proposes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "decides": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exactly one listed person"
+          },
+          "must_agree": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Listed people, each of whom can stop it"
+          },
+          "gives_input": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "carries_out": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "is_told": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "ext": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "approval": {
+      "type": "object"
+    },
+    "ext": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

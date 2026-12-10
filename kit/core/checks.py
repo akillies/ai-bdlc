@@ -11,6 +11,8 @@ from .extend import MARK_NAMES, core, each, lacking
 from .gate import reach_of
 from .ranking import WEIGHTS, confirmations, confirmed, known
 from .record import read_record, recorded_levels, unchanged_since, verify_chain
+from .rights import FILE as RIGHTS_FILE
+from .rights import check_rights
 from .schemas import validate_file
 
 
@@ -81,6 +83,11 @@ def validate(d):
         check_skill_benchmarks(d, names, errs)
         check_priorities(d, pri, errs)
         check_register(d, errs)
+        if os.path.exists(os.path.join(d, RIGHTS_FILE)):
+            before = len(errs)
+            validate_file(os.path.join(d, RIGHTS_FILE), "decision-rights", errs)
+            if len(errs) == before:  # the rules that span files need the file in its own form
+                check_rights(d, names, errs)
         check_version(d, errs)
         check_ext(d, errs)
         for fn in each("validate", d):
@@ -119,7 +126,7 @@ def check_signed_role_packs(d, errs):
 
 
 def check_role_map(d, rm, names, errs):
-    kinds = ("compass", "boundaries", "priorities", "plan", "position", "voice", "role")
+    kinds = ("compass", "boundaries", "priorities", "plan", "position", "voice", "role", "rights")
     for doc, who in rm.get("approvers", {}).items():
         if doc.partition(":")[0] not in kinds:
             errs.append(

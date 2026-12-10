@@ -238,6 +238,34 @@
         "WhatWasSigned.test_a_file_out_of_place_is_seen_wherever_it_is"
       ]
     },
+    "R-DEC-1": {
+      "family": "DEC",
+      "module": "core",
+      "applies_when": "always",
+      "tests": [
+        "DecisionRights.test_one_listed_person_decides_each_kind_of_decision_and_never_a_seat"
+      ]
+    },
+    "R-DEC-2": {
+      "family": "DEC",
+      "module": "core",
+      "applies_when": "always",
+      "tests": [
+        "DecisionRights.test_a_request_goes_to_the_person_the_table_names_to_decide",
+        "DecisionRights.test_an_approval_waits_for_everyone_named_to_agree_and_an_objection_stops_it",
+        "DecisionRights.test_an_objection_stops_the_request_and_agreement_may_come_before_the_approval",
+        "DecisionRights.test_an_edit_by_the_decider_is_not_what_the_others_agreed_to"
+      ]
+    },
+    "R-DEC-3": {
+      "family": "DEC",
+      "module": "core",
+      "applies_when": "always",
+      "tests": [
+        "DecisionRights.test_the_table_takes_effect_only_as_the_decider_last_approved_it",
+        "DecisionRights.test_a_business_that_states_no_rights_is_read_as_before"
+      ]
+    },
     "R-DIR-1": {
       "family": "DIR",
       "module": "direction",

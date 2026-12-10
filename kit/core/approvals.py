@@ -12,6 +12,7 @@ from .extend import core, each
 from .gate import acting_for, edited_hash, open_asks, reach_of
 from .learning import propose, waiting
 from .record import append, pending, read_record
+from .rights import agreement, row_for, waiting_on
 
 
 def waited(e):
@@ -44,7 +45,8 @@ def cmd_brief(a):
     mine = sorted((e for e in pending(rec) if e.get("approver") in for_), key=lambda e: e["ts"])
     asks = sorted((e for e in open_asks(rec) if e["to"] in for_), key=lambda e: e["ts"])
     open_lessons = waiting(d, rec, for_)
-    n = len(mine) + len(asks) + len(open_lessons)
+    to_agree = waiting_on(d, rec, for_, policy(d)["approval_valid_hours"])
+    n = len(mine) + len(asks) + len(open_lessons) + len(to_agree)
     pri = load(os.path.join(d, "PRIORITIES.json"))
     print(
         f"Brief for {who}, {today().strftime('%a %d %b')}. "
@@ -87,6 +89,18 @@ def cmd_brief(a):
             "  Content hash "
             + str(req.get("action_hash", ""))[:12]
             + (f"   action {clean(req.get('action', ''), 60)}" if req.get("action") else "")
+        )
+    for e in to_agree:  # the decision rights name this person as one who must agree
+        k += 1
+        req = e["request"]
+        print(f"\n{k} of {n}  AGREE?    {e['id']}   {e['seat']} / {e['category']}   waiting {waited(e)}")
+        print("  " + seat_text(req.get("summary", ""), 200))
+        if req.get("detail"):
+            print("  In full: " + seat_text(req["detail"], 4000))
+        print("  Risk: " + risk_line(req))
+        print(
+            f"  {e.get('approver')} decides this. It is released only when they approve and you agree. "
+            "Reply: agree  |  object, with a reason (an objection stops it)"
         )
     for e in asks:
         k += 1
@@ -212,6 +226,50 @@ def cmd_approve(a):
         )
 
 
+def cmd_agree(a):
+    """A person the decision rights name as one who must agree answers one exact request. The request
+    is released to the seat only when the person who decides has approved it and everyone named has
+    agreed. One objection stops it."""
+    d = a.dir
+    person(d, a.by, "agree to a request")
+    rec = read_record(d)
+    item = next((e for e in rec if e["type"] == "gate" and e["id"] == a.id), None)
+    if not item or item.get("decision") != "needs_approval":
+        fail("no such request waiting on a person")
+    row = row_for(d, item.get("category")) or {}
+    mine = [n for n in row.get("must_agree", []) if n in acting_for(rec, a.by)]
+    if not mine:
+        fail(
+            f"the decision rights do not name {a.by} as one who must agree to '{item.get('category')}'. "
+            "`rights` shows the table in force"
+        )
+    waiting, objection = agreement(d, rec, item)
+    if objection:
+        fail(f"this request was stopped by {objection.get('by')} ({objection['id']}). The seat asks again")
+    name = next((n for n in mine if n in waiting), None)
+    if not name:
+        fail("already answered")
+    if a.object and not a.reason:
+        fail("an objection needs --reason: the person who decides and the seat are told why")
+    e = append(
+        d,
+        "agreement",
+        ref=item["id"],
+        seat=item["seat"],
+        category=item["category"],
+        outcome="objected" if a.object else "agreed",
+        by=a.by,
+        reason=a.reason,
+        on_behalf_of=name if name != a.by else None,
+    )
+    print(f"{e['id']}: {'objected to' if a.object else 'agreed'} by {a.by}")
+    left = [n for n in waiting if n != name]
+    if a.object:
+        print("This request is stopped. The seat may ask again with different content.")
+    elif left:
+        print("Still waiting for the agreement of " + ", ".join(left) + ".")
+
+
 def register(cmd):
     """This module's commands. `cmd(name, function, help)` returns an argparse parser."""
     p = cmd("brief", cmd_brief, "what needs one person today, each item ready to decide")
@@ -227,3 +285,10 @@ def register(cmd):
         "--edited-args",
         help="with minor_edit: the content as you want it, as JSON. Approves exactly that, once",
     )
+    p = cmd(
+        "agree", cmd_agree, "agree to one request, or object to it, as the decision rights require of you"
+    )
+    p.add_argument("id", help="the request's id, as the brief shows it")
+    p.add_argument("--by", required=True)
+    p.add_argument("--object", action="store_true", help="stop this request")
+    p.add_argument("--reason")

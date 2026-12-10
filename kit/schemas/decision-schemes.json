@@ -1,0 +1,234 @@
+{
+  "about": "How the specification's six words for a party to a decision read in the named schemes an organization may already use. Informative. The table itself is always kept in the six words: proposes, decides, must_agree, gives_input, carries_out, is_told. A mapping is a way of reading it and is lossy wherever `fit` says so. In every scheme the role that maps from `decides` is held by exactly one listed person and never by a seat.",
+  "schemes": {
+    "raci": {
+      "title": "RACI",
+      "note": "Accountable is read here as the one person who decides, which is narrower than some uses of the word. RACI has no role that can stop a decision, so those who must agree are shown as Consulted.",
+      "roles": [
+        {
+          "name": "Responsible",
+          "from": [
+            "carries_out",
+            "proposes"
+          ],
+          "fit": "lossy: sources differ on whether Responsible also recommends"
+        },
+        {
+          "name": "Accountable",
+          "from": [
+            "decides"
+          ],
+          "fit": "contested: Accountable can mean answerable, signs off or decides. Here it is the one who decides"
+        },
+        {
+          "name": "Consulted",
+          "from": [
+            "gives_input",
+            "must_agree"
+          ],
+          "fit": "lossy: RACI does not say that a consulted party can stop a decision"
+        },
+        {
+          "name": "Informed",
+          "from": [
+            "is_told"
+          ],
+          "fit": "exact"
+        }
+      ]
+    },
+    "rasci": {
+      "title": "RASCI",
+      "note": "As RACI, with Support for those who help carry the work out. The table does not separate support from the work itself, so Support is left empty.",
+      "roles": [
+        {
+          "name": "Responsible",
+          "from": [
+            "carries_out",
+            "proposes"
+          ],
+          "fit": "lossy"
+        },
+        {
+          "name": "Accountable",
+          "from": [
+            "decides"
+          ],
+          "fit": "contested, as in RACI"
+        },
+        {
+          "name": "Support",
+          "from": [],
+          "fit": "no match: the table does not separate helpers from those who carry the work out"
+        },
+        {
+          "name": "Consulted",
+          "from": [
+            "gives_input",
+            "must_agree"
+          ],
+          "fit": "lossy"
+        },
+        {
+          "name": "Informed",
+          "from": [
+            "is_told"
+          ],
+          "fit": "exact"
+        }
+      ]
+    },
+    "rapid": {
+      "title": "RAPID",
+      "note": "RAPID is a registered trademark of Bain & Company. In RAPID the decider settles a disagreement with those who Agree. In this table a person who must agree can stop the request. RAPID has no role for those told afterwards, who are not shown.",
+      "roles": [
+        {
+          "name": "Recommend",
+          "from": [
+            "proposes"
+          ],
+          "fit": "exact"
+        },
+        {
+          "name": "Agree",
+          "from": [
+            "must_agree"
+          ],
+          "fit": "close: stronger here, where an objection stops the request"
+        },
+        {
+          "name": "Perform",
+          "from": [
+            "carries_out"
+          ],
+          "fit": "exact"
+        },
+        {
+          "name": "Input",
+          "from": [
+            "gives_input"
+          ],
+          "fit": "exact"
+        },
+        {
+          "name": "Decide",
+          "from": [
+            "decides"
+          ],
+          "fit": "exact"
+        }
+      ]
+    },
+    "daci": {
+      "title": "DACI",
+      "note": "The Driver runs the decision and need not be the one who recommends. DACI has no role for who carries the decision out or for who can stop it, so those who must agree are shown as Contributors.",
+      "roles": [
+        {
+          "name": "Driver",
+          "from": [
+            "proposes"
+          ],
+          "fit": "lossy: a Driver leads the process and may not recommend"
+        },
+        {
+          "name": "Approver",
+          "from": [
+            "decides"
+          ],
+          "fit": "good"
+        },
+        {
+          "name": "Contributors",
+          "from": [
+            "gives_input",
+            "must_agree"
+          ],
+          "fit": "lossy: a contributor has a voice and no vote"
+        },
+        {
+          "name": "Informed",
+          "from": [
+            "is_told"
+          ],
+          "fit": "exact"
+        }
+      ]
+    },
+    "dare": {
+      "title": "DARE",
+      "note": "Execution stakeholders covers both those who carry the decision out and those who are told. Advisors have a voice and no vote, so a person who must agree is stronger here than an Advisor.",
+      "roles": [
+        {
+          "name": "Deciders",
+          "from": [
+            "decides"
+          ],
+          "fit": "exact, and always one here"
+        },
+        {
+          "name": "Advisors",
+          "from": [
+            "gives_input",
+            "must_agree"
+          ],
+          "fit": "lossy: an Advisor cannot delay a decision"
+        },
+        {
+          "name": "Recommenders",
+          "from": [
+            "proposes"
+          ],
+          "fit": "exact"
+        },
+        {
+          "name": "Execution stakeholders",
+          "from": [
+            "carries_out",
+            "is_told"
+          ],
+          "fit": "lossy: one role covers two parts"
+        }
+      ]
+    },
+    "mocha": {
+      "title": "MOCHA",
+      "note": "MOCHA assigns work on a project more than it assigns decisions. Manager, who supports the owner and holds them to account, has no counterpart in the table and is left empty.",
+      "roles": [
+        {
+          "name": "Manager",
+          "from": [],
+          "fit": "no match"
+        },
+        {
+          "name": "Owner",
+          "from": [
+            "proposes"
+          ],
+          "fit": "lossy: the Owner drives the work and is not the one who decides"
+        },
+        {
+          "name": "Consulted",
+          "from": [
+            "gives_input",
+            "must_agree"
+          ],
+          "fit": "lossy"
+        },
+        {
+          "name": "Helper",
+          "from": [
+            "carries_out"
+          ],
+          "fit": "good"
+        },
+        {
+          "name": "Approver",
+          "from": [
+            "decides"
+          ],
+          "fit": "contested: sign-off in MOCHA may be final or advisory. Here it is final"
+        }
+      ]
+    }
+  }
+}

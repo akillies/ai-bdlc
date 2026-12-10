@@ -38,6 +38,7 @@ Definitions of the terms the core documents use. Terms used only in a guide or a
 | **Vital sign** | A measure the business keeps inside a safe band: cash, capacity, trust, obligations due. |
 | **Tribal knowledge** | What people in the business know and have not written down: how the work is done in practice, why rules exist, who to call, what went wrong before. See [tribal-knowledge.md](../docs/guides/tribal-knowledge.md). |
 | **Task category** | One kind of recurring task (for example, first payment reminders). Autonomy, trust and evaluation sets are all held per task category. |
+| **Decision rights** | For each kind of decision, who proposes, who decides, who must agree, who gives input, who carries it out and who is told. Exactly one listed person decides each, and a request is released only when everyone named as one who must agree has agreed. See [the specification](spec.md) §6.5. |
 | **Accountable person** | The named person who answers for a seat, a role, a checkpoint or a decision. |
 | **Must-never-fail case** | A case in an evaluation set covering an error that costs most. One failure blocks promotion. |
 | **Pass mark** | The agreement rate an evaluation set requires. |

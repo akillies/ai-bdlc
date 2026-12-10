@@ -21,6 +21,19 @@ Sources for statements about the outside world. Each was checked on 2026-12-01 u
 - Office of the Superintendent of Financial Institutions (Canada), Guideline E-23, Model Risk Management, effective 2027-05-01. https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027
 - Regulation (EU) 2024/1689 (the AI Act), as amended in 2026 by the Digital Omnibus on AI. Application dates for high-risk obligations as summarized in: https://www.orrick.com/en/Insights/2026/07/EU-AI-Act-Update-Digital-Omnibus-Finalizes-8-Compliance-Changes
 
+## Decision rights
+
+Checked on 2026-12-10.
+
+- Rogers, P., & Blenko, M. (2006). Who has the D? How clear decision roles enhance organizational performance. *Harvard Business Review*, January 2006. https://store.hbr.org/product/who-has-the-d-how-clear-decision-roles-enhance-organizational-performance/R0601D
+- Bain & Company. RAPID: tool to clarify decision accountability (2023). RAPID is a registered trademark of Bain & Company. https://www.bain.com/insights/rapid-tool-to-clarify-decision-accountability/
+- De Smet, A., Hewes, C., & Luo, M. (2022). The limits of RACI and a better way to make decisions. McKinsey & Company. https://www.mckinsey.com/capabilities/people-and-organizational-performance/our-insights/the-organization-blog/the-limits-of-raci-and-a-better-way-to-make-decisions
+- Atlassian. DACI: a decision-making framework. Team Playbook. https://www.atlassian.com/team-playbook/plays/daci
+- The Management Center. MOCHA. https://www.managementcenter.org/
+- RACI and the responsibility assignment matrix have no established originator. The role definitions used here are those in general use, as summarized at https://en.wikipedia.org/wiki/Responsibility_assignment_matrix
+- Regulation (EU) 2024/1689, Articles 14 and 26, on human oversight assigned to natural persons with the necessary competence, training and authority.
+- NIST, AI Risk Management Framework, Govern 2: accountability structures, documented roles and responsibilities. https://airc.nist.gov/AI_RMF_Knowledge_Base/Playbook/Govern
+
 ## Protocols and formats
 
 - Linux Foundation, announcement of the Agentic AI Foundation (2025-12-09). https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation

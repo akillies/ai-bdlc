@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 import unittest.mock
 
@@ -263,6 +264,7 @@ class EveryRequirementIsTestedOrAttested(Base):
         tests = set()
         import test_direction
         import test_record_form
+        import test_rights
         import test_safeguards
         import test_seams
         import test_week
@@ -271,6 +273,7 @@ class EveryRequirementIsTestedOrAttested(Base):
             test_bdlc,
             test_direction,
             test_record_form,
+            test_rights,
             test_safeguards,
             test_seams,
             test_week,
@@ -339,6 +342,7 @@ class GateRules(unittest.TestCase):
 
     def test_an_edited_approval_releases_that_seat_and_that_action_only(self):
         pol = bdlc.DEFAULT_POLICY
+        d = tempfile.mkdtemp()  # a folder that states no decision rights
         seat = {"id": "s"}
         asked = {"seat": "s", "category": "c", "action": "send", "action_hash": "as-drafted"}
         gate = {
@@ -361,12 +365,12 @@ class GateRules(unittest.TestCase):
         }
         rec = [gate, review]
         edited = dict(asked, action_hash="as-edited")
-        self.assertEqual(bdlc.released(rec, pol, seat, edited)[0], "allow")
-        self.assertIsNone(bdlc.released(rec, pol, seat, asked))  # the unedited original is not approved
-        self.assertIsNone(bdlc.released(rec, pol, seat, dict(edited, action="pay")))  # another action
-        self.assertIsNone(bdlc.released(rec, pol, {"id": "t"}, dict(edited, seat="t")))  # another seat
+        self.assertEqual(bdlc.released(d, rec, pol, seat, edited)[0], "allow")
+        self.assertIsNone(bdlc.released(d, rec, pol, seat, asked))  # the unedited original is not approved
+        self.assertIsNone(bdlc.released(d, rec, pol, seat, dict(edited, action="pay")))  # another action
+        self.assertIsNone(bdlc.released(d, rec, pol, {"id": "t"}, dict(edited, seat="t")))  # another seat
         stale = dict(review, ts="2027-01-01T08:30:00")
-        self.assertIsNone(bdlc.released([gate, stale], pol, seat, edited))  # out of time
+        self.assertIsNone(bdlc.released(d, [gate, stale], pol, seat, edited))  # out of time
 
 
 class GateLimits(Base):
