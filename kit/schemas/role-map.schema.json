@@ -112,6 +112,9 @@
     },
     "second_approval_waived": {
       "type": "object"
+    },
+    "ext": {
+      "type": "object"
     }
   },
   "additionalProperties": false

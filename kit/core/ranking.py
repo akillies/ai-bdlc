@@ -116,7 +116,7 @@ def rank(d):
         and i.get("capacity", 0) > 0
         and i.get("contribution", 0) >= 0
         and worth(i, pol) > 0
-        and any(fn(core(), d, i) for fn in each("consumes"))
+        and any(fn(core(), d, i) for fn in each("consumes", d))
     }
     middle = statistics.median(yields.values()) if len(yields) >= 3 else 0
     if pri["mode"] == "tiered":  # spec §5
@@ -142,7 +142,7 @@ def rank(d):
             # The business priority score. Customer voice and entropy tax are neutral unless stated.
             # Layers may each contribute one multiplier and say which inputs it covers.
             mult, inputs = 1.0, {}
-            for fn in each("score"):
+            for fn in each("score", d):
                 m, covered = fn(core(), d, i)
                 mult *= m
                 inputs.update(covered)
@@ -169,7 +169,7 @@ def rank(d):
             else:
                 ranked.append({**i, "priority": round(score, 2)})
         ranked.sort(key=lambda i: -i["priority"])
-    for fn in each("order"):
+    for fn in each("order", d):
         first, ranked, parked = fn(core(), d, first, ranked, parked)
     return first, ranked, parked
 
@@ -179,7 +179,7 @@ def cmd_rank(a):
     if a.json:
         print(json.dumps({"scheduled_first": first, "ranked": ranked, "parked": parked}, indent=2))
         return
-    for fn in each("notes"):
+    for fn in each("notes", a.dir):
         for note in fn(core(), a.dir):
             print("NOTE: " + note)
     print("Scheduled first (obligations and must do)")

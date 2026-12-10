@@ -87,7 +87,7 @@ def cmd_levers(a):
         + ", ".join(f"{k} {v}" for k, v in st["waiting"].items())
         + f"   lessons to decide: {st['lessons']}"
     )
-    for fn in each("levers"):
+    for fn in each("levers", a.dir):
         for line in fn(core(), a.dir):
             print(line)
     print(f"\n{'seat':<22}{'state':<9}{'tokens this week':<22}{'return':<9}levels by category")

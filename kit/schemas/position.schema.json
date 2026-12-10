@@ -72,6 +72,9 @@
         "recurring_revenue": {
           "type": "number",
           "minimum": 0
+        },
+        "ext": {
+          "type": "object"
         }
       },
       "additionalProperties": false

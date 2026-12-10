@@ -19,7 +19,7 @@ from .base import (
     seats,
     today,
 )
-from .extend import LAYERS
+from .extend import API, KIND, LAYERS
 from .record import append, read_record, record_path, recorded_levels
 from .schemas import validate_file
 
@@ -47,7 +47,13 @@ def cmd_init(a):
     ):
         os.makedirs(os.path.join(d, sub))
     open(record_path(d), "w").close()
-    mark = {"specification": SPEC_VERSION, "created": started, "modules": [m.LAYER for m in LAYERS]}
+    mark = {
+        "apiVersion": API,
+        "kind": KIND,
+        "specification": SPEC_VERSION,
+        "created": started,
+        "modules": [m.LAYER for m in LAYERS],
+    }
     if a.foundation:
         mark["stage"] = "foundation"  # a business still being formed (spec §14.2)
     save(os.path.join(d, "bdlc.json"), mark)

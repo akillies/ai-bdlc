@@ -97,6 +97,9 @@
               "type": "string"
             }
           }
+        },
+        "ext": {
+          "type": "object"
         }
       }
     },
@@ -145,6 +148,9 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "ext": {
+          "type": "object"
         }
       }
     }

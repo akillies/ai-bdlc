@@ -1381,14 +1381,20 @@ def score(core, d, item):
             ),
         )
         self.assertIn("season", run("layers", self.d).stdout)
+        # Before the folder declares the module, the two kits rank alike: loaded is not applied.
+        plain = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)["ranked"]
+        self.assertEqual([i["id"] for i in plain], ["b", "a"])
+        self.assertEqual(
+            [i["id"] for i in json.loads(run("rank", self.d, "--json").stdout)["ranked"]], ["b", "a"]
+        )
+        self.assertEqual(run("modules", self.d, "--declare", "season", "--by", OWNER).returncode, 0)
         self.assertEqual(run("season", self.d).stdout.strip(), "peak")
         self.assertIn("SEASON: peak season starts", run("watch", self.d).stdout)
         ranked = json.loads(run("rank", self.d, "--json").stdout)["ranked"]
         self.assertEqual([(i["id"], i["priority"]) for i in ranked], [("a", 200.0), ("b", 150.0)])
         self.assertEqual(ranked[0]["inputs"]["season"]["from"], "the item's season")
-        # The unmodified kit, without the file, ranks them the other way and has no such command.
-        plain = json.loads(self.run_tool("rank", self.d, "--json", ok=0).stdout)["ranked"]
-        self.assertEqual([i["id"] for i in plain], ["b", "a"])
+        # The unmodified kit, without the file, now refuses the folder and names the module.
+        self.assertIn("season", self.run_tool("rank", self.d, "--json", ok=1).stderr)
         self.edit("PRIORITIES.json", lambda p: p["items"][1].update(season="never"))
         self.assertIn("SEASON: an item is marked", run("validate", self.d).stdout)
 
@@ -1526,10 +1532,13 @@ def score(core, d, item):
         self.init()
         env = dict(os.environ, BDLC_NOW=self.clock.isoformat(), BDLC_LAYERS=priv)
         tool = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bdlc.py")
-        self.assertIn(
-            "OUTSIDE: loaded",
-            subprocess.run(
-                [sys.executable, tool, "watch", self.d], capture_output=True, text=True, env=env
-            ).stdout,
-        )
-        self.assertNotIn("OUTSIDE", self.run_tool("watch", self.d, ok=0).stdout)
+
+        def run(*args):
+            return subprocess.run([sys.executable, tool, *args], capture_output=True, text=True, env=env)
+
+        # Loaded and not declared: the folder's people never put it under this module, so it adds nothing.
+        self.assertNotIn("OUTSIDE", run("watch", self.d).stdout)
+        self.assertEqual(run("modules", self.d, "--declare", "outside", "--by", OWNER).returncode, 0)
+        self.assertIn("OUTSIDE: loaded", run("watch", self.d).stdout)
+        # A kit without the module now refuses the folder, and names what it lacks.
+        self.assertIn("outside", self.run_tool("watch", self.d, ok=1).stderr)

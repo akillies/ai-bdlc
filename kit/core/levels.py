@@ -581,7 +581,7 @@ def cmd_watch(a):
                 f"LESSON {x['id']}: proposed {days} days ago and undecided. "
                 f"Tell {x['answers_to'] or 'a listed person'}: accept it, decline it or leave it behind"
             )
-    for fn in each("watch"):
+    for fn in each("watch", d):
         out += fn(core(), d)
     print("\n".join(out) if out else "nothing to do")
     append(d, "watch", findings=len(out))

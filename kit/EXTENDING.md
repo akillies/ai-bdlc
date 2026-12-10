@@ -27,7 +27,9 @@ Copy `layers/_template.py`, rename it without the underscore, and keep the funct
 | `brief(core, d, people)` | A person's brief | Lines to add |
 | `levers(core, d)` | The one-page view | Lines to add |
 
-`bdlc.py layers` lists what is loaded.
+`bdlc.py layers` lists what is loaded. Loaded is not applied: a layer's functions run on a folder only when that folder declares the layer in `bdlc.json`. A new folder declares every layer the kit has when it is made, and the person who decides adds one later with `bdlc.py modules FOLDER --declare NAME --by NAME`. A folder made before modules were declared runs under whatever is loaded. A layer MAY state a `VERSION`, and a folder that declares the layer with a version whose first number differs is refused.
+
+A layer keeps values of its own in a file only under `ext`, beneath a name with a namespace (`org.example.field`). The kit keeps `ext` and reads nothing in it.
 
 A layer's commands are reachable over MCP in person mode through the `layer_command` tool, which supplies the caller's name as `--by`. A layer command that changes anything should therefore take `--by` and check it with `core.person`.
 

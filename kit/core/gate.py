@@ -131,7 +131,7 @@ def cautions(d, req):
     answer no more cautious than the core's own is dropped where it is compared, so a module can add
     a rule and never take one away."""
     worst = None
-    for fn in each("caution"):
+    for fn in each("caution", d):
         said = fn(core(), d, dict(req))
         if not said:
             continue

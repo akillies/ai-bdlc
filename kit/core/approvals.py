@@ -136,7 +136,7 @@ def cmd_brief(a):
             "You approved the last fifteen in under eight minutes with no edits. If you are reading "
             "them, good. If not, lower your cap with `set approval_cap`."
         )
-    for fn in each("brief"):
+    for fn in each("brief", d):
         for line in fn(core(), d, for_):
             print(line)
 

@@ -163,3 +163,105 @@ class Seams(Base):
         left = self.run_tool("foundation", self.d, ok=0).stdout
         self.assertNotIn("someone outside wants the work", left)
         self.assertIn("'formed'", left)
+
+
+class Contract(Base):
+    """The folder states its contract and its modules, and values of its own carry a namespace."""
+
+    def setUp(self):
+        super().setUp()
+        self.init()
+
+    def record(self):
+        with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
+            return [json.loads(x) for x in f.read().splitlines() if x.strip()]
+
+    def mark(self, **change):
+        path = os.path.join(self.d, "bdlc.json")
+        with open(path) as f:
+            m = json.load(f)
+        m.update(change)
+        with open(path, "w") as f:
+            json.dump(m, f)
+        return m
+
+    def test_a_new_folder_states_its_contract_and_a_kit_refuses_one_it_does_not_know(self):
+        m = self.mark()
+        self.assertEqual((m["apiVersion"], m["kind"]), (bdlc.extend.API, bdlc.extend.KIND))
+        self.run_tool("validate", self.d, ok=0)
+        self.mark(apiVersion="ai-bdlc/v9")
+        out = self.run_tool("brief", self.d, ok=1).stderr
+        self.assertIn("ai-bdlc/v9", out)
+
+    def test_a_name_the_mark_does_not_have_is_reported(self):
+        self.mark(modlues=["direction"])
+        self.assertIn("'modlues' is not a name", self.run_tool("validate", self.d, ok=1).stdout)
+
+    def test_a_module_the_folder_does_not_declare_changes_nothing_there(self):
+        self.mark(modules=[])
+        self.assertEqual(bdlc.extend.each("validate", self.d), [])
+        self.assertEqual(bdlc.extend.each("caution", self.d), [])
+        self.assertTrue(bdlc.extend.each("validate"), "the kit has the direction module loaded")
+        out = self.run_tool("plan", self.d, ok=1).stderr
+        self.assertIn("which this folder does not declare", out)
+
+    def test_only_the_person_who_decides_declares_a_module_and_the_record_keeps_it(self):
+        self.mark(modules=[])
+        self.assertIn(
+            "declared by",
+            self.run_tool("modules", self.d, "--declare", "direction", "--by", SECOND, ok=1).stderr,
+        )
+        self.run_tool("modules", self.d, "--declare", "direction", "--by", OWNER, ok=0)
+        self.assertEqual(bdlc.extend.declared(self.d), [("direction", None)])
+        self.assertEqual(self.record()[-1]["type"], "module_declared")
+        self.assertIn(
+            "no module", self.run_tool("modules", self.d, "--declare", "nothing", "--by", OWNER, ok=1).stderr
+        )
+
+    def test_a_module_may_be_declared_with_a_version_and_a_different_major_is_refused(self):
+        self.mark(modules=[{"id": "direction", "version": "1.2"}])
+        self.assertEqual(bdlc.extend.lacking(self.d), [])
+        layer = next(m for m in bdlc.extend.LAYERS if m.LAYER == "direction")
+        layer.VERSION = "2.0"
+        try:
+            self.assertIn("direction 1.2", bdlc.extend.lacking(self.d)[0])
+        finally:
+            del layer.VERSION
+
+    def test_a_value_of_the_business_own_is_kept_under_a_namespace(self):
+        path = os.path.join(self.d, "roles", "role-map.json")
+        with open(path) as f:
+            rm = json.load(f)
+        rm["ext"] = {"org.example.payroll": {"id": 7}}
+        rm["people"][0]["ext"] = {"org.example.badge": "A1"}
+        with open(path, "w") as f:
+            json.dump(rm, f)
+        self.run_tool("validate", self.d, ok=0)
+        self.run_tool("people", self.d, "--name", "A Third Person", "--by", OWNER, ok=0)
+        with open(path) as f:
+            after = json.load(f)
+        self.assertEqual(after["ext"], {"org.example.payroll": {"id": 7}}, "a kit command dropped the value")
+        self.assertEqual(after["people"][0]["ext"], {"org.example.badge": "A1"})
+        after["ext"] = {"payroll": 1}
+        with open(path, "w") as f:
+            json.dump(after, f)
+        self.assertIn("'payroll' under ext has no namespace", self.run_tool("validate", self.d, ok=1).stdout)
+
+    def test_the_lists_a_record_form_depends_on_are_published_as_data(self):
+        with open(os.path.join(KIT, "schemas", "record-form.json")) as f:
+            form = json.load(f)
+        self.assertEqual(form["current"], seal.FORM)
+        self.assertEqual(set(form["forms"]["3"]["kept"]), set(seal.KEPT))
+        self.assertEqual(form["forms"]["3"]["prefix"].encode(), seal.PREFIX)
+        self.assertLessEqual(set(form["forms"]["3"]["read"]), set(form["forms"]["3"]["request_fields"]))
+
+    def test_every_requirement_names_its_family_its_module_and_when_it_applies(self):
+        root = os.path.dirname(KIT)
+        with open(os.path.join(root, "conformance", "requirements.json")) as f:
+            reqs = json.load(f)["requirements"]
+        have = {"core"} | {m.LAYER for m in bdlc.extend.LAYERS}
+        for rid, r in reqs.items():
+            self.assertEqual(r["family"], rid.split("-")[1], rid)
+            self.assertIn(r["module"], have, rid)
+            self.assertIn(r["applies_when"], ("always", "module_declared", "more_than_one_line"), rid)
+            self.assertEqual(r["module"] != "core", r["applies_when"] == "module_declared", rid)

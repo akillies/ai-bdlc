@@ -8,6 +8,11 @@ Changes to the specification. Changes to normative requirements are listed first
 - Reach is written `one_party` and `many_parties`. `one_client` and `many_clients` are still accepted and mean the same.
 - A business that lists one person confirms its own stated figures, the record says on each act that the person was alone, and the confirmation stops counting when a second person is listed (R-PRI-3, widened).
 - A business folder declares its modules in `bdlc.json`, and a kit that lacks one refuses the folder and names it (R-EXT-1, new). Effect on conformance: one requirement added.
+- A folder that declares its modules is run under exactly those. A module the kit has loaded and the folder has not declared changes nothing there, and its commands are refused. The person who decides declares a module with `modules --declare`, and the record keeps it (R-EXT-1, strengthened; record type `module_declared`). A layer placed in the kit or named in `BDLC_LAYERS` after a folder was made no longer applies to that folder until it is declared there.
+- The folder's mark states its contract and kind (`apiVersion`, `kind`), a kit that does not know them refuses the folder, and `validate` reports a name the mark does not have. `profile` and `unit` are reserved in the mark.
+- Any object in a governed file may carry `ext` for values of the business's own. Each name under it carries a namespace, `validate` reports one that does not, and the kit keeps `ext` when it rewrites a file (R-EXT-3, new). Effect on conformance: one requirement added.
+- The names a record form keeps and leaves readable are published as data in `kit/schemas/record-form.json`. No hash changes.
+- Each requirement in `conformance/requirements.json` names its family, its module and when it applies.
 - A module may make the gate more cautious about a request and never less (R-EXT-2, new; the `caution` function of a layer). Effect on conformance: one requirement added.
 - `validate` reports a name in `policy.json` that the kit does not read, so a misspelt figure no longer looks set. A value of the business's own goes under `ext`.
 - An action may state its `standing` and `subject_effect` from closed lists. They are recorded and read by no rule yet.

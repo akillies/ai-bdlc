@@ -6,7 +6,7 @@
 
 The core specification ranks this week's work on one list. This layer connects that list to the year: position, targets, goals, shares of effort, the score, allocation, and the return on each lever.
 
-A business with no written plan is held to none of it (R-DIR-4). The layer loads the way a pack does: when the files are present, the rules apply.
+A business with no written plan is held to none of it (R-DIR-4). The layer applies to a folder that declares it ([spec.md §15](spec.md), R-EXT-1), and a new folder declares it when it is made. A folder made before modules were declared is read as it was: when the files are present, the rules apply.
 
 The keywords MUST, SHOULD and MAY are used as in [spec.md §1.2](spec.md). Every requirement here is tested; the tests are listed in [`conformance/requirements.json`](../conformance/requirements.json).
 

@@ -27,7 +27,7 @@ from . import (
     week,
 )
 from .base import fail, locked
-from .extend import LAYER_COMMANDS, core, each
+from .extend import LAYER_COMMANDS, core
 
 MODULES = (
     packs,
@@ -71,9 +71,12 @@ def main():
 
     for module in MODULES:
         module.register(cmd)
-    before = set(sub.choices)
-    for fn in each("register"):
-        fn(core(), cmd)
+    before, owner = set(sub.choices), {}
+    for m in extend.LAYERS:
+        if hasattr(m, "register"):
+            had = set(sub.choices)
+            m.register(core(), cmd)
+            owner.update({c: m.LAYER for c in set(sub.choices) - had})
     LAYER_COMMANDS[:] = sorted(set(sub.choices) - before)
     extend.register(cmd)
     a = ap.parse_args()
@@ -89,6 +92,11 @@ def main():
                 + ", ".join(extend.lacking(a.dir))
                 + ". The module carries rules the folder's people agreed to, so nothing is done without "
                 "it. Install the module, or run a kit that has it (`layers` lists what this one has)"
+            )
+        if a.cmd in owner and owner[a.cmd] not in {m.LAYER for m in extend.applied(a.dir)}:
+            fail(
+                f"`{a.cmd}` belongs to the module '{owner[a.cmd]}', which this folder does not declare. "
+                f"The person who decides adds it with `modules {a.dir} --declare {owner[a.cmd]} --by NAME`"
             )
         actor = os.environ.get("BDLC_ACTOR", "")
         if actor.startswith("seat:") and getattr(a, "seat", None) not in (None, actor[5:]):

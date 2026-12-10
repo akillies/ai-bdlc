@@ -16,6 +16,7 @@ a new form and never an edit to an old one. `tests/test_record_form.py` pins a k
 
 import hashlib
 import json
+import os
 import re
 
 ERASED = "[erased]"
@@ -23,150 +24,27 @@ FORM = 3
 PREFIX = b"bdlc-entry/3\n"
 ENVELOPE = ("id", "ts", "type", "prev", "hash", "salts", "erased", "v", "sealed")
 
+# The names each form treats specially are data, in schemas/record-form.json, so that an implementation
+# in any language reads the same lists. They are part of the format: a released form's lists never change.
+with open(
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "schemas", "record-form.json")
+) as _f:
+    _FORMS = json.load(_f)["forms"]
 # What an entry needs to stay an account of who decided what. `erase` never removes these, and an
 # entry that shows one of them as erased does not verify.
-KEPT_2 = frozenset(
-    (
-        "by",
-        "approver",
-        "approvers",
-        "seat",
-        "seats",
-        "category",
-        "categories",
-        "decision",
-        "ref",
-        "doc",
-        "file_hash",
-        "request_hash",
-        "edited_action_hash",
-        "role",
-        "from_role",
-        "to_role",
-        "person",
-        "deputy",
-        "successor",
-        "outside_person",
-        "answers_to",
-        "name",
-        "level",
-        "levels",
-        "to_level",
-        "changes",
-        "pending",
-        "approval",
-        "passed",
-        "status",
-        "until",
-        "what",
-        "item",
-        "lever",
-        "goal",
-        "experiment",
-        "signal",
-        "kind",
-        "pack",
-        "packs",
-        "added",
-        "from_version",
-        "to_version",
-        "model_version",
-        "set_version",
-        "attribution_key",
-        "scorer",
-        "outcome",
-        "trigger",
-        "fields",
-        "missing",
-        "seats_moved",
-        "seats_stopped",
-        "rates",
-        "winner",
-        "skill",
-        "origin",
-        "reasons",
-        "stage",
-        "title",
-    )
-)
-KEPT = KEPT_2 | {"to", "on_behalf_of", "bench_hash", "skill_hash", "set_sha", "set_hash", "runs_in"}
-KEPT = KEPT | {"retro_hash", "carry_hash", "week", "briefcase", "repeats", "reverses"}
+KEPT_2 = frozenset(_FORMS["2"]["kept"])
+KEPT = frozenset(_FORMS["3"]["kept"])
 # Reserved before form 3 is first released, for work that reaches or comes from a party outside the
-# organization: who it was, under which relationship, through which door, what kind of answer it was,
-# and the receipt two records hold of one exchange. No rule reads them yet. They are named now because
-# naming one later would change which entries verify, and that is a new form.
-RESERVED = frozenset(
-    (
-        "channel",
-        "via",
-        "party",
-        "relationship",
-        "exposure",
-        "standing",
-        "subject_effect",
-        "unit",
-        "work",
-        "exchange",
-        "counterparty",
-        "payload_digest",
-        "acknowledges",
-    )
-)
-KEPT = KEPT | RESERVED
-# In form 2 these two were unsalted digests of text, so there they go when the text goes.
-KEPT_2 = KEPT_2 - {"request_hash", "edited_action_hash"}
+# organization. No rule reads them yet. They are named now because naming one later would change which
+# entries verify, and that is a new form.
+RESERVED = frozenset(_FORMS["3"]["reserved"])
 # A digest is only as hard to guess as its salt. When a field is erased, the salt field beside it goes too.
-SALT_OF = {"request": "request_salt", "edited_action": "edited_salt"}
-
+SALT_OF = dict(_FORMS["3"]["salt_of"])
 # Form 3. The request fields the kit itself reads. Anything else in a request is free form.
-REQUEST_FIELDS = frozenset(
-    (
-        "seat",
-        "category",
-        "action",
-        "summary",
-        "detail",
-        "action_hash",
-        "reach",
-        "reversible",
-        "correctable",
-        "in_coverage",
-        "stakes",
-        "kind",
-        "data_beyond_need",
-        "data_class",
-        "tokens",
-        # reserved with the names above: a request may state them, and the kit keeps them readable
-        "channel",
-        "via",
-        "party",
-        "relationship",
-        "exposure",
-        "standing",
-        "subject_effect",
-        "unit",
-    )
-)
+REQUEST_FIELDS = frozenset(_FORMS["3"]["request_fields"])
 # Form 3. Request text the kit computes from. It stays readable after an erasure when it is a plain
 # token (an identifier), and is digested like any other text when it is not.
-READ = frozenset(
-    (
-        "seat",
-        "category",
-        "action",
-        "reach",
-        "kind",
-        "data_class",
-        "channel",
-        "via",
-        "party",
-        "relationship",
-        "exposure",
-        "standing",
-        "subject_effect",
-        "unit",
-    )
-)
+READ = frozenset(_FORMS["3"]["read"])
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 PLAIN_KEY = re.compile(r"[a-z0-9][a-z0-9_.-]{0,47}")
 

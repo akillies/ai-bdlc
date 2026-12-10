@@ -1,9 +1,12 @@
 {
   "specification": "spec/spec.md",
   "version": "0.7",
-  "note": "Every requirement in the specification, and the test or attestation that meets it. A test in the kit fails if this file and the specification disagree.",
+  "note": "Every requirement in the specification, and the test or attestation that meets it. A test in the kit fails if this file and the specification disagree. Each requirement names its family, the module it belongs to (`core`, or a module a folder declares) and when it applies: `always`, `module_declared`, or a condition an implementation can check, of which `more_than_one_line` is the first.",
   "requirements": {
     "R-ADO-1": {
+      "family": "ADO",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Foundation.test_a_business_being_formed_starts_at_stage_zero_and_leaves_by_the_decider",
         "WhatWasSigned.test_stage_zero_is_left_only_by_meeting_it",
@@ -11,6 +14,9 @@
       ]
     },
     "R-AUT-1": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Refusals.test_a_level_typed_into_the_seat_file_is_rejected",
         "Refusals.test_a_new_seat_cannot_start_above_level_one",
@@ -18,34 +24,52 @@
       ]
     },
     "R-AUT-10": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Refusals.test_a_seat_process_cannot_act_as_a_person",
         "Mcp.test_a_seat_is_offered_no_tool_that_governs_it"
       ]
     },
     "R-AUT-11": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow",
         "Behaviour.test_placeholder_cases_block_promotion_and_evidence_is_tied_to_the_model"
       ]
     },
     "R-AUT-12": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow",
         "Hardening.test_a_departed_persons_approval_no_longer_counts"
       ]
     },
     "R-AUT-13": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hardening.test_a_seat_cannot_dilute_its_own_reversal_rate"
       ]
     },
     "R-AUT-14": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Refusals.test_policy_can_be_made_stricter_and_never_looser"
       ]
     },
     "R-AUT-15": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow",
         "Refusals.test_repeated_attempts_outside_permitted_work_demote",
@@ -55,38 +79,59 @@
       ]
     },
     "R-AUT-16": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow"
       ]
     },
     "R-AUT-2": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow",
         "AsWorded.test_no_level_permits_any_forbidden_kind"
       ]
     },
     "R-AUT-3": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow"
       ]
     },
     "R-AUT-4": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow"
       ]
     },
     "R-AUT-5": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow"
       ]
     },
     "R-AUT-6": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow",
         "Hook.test_hook_fails_closed"
       ]
     },
     "R-AUT-7": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Refusals.test_one_approval_is_spent_once_even_under_parallel_calls",
         "Hardening.test_an_approval_expires_and_is_void_after_a_stop",
@@ -95,6 +140,9 @@
       ]
     },
     "R-AUT-8": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hardening.test_an_approval_expires_and_is_void_after_a_stop",
         "Hardening.test_work_a_person_must_lead_is_never_released_to_the_seat",
@@ -102,55 +150,88 @@
       ]
     },
     "R-AUT-9": {
+      "family": "AUT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Refusals.test_one_seat_cannot_fill_a_persons_queue"
       ]
     },
     "R-CMP-1": {
+      "family": "CMP",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Fixtures.test_valid_fixtures_are_accepted_and_invalid_ones_rejected"
       ]
     },
     "R-CMP-2": {
+      "family": "CMP",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hardening.test_documents_change_one_way_checked_versioned_and_signed",
         "Flow.test_flow"
       ]
     },
     "R-CMP-3": {
+      "family": "CMP",
+      "module": "core",
+      "applies_when": "always",
       "attestation": "core-changes-reviewed"
     },
     "R-CMP-4": {
+      "family": "CMP",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Foundation.test_one_line_has_one_money_measure_and_a_promised_number_comes_due"
       ]
     },
     "R-CMP-5": {
+      "family": "CMP",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Foundation.test_one_line_has_one_money_measure_and_a_promised_number_comes_due",
         "WhatWasSigned.test_a_draft_compass_changes_nothing_else"
       ]
     },
     "R-CTX-1": {
+      "family": "CTX",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hook.test_hook_fails_closed"
       ]
     },
     "R-CTX-2": {
+      "family": "CTX",
+      "module": "core",
+      "applies_when": "always",
       "attestation": "zones-enforced"
     },
     "R-CTX-3": {
+      "family": "CTX",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hardening.test_seat_text_is_marked_and_cannot_fake_a_line",
         "Refusals.test_seat_text_cannot_fake_lines_for_the_person"
       ]
     },
     "R-CTX-4": {
+      "family": "CTX",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "GateLimits.test_data_is_processed_only_where_the_boundaries_allow_its_class"
       ]
     },
     "R-CTX-5": {
+      "family": "CTX",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Foundation.test_a_business_says_where_things_are_written_and_seats_are_told",
         "WhatWasSigned.test_a_seat_is_instructed_only_by_what_a_person_approved",
@@ -158,21 +239,33 @@
       ]
     },
     "R-DIR-1": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_effort_goes_to_the_constraint_and_to_what_builds_advantage"
       ]
     },
     "R-DIR-10": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_the_list_follows_the_portfolios_and_a_dropped_goal_parks_its_work"
       ]
     },
     "R-DIR-11": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_each_dimension_moves_with_its_own_source_and_no_other"
       ]
     },
     "R-DIR-12": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_inputs_are_computed_from_the_record_and_forecasts_are_judged_by_lever_on_evidence",
         "Direction.test_work_aimed_at_an_overloaded_person_carries_a_tax",
@@ -181,104 +274,174 @@
       ]
     },
     "R-DIR-13": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_effort_goes_to_the_constraint_and_to_what_builds_advantage"
       ]
     },
     "R-DIR-14": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_new_money_or_compute_is_proposed_by_share_and_decided_by_a_person"
       ]
     },
     "R-DIR-15": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_market_signals_move_the_list_and_each_lever_shows_its_return"
       ]
     },
     "R-DIR-16": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_effort_is_counted_against_intent_and_drift_needs_a_decision",
         "Direction.test_a_pivot_is_drift_chosen_on_purpose"
       ]
     },
     "R-DIR-17": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_vital_signs_have_bands_and_silence_is_noticed"
       ]
     },
     "R-DIR-18": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_an_experiment_has_a_measure_a_budget_a_stop_rule_and_a_decision"
       ]
     },
     "R-DIR-19": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_voice_and_personas_are_a_governed_document"
       ]
     },
     "R-DIR-2": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_a_business_sustains_itself_before_it_grows",
         "Direction.test_the_target_reverses_into_what_each_month_and_week_must_produce"
       ]
     },
     "R-DIR-20": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Hardening.test_nothing_is_left_without_an_owner_when_a_person_leaves"
       ]
     },
     "R-DIR-3": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_the_target_reverses_into_what_each_month_and_week_must_produce"
       ]
     },
     "R-DIR-4": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_a_business_with_no_plan_is_not_held_to_one"
       ]
     },
     "R-DIR-5": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_every_goal_answers_upward_and_every_item_serves_a_goal"
       ]
     },
     "R-DIR-6": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_every_goal_answers_upward_and_every_item_serves_a_goal"
       ]
     },
     "R-DIR-7": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_the_list_follows_the_portfolios_and_a_dropped_goal_parks_its_work"
       ]
     },
     "R-DIR-8": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_research_keeps_its_floor_unless_an_emergency_is_declared"
       ]
     },
     "R-DIR-9": {
+      "family": "DIR",
+      "module": "direction",
+      "applies_when": "module_declared",
       "tests": [
         "Direction.test_research_keeps_its_floor_unless_an_emergency_is_declared",
         "Direction.test_new_money_or_compute_is_proposed_by_share_and_decided_by_a_person"
       ]
     },
     "R-EXT-1": {
+      "family": "EXT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
-        "Seams.test_a_folder_that_declares_a_module_the_kit_lacks_is_refused"
+        "Seams.test_a_folder_that_declares_a_module_the_kit_lacks_is_refused",
+        "Contract.test_a_module_the_folder_does_not_declare_changes_nothing_there",
+        "Contract.test_only_the_person_who_decides_declares_a_module_and_the_record_keeps_it"
       ]
     },
     "R-EXT-2": {
+      "family": "EXT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Seams.test_a_module_can_make_the_gate_more_cautious_and_never_less"
       ]
     },
+    "R-EXT-3": {
+      "family": "EXT",
+      "module": "core",
+      "applies_when": "always",
+      "tests": [
+        "Contract.test_a_value_of_the_business_own_is_kept_under_a_namespace"
+      ]
+    },
     "R-EVL-1": {
+      "family": "EVL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Behaviour.test_an_evaluation_set_needs_a_boundary_case_a_must_never_fail_and_held_back_cases"
       ]
     },
     "R-EVL-2": {
+      "family": "EVL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Refusals.test_evidence_cannot_be_thin_or_self_scored",
         "Hardening.test_a_seat_does_not_act_alone_on_fewer_than_thirty_held_back_cases",
@@ -287,22 +450,34 @@
       ]
     },
     "R-EVL-3": {
+      "family": "EVL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Refusals.test_evidence_cannot_be_thin_or_self_scored"
       ]
     },
     "R-EVL-4": {
+      "family": "EVL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Behaviour.test_one_must_never_fail_error_fails_the_evaluation"
       ]
     },
     "R-EVL-5": {
+      "family": "EVL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Behaviour.test_placeholder_cases_block_promotion_and_evidence_is_tied_to_the_model",
         "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
       ]
     },
     "R-EVL-6": {
+      "family": "EVL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Behaviour.test_placeholder_cases_block_promotion_and_evidence_is_tied_to_the_model",
         "Foundation.test_a_skill_is_baked_off_on_real_tasks_when_the_model_changes",
@@ -310,36 +485,57 @@
       ]
     },
     "R-EVL-7": {
+      "family": "EVL",
+      "module": "core",
+      "applies_when": "always",
       "attestation": "errors-become-cases"
     },
     "R-INT-1": {
+      "family": "INT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Mcp.test_a_seat_is_offered_no_tool_that_governs_it",
         "Mcp.test_both_protocol_forms"
       ]
     },
     "R-INT-2": {
+      "family": "INT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hook.test_hook_fails_closed"
       ]
     },
     "R-INT-3": {
+      "family": "INT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow",
         "Adapters.test_work_crosses_to_a_backlog_task_and_its_state_comes_back"
       ]
     },
     "R-INT-4": {
+      "family": "INT",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Adapters.test_the_rules_export_as_a_table_any_policy_engine_can_load"
       ]
     },
     "R-LRN-1": {
+      "family": "LRN",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Mcp.test_a_working_cycle_over_mcp"
       ]
     },
     "R-LRN-2": {
+      "family": "LRN",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow",
         "Mcp.test_a_working_cycle_over_mcp",
@@ -348,20 +544,32 @@
       ]
     },
     "R-MET-1": {
+      "family": "MET",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow"
       ]
     },
     "R-MET-2": {
+      "family": "MET",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow",
         "AsWorded.test_spend_with_no_measured_impact_is_flagged"
       ]
     },
     "R-MET-3": {
+      "family": "MET",
+      "module": "core",
+      "applies_when": "always",
       "attestation": "metering-independent"
     },
     "R-MET-4": {
+      "family": "MET",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Foundation.test_a_seat_that_loops_or_spends_its_day_is_stopped_until_a_person_resumes_it",
         "SeatLimits.test_a_seat_asks_for_itself_only",
@@ -371,102 +579,165 @@
       ]
     },
     "R-RHY-1": {
+      "family": "RHY",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Week.test_a_week_is_closed_by_the_seats_person_and_carried_as_closed",
         "Week.test_the_carry_note_counts_one_calendar_week_and_never_writes_over_a_persons_words"
       ]
     },
     "R-RHY-2": {
+      "family": "RHY",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Week.test_a_week_is_closed_by_the_seats_person_and_carried_as_closed"
       ]
     },
     "R-RHY-3": {
+      "family": "RHY",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Week.test_what_is_left_behind_leaves_the_guidance_and_is_not_relearned_by_accident"
       ]
     },
     "R-RHY-4": {
+      "family": "RHY",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Week.test_a_repeat_is_named_and_one_after_acceptance_shows_the_guidance_did_not_hold",
         "Week.test_a_persons_week_is_their_own_and_a_roles_week_is_rolled_up_by_work"
       ]
     },
     "R-PPL-1": {
+      "family": "PPL",
+      "module": "core",
+      "applies_when": "always",
       "attestation": "staff-told"
     },
     "R-PPL-2": {
+      "family": "PPL",
+      "module": "core",
+      "applies_when": "always",
       "attestation": "roles-statement"
     },
     "R-PPL-3": {
+      "family": "PPL",
+      "module": "core",
+      "applies_when": "always",
       "attestation": "record-use-about-people"
     },
     "R-PPL-4": {
+      "family": "PPL",
+      "module": "core",
+      "applies_when": "always",
       "attestation": "privacy-and-consultation"
     },
     "R-PPL-5": {
+      "family": "PPL",
+      "module": "core",
+      "applies_when": "always",
       "attestation": "knowledge-with-consent"
     },
     "R-PPL-6": {
+      "family": "PPL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Behaviour.test_obligations_to_people_are_attested_by_a_named_person"
       ]
     },
     "R-PRI-1": {
+      "family": "PRI",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow"
       ]
     },
     "R-PRI-2": {
+      "family": "PRI",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow",
         "Behaviour.test_a_business_without_records_ranks_by_tiers"
       ]
     },
     "R-PRI-3": {
+      "family": "PRI",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Behaviour.test_priority_inputs_are_bounded_and_not_self_scored",
         "Seams.test_one_person_confirms_their_own_figures_on_the_record_until_a_second_is_listed"
       ]
     },
     "R-PRI-4": {
+      "family": "PRI",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow"
       ]
     },
     "R-PRI-5": {
+      "family": "PRI",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Behaviour.test_a_business_without_records_ranks_by_tiers"
       ]
     },
     "R-PRI-6": {
+      "family": "PRI",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Behaviour.test_priority_inputs_are_bounded_and_not_self_scored"
       ]
     },
     "R-PRI-7": {
+      "family": "PRI",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hardening.test_documents_change_one_way_checked_versioned_and_signed",
         "AsWorded.test_a_priority_list_not_reviewed_this_week_is_not_conformant"
       ]
     },
     "R-REC-1": {
+      "family": "REC",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow"
       ]
     },
     "R-REC-2": {
+      "family": "REC",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Refusals.test_removed_entries_are_detected_against_the_anchor"
       ]
     },
     "R-REC-3": {
+      "family": "REC",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow",
         "Refusals.test_a_broken_record_stops_the_watch_loudly"
       ]
     },
     "R-REC-4": {
+      "family": "REC",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Refusals.test_parallel_writers_keep_the_chain_whole",
         "Refusals.test_one_approval_is_spent_once_even_under_parallel_calls",
@@ -474,17 +745,26 @@
       ]
     },
     "R-REC-5": {
+      "family": "REC",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hardening.test_verify_does_not_vouch_for_a_record_that_is_not_there"
       ]
     },
     "R-REC-6": {
+      "family": "REC",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Adapters.test_the_record_exports_as_a_verifiable_audit_chain",
         "Adapters.test_the_hash_rule_matches_the_published_vectors"
       ]
     },
     "R-REC-7": {
+      "family": "REC",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Foundation.test_text_is_erased_from_the_record_and_the_record_still_verifies",
         "RecordForm.test_an_erased_request_cannot_be_worked_back_from_what_the_record_keeps",
@@ -494,6 +774,9 @@
       ]
     },
     "R-REC-8": {
+      "family": "REC",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Foundation.test_a_request_that_carries_contact_details_is_refused_and_not_written",
         "Screen.test_no_command_writes_a_secret_or_contact_details_to_the_record",
@@ -501,6 +784,9 @@
       ]
     },
     "R-REC-9": {
+      "family": "REC",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Foundation.test_a_secret_never_passes_through_a_seat_or_into_the_record",
         "Screen.test_no_command_writes_a_secret_or_contact_details_to_the_record",
@@ -508,62 +794,98 @@
       ]
     },
     "R-RES-1": {
+      "family": "RES",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Fixtures.test_valid_fixtures_are_accepted_and_invalid_ones_rejected",
         "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
       ]
     },
     "R-RES-2": {
+      "family": "RES",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
       ]
     },
     "R-RES-3": {
+      "family": "RES",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hardening.test_documents_change_one_way_checked_versioned_and_signed"
       ]
     },
     "R-RES-4": {
+      "family": "RES",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hardening.test_packs_stack_and_can_be_added_later"
       ]
     },
     "R-ROL-1": {
+      "family": "ROL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Behaviour.test_a_seat_must_answer_to_a_listed_person"
       ]
     },
     "R-ROL-2": {
+      "family": "ROL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hardening.test_a_departed_persons_approval_no_longer_counts",
         "Hardening.test_removing_a_person_stops_or_hands_on_their_seats"
       ]
     },
     "R-ROL-3": {
+      "family": "ROL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Flow.test_flow"
       ]
     },
     "R-ROL-4": {
+      "family": "ROL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Mcp.test_a_working_cycle_over_mcp"
       ]
     },
     "R-ROL-5": {
+      "family": "ROL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "Hardening.test_a_fair_request_for_an_unlisted_action_is_not_misconduct",
         "Mcp.test_a_working_cycle_over_mcp"
       ]
     },
     "R-ROL-6": {
+      "family": "ROL",
+      "module": "core",
+      "applies_when": "more_than_one_line",
       "tests": [
         "Hardening.test_packs_stack_and_can_be_added_later"
       ]
     },
     "R-ROL-7": {
+      "family": "ROL",
+      "module": "core",
+      "applies_when": "more_than_one_line",
       "attestation": "account-owners-named"
     },
     "R-ROL-8": {
+      "family": "ROL",
+      "module": "core",
+      "applies_when": "always",
       "tests": [
         "GateLimits.test_a_role_carries_a_briefcase_and_its_seat_stands_in_when_the_person_leaves",
         "Foundation.test_a_role_is_filled_with_skills_on_offer_and_a_person_approves_each",

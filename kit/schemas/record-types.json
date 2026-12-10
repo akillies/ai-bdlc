@@ -24,6 +24,7 @@
     "pack_applied": "A pack added roles, kinds of task or vocabulary",
     "ontology": "The folder's ontology was changed",
     "migrated": "The folder was brought to a newer specification version",
+    "module_declared": "The person who decides put the folder under a module's rules",
     "bakeoff": "A skill's benchmark was run: every variant's result on every decision case and run, the paired comparison with the skill in use, and whether the skill in use is checked or proved on that model in that place",
     "benchmark_exported": "A person wrote a skill's benchmark out for an evaluation tool",
     "skill_added": "A person added a skill from those on offer to a role's briefcase; the pack waits for approval",

@@ -3,10 +3,11 @@
 
 import glob
 import os
+import re
 import sys
 
 from .base import SPEC_VERSION, load, looser, people, policy, seat_path, unread
-from .extend import core, each
+from .extend import MARK_NAMES, core, each, lacking
 from .gate import reach_of
 from .ranking import WEIGHTS, confirmations, confirmed, known
 from .record import read_record, recorded_levels, unchanged_since, verify_chain
@@ -81,7 +82,8 @@ def validate(d):
         check_priorities(d, pri, errs)
         check_register(d, errs)
         check_version(d, errs)
-        for fn in each("validate"):
+        check_ext(d, errs)
+        for fn in each("validate", d):
             fn(core(), d, errs)
     except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:
         # The rules that span files cannot be applied to a file that is not in its own form.
@@ -374,10 +376,51 @@ def check_homes(d, errs):
             errs.append(f"BOUNDARIES.json: {what} is written to '{place}', which is not a declared place")
 
 
+EXT_NAME = re.compile(r"[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+")
+
+
+def ext_names(obj, path=""):
+    """Every name used directly under an `ext` object anywhere in a file, with where it was found."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k == "ext" and isinstance(v, dict):
+                yield from ((f"{path}.ext" if path else "ext", name) for name in v)
+            else:
+                yield from ext_names(v, f"{path}.{k}" if path else k)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            yield from ext_names(v, f"{path}[{i}]")
+
+
+def check_ext(d, errs):
+    """`ext` is where a business or a tool keeps values of its own, and no rule reads it. Each name in
+    it carries the namespace of whoever owns it, so two owners never collide and a later version of
+    the specification can never take a name already in use."""
+    for path in sorted(glob.glob(os.path.join(d, "*.json")) + glob.glob(os.path.join(d, "*", "*.json"))):
+        rel = os.path.relpath(path, d)
+        if rel.split(os.sep)[0] in ("record", "workspace", "entry", "carry-forward"):
+            continue
+        try:
+            obj = load(path)
+        except (OSError, ValueError):
+            continue
+        for where, name in ext_names(obj):
+            if not EXT_NAME.fullmatch(str(name)):
+                errs.append(
+                    f"{rel}: '{name}' under {where} has no namespace. Write it under a name its owner "
+                    "controls, in lower case with a dot, for example org.example.field"
+                )
+
+
 def check_version(d, errs):
     mark = os.path.join(d, "bdlc.json")
     if not os.path.exists(mark):
         return
+    for name in sorted(set(load(mark)) - set(MARK_NAMES)):
+        errs.append(
+            f"bdlc.json: '{name}' is not a name the folder's mark has. Keep a value of your own under `ext`"
+        )
+    errs += [f"bdlc.json: this kit cannot read {x}" for x in lacking(d)]
     made_for = load(mark)["specification"]
     if tuple(map(int, made_for.split("."))) > tuple(map(int, SPEC_VERSION.split("."))):
         errs.append(
