@@ -182,3 +182,31 @@ class DecisionRights(Base):
         self.ask()
         self.assertEqual(self.last("gate")["approver"], OWNER)
         self.assertIn("has stated no decision rights", self.run_tool("rights", self.d, ok=0).stdout)
+
+    def test_a_pack_offers_rows_that_name_roles_and_a_person_takes_them_up(self):
+        # The non-profit pack lays down its roles and states no decision rights of its own accord.
+        self.run_tool("pack", self.d, "add", "--domain", "nonprofit", "--by", OWNER, ok=0)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "RIGHTS.json")))
+        self.run_tool("validate", self.d, ok=0)
+        # A seat may not take the rows up, and nor may a name nobody listed.
+        self.run_tool("rights", self.d, "--propose", "nonprofit", "--by", "Nobody Listed", ok=1)
+        self.rights(decides=OWNER)  # the business already has a row of its own
+        out = self.run_tool("rights", self.d, "--propose", "nonprofit", "--by", OWNER, ok=0).stdout
+        self.assertIn("grant-applications", out)
+        with open(os.path.join(self.d, "RIGHTS.json")) as f:
+            rows = {r["id"]: r for r in json.load(f)["decisions"]}
+        self.assertEqual(rows["reminders"]["about"], "Sending a payment reminder")  # its own row is kept
+        for r in rows.values():
+            self.assertEqual(r["decides"], OWNER)  # a pack never names a person
+            self.assertNotIn("must_agree", r)
+        self.assertEqual(rows["grant-applications"]["proposes"], ["role:grants"])
+        # Taken up is not approved: the table in force is still the one that was signed.
+        self.assertIn("never approved", self.run_tool("validate", self.d).stdout)
+        self.assertEqual([r["id"] for r in bdlc.table(self.d)[0]], ["reminders"])
+        self.assertEqual(self.last("document_changed")["doc"], "rights")
+        self.run_tool("sign", self.d, "rights", "--by", OWNER, ok=0)
+        self.run_tool("validate", self.d, ok=0)
+        self.assertEqual(len(bdlc.table(self.d)[0]), len(rows))
+        again = self.run_tool("rights", self.d, "--propose", "nonprofit", "--by", OWNER, ok=0).stdout
+        self.assertIn("Nothing was changed", again)
+        self.run_tool("verify", self.d, ok=0)

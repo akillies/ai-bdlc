@@ -340,6 +340,60 @@
           }
         }
       }
+    },
+    "decisions": {
+      "type": "array",
+      "description": "Kinds of decision this line of work usually has, offered as rows for the business's decision rights. A row names roles and never a person: the business names who decides when it takes the rows up (`rights --propose`).",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "about"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "about": {
+            "type": "string",
+            "minLength": 1
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "proposes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "gives_input": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "carries_out": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "is_told": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "additionalProperties": false
+      }
     }
   }
 }

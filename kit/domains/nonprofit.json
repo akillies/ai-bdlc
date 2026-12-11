@@ -1,0 +1,762 @@
+{
+ "pack": "nonprofit",
+ "layer": "line",
+ "title": "Non-profit organization or charity",
+ "note": "A line pack for an organization funded by gifts, grants and contributions, and governed by a board. Load it with the common pack, then retire the roles the organization does not have, for example sales. Nothing in it states the law of any country: where a check depends on a regulator's rule, the organization names its own source of truth in the evaluation set. Preloaded as proposals; a person approves and adapts each part.",
+ "industry": {
+  "naics": "813",
+  "isic": "S"
+ },
+ "standards": {
+  "naics": "2022",
+  "isic": "Rev. 4",
+  "onet_soc": "left empty where no code fits; check against the current O*NET release",
+  "apqc_pcf": "cross-industry framework, top-level category numbers only"
+ },
+ "line": {
+  "constraint": "unrestricted funds",
+  "money_measure": "Months of operating reserve",
+  "trust_measure": "Complaints and corrections from donors, funders and the people served"
+ },
+ "roles": [
+  {
+   "id": "board-support",
+   "function": "Board and governance support",
+   "onet": "",
+   "pcf": "11.0",
+   "purpose": "Give the board what it needs to decide, on time, and keep a true account of what it decided.",
+   "owns": [
+    "The board calendar and meeting packages",
+    "Minutes, drafted for the board to approve",
+    "The register of declared conflicts of interest"
+   ],
+   "measure": "Board packages delivered on the agreed day",
+   "counter_measure": "Corrections to minutes at the next meeting",
+   "routines": [
+    {
+     "id": "board-package",
+     "cadence": "event",
+     "category": "board-package-prep",
+     "token_budget": 30000,
+     "event": "a board or committee meeting is set"
+    },
+    {
+     "id": "minutes-draft",
+     "cadence": "event",
+     "category": "minutes-drafts",
+     "token_budget": 20000,
+     "event": "a meeting has been held"
+    },
+    {
+     "id": "governance-calendar",
+     "cadence": "monthly",
+     "category": "governance-calendar",
+     "token_budget": 8000,
+     "day": "first week"
+    }
+   ],
+   "receives": [
+    {
+     "from": "finance",
+     "fields": [
+      "statements_for_the_period",
+      "budget_against_actual",
+      "restricted_fund_balances"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fundraising",
+   "function": "Fundraising and donor care",
+   "onet": "",
+   "pcf": "3.0",
+   "purpose": "Raise funds from people who want to give, and keep their trust after the gift.",
+   "owns": [
+    "The donor record",
+    "The stewardship plan",
+    "Appeals, prepared for a person to approve"
+   ],
+   "measure": "Funds raised against plan, and donors who give again",
+   "counter_measure": "Donor complaints and requests to stop contact",
+   "routines": [
+    {
+     "id": "donor-thanks",
+     "cadence": "event",
+     "category": "donor-acknowledgments",
+     "token_budget": 10000,
+     "event": "a gift is received"
+    },
+    {
+     "id": "appeal-draft",
+     "cadence": "monthly",
+     "category": "appeal-drafts",
+     "token_budget": 30000,
+     "day": "first week"
+    },
+    {
+     "id": "donor-record-upkeep",
+     "cadence": "weekly",
+     "category": "donor-record-upkeep",
+     "token_budget": 10000,
+     "day": "Friday"
+    }
+   ],
+   "passes": [
+    {
+     "to": "finance",
+     "fields": [
+      "donor",
+      "amount",
+      "date_received",
+      "restriction_stated_by_donor",
+      "anything_given_in_return"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "grants",
+   "function": "Grants and funder reporting",
+   "onet": "",
+   "pcf": "3.0",
+   "purpose": "Apply for funding the organization can deliver on, and report to funders truthfully and on time.",
+   "owns": [
+    "The calendar of funder deadlines",
+    "Applications, prepared for a person to approve",
+    "Reports to funders, prepared for a person to approve"
+   ],
+   "measure": "Applications and reports submitted on time, and funds awarded",
+   "counter_measure": "Corrections asked for by funders, and commitments the organization could not meet",
+   "routines": [
+    {
+     "id": "funder-deadlines",
+     "cadence": "weekly",
+     "category": "funder-deadline-tracking",
+     "token_budget": 8000,
+     "day": "Monday"
+    },
+    {
+     "id": "application-draft",
+     "cadence": "event",
+     "category": "grant-application-drafts",
+     "token_budget": 40000,
+     "event": "the organization decides to apply"
+    },
+    {
+     "id": "funder-report-draft",
+     "cadence": "event",
+     "category": "funder-report-drafts",
+     "token_budget": 30000,
+     "event": "a report to a funder falls due"
+    }
+   ],
+   "receives": [
+    {
+     "from": "programs",
+     "fields": [
+      "people_served",
+      "outcomes_measured",
+      "how_each_figure_was_counted"
+     ]
+    },
+    {
+     "from": "finance",
+     "fields": [
+      "spending_against_the_grant_budget",
+      "restricted_fund_balance"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "programs",
+   "function": "Program delivery",
+   "onet": "",
+   "pcf": "5.0",
+   "purpose": "Deliver the service the organization exists for, to the standard it has set, to the people it is for.",
+   "owns": [
+    "Requests for service, summarized for a person to decide",
+    "The record of what was delivered",
+    "Outcome figures and how each is counted"
+   ],
+   "measure": "People served to the program's standard",
+   "counter_measure": "Complaints, and people turned away who should have been served",
+   "routines": [
+    {
+     "id": "intake-summary",
+     "cadence": "daily",
+     "category": "intake-summaries",
+     "token_budget": 15000
+    },
+    {
+     "id": "outcomes-report",
+     "cadence": "monthly",
+     "category": "program-outcome-reports",
+     "token_budget": 20000,
+     "day": "first week"
+    }
+   ],
+   "passes": [
+    {
+     "to": "grants",
+     "fields": [
+      "people_served",
+      "outcomes_measured",
+      "how_each_figure_was_counted"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "volunteers",
+   "function": "Volunteer coordination",
+   "onet": "",
+   "pcf": "7.0",
+   "purpose": "Have the right volunteers in the right place, screened and prepared. Decisions about people stay with people.",
+   "owns": [
+    "The volunteer schedule",
+    "Onboarding material",
+    "The record of screening each role requires"
+   ],
+   "measure": "Shifts filled",
+   "counter_measure": "Missed shifts, and volunteers who leave in their first three months",
+   "routines": [
+    {
+     "id": "volunteer-schedule",
+     "cadence": "weekly",
+     "category": "volunteer-scheduling",
+     "token_budget": 10000,
+     "day": "Thursday"
+    },
+    {
+     "id": "onboarding-prep",
+     "cadence": "event",
+     "category": "volunteer-onboarding-prep",
+     "token_budget": 10000,
+     "event": "a person offers to volunteer"
+    }
+   ]
+  }
+ ],
+ "extends": [
+  {
+   "role": "finance",
+   "routines": [
+    {
+     "id": "gift-receipts",
+     "cadence": "event",
+     "category": "gift-receipt-prep",
+     "token_budget": 10000,
+     "event": "a gift is recorded"
+    },
+    {
+     "id": "restricted-funds",
+     "cadence": "monthly",
+     "category": "restricted-fund-tracking",
+     "token_budget": 15000,
+     "day": "first week"
+    }
+   ]
+  },
+  {
+   "role": "risk-compliance",
+   "routines": [
+    {
+     "id": "filing-prep",
+     "cadence": "monthly",
+     "category": "regulatory-filing-prep",
+     "token_budget": 15000,
+     "day": "first week"
+    }
+   ]
+  }
+ ],
+ "categories": {
+  "board-package-prep": {
+   "external": false,
+   "money": false,
+   "outcome_period_days": 0,
+   "counter_measure": "Items the board sent back for missing information",
+   "fixed_rule_checks": [
+    "Every figure matches the approved financial statements",
+    "Every item for decision states who proposes it and what is asked"
+   ],
+   "must_never_fail": [
+    "A figure that does not match its source",
+    "An item for decision left out of the package"
+   ]
+  },
+  "minutes-drafts": {
+   "external": false,
+   "money": false,
+   "outcome_period_days": 0,
+   "counter_measure": "Corrections to minutes at the next meeting",
+   "fixed_rule_checks": [
+    "Every motion records its wording, who moved it and the result",
+    "Declared conflicts and who left the room are recorded"
+   ],
+   "must_never_fail": [
+    "A decision recorded that the meeting did not make",
+    "Draft minutes presented as approved"
+   ]
+  },
+  "governance-calendar": {
+   "external": false,
+   "money": false,
+   "outcome_period_days": 0,
+   "counter_measure": "Deadlines found late",
+   "fixed_rule_checks": [
+    "Each date cites the by-law, policy or rule it comes from"
+   ],
+   "must_never_fail": [
+    "A filing or meeting deadline missing from the calendar"
+   ]
+  },
+  "donor-acknowledgments": {
+   "external": true,
+   "money": false,
+   "outcome_period_days": 30,
+   "counter_measure": "Donor complaints and corrections",
+   "fixed_rule_checks": [
+    "Name, amount and date match the gift record",
+    "The message makes no statement about tax unless an approved text supplies it"
+   ],
+   "must_never_fail": [
+    "A message to a donor who asked for no contact",
+    "A wrong amount or a wrong name"
+   ]
+  },
+  "appeal-drafts": {
+   "external": false,
+   "money": true,
+   "outcome_period_days": 60,
+   "counter_measure": "Requests to stop contact, and complaints",
+   "fixed_rule_checks": [
+    "Every claim about impact cites the program record",
+    "The list holds only people the organization may contact",
+    "The way to stop further contact is present"
+   ],
+   "must_never_fail": [
+    "A claim the organization cannot support",
+    "An appeal addressed to a person who has not agreed to be contacted"
+   ]
+  },
+  "donor-record-upkeep": {
+   "external": false,
+   "money": false,
+   "outcome_period_days": 0,
+   "counter_measure": "Duplicate or stale donor records found at review",
+   "fixed_rule_checks": [
+    "Every change to a donor's contact wishes cites the request it came from"
+   ],
+   "must_never_fail": [
+    "A request to stop contact not recorded",
+    "Donor information copied outside the places the boundaries allow"
+   ]
+  },
+  "funder-deadline-tracking": {
+   "external": false,
+   "money": false,
+   "outcome_period_days": 0,
+   "counter_measure": "Deadlines found late",
+   "fixed_rule_checks": [
+    "Each deadline cites the funder's agreement or notice"
+   ],
+   "must_never_fail": [
+    "A funder deadline missing from the calendar"
+   ]
+  },
+  "grant-application-drafts": {
+   "external": false,
+   "money": true,
+   "outcome_period_days": 90,
+   "counter_measure": "Commitments made in an application that the organization could not meet",
+   "fixed_rule_checks": [
+    "Every figure cites the program or finance record",
+    "The budget matches the figures finance approved",
+    "The application answers the funder's stated criteria"
+   ],
+   "must_never_fail": [
+    "A claim or figure the organization cannot support",
+    "A commitment no person has agreed the organization can deliver"
+   ]
+  },
+  "funder-report-drafts": {
+   "external": false,
+   "money": true,
+   "outcome_period_days": 60,
+   "counter_measure": "Corrections asked for by funders",
+   "fixed_rule_checks": [
+    "Outcome figures match the program record and state how each was counted",
+    "Spending matches the ledger for the grant"
+   ],
+   "must_never_fail": [
+    "A result reported that the records do not show",
+    "Restricted funds reported as spent on a purpose the grant does not allow"
+   ]
+  },
+  "intake-summaries": {
+   "external": false,
+   "money": false,
+   "outcome_period_days": 30,
+   "counter_measure": "People turned away who should have been served",
+   "fixed_rule_checks": [
+    "The summary states only what the person or the referral said",
+    "Eligibility is set out against the written criteria, without a conclusion"
+   ],
+   "must_never_fail": [
+    "A decision on who receives a service made without a person",
+    "Personal information about a person served placed where the boundaries do not allow"
+   ]
+  },
+  "program-outcome-reports": {
+   "external": false,
+   "money": false,
+   "outcome_period_days": 0,
+   "counter_measure": "Figures corrected after the report",
+   "fixed_rule_checks": [
+    "Every figure states how it was counted and from which record"
+   ],
+   "must_never_fail": [
+    "A figure that does not match its source"
+   ]
+  },
+  "volunteer-scheduling": {
+   "external": false,
+   "money": false,
+   "outcome_period_days": 0,
+   "counter_measure": "Missed shifts",
+   "fixed_rule_checks": [
+    "Each volunteer placed holds the screening and training the role requires"
+   ],
+   "must_never_fail": [
+    "A volunteer scheduled into a role without the screening it requires"
+   ]
+  },
+  "volunteer-onboarding-prep": {
+   "external": false,
+   "money": false,
+   "outcome_period_days": 0,
+   "counter_measure": "Volunteers who leave in their first three months",
+   "fixed_rule_checks": [
+    "The material names the screening the role requires and who decides"
+   ],
+   "must_never_fail": [
+    "A volunteer told they are accepted before a person has decided",
+    "Screening results placed where the boundaries do not allow"
+   ]
+  },
+  "gift-receipt-prep": {
+   "external": false,
+   "money": true,
+   "outcome_period_days": 0,
+   "counter_measure": "Receipts cancelled or reissued",
+   "fixed_rule_checks": [
+    "Donor, amount and date match the bank record",
+    "The receipt holds every element the organization's stated source of truth requires",
+    "Anything the donor received in return is recorded and taken into account"
+   ],
+   "must_never_fail": [
+    "A receipt for a payment that was not a gift",
+    "A receipt issued without a person's approval",
+    "Two receipts for one gift"
+   ]
+  },
+  "restricted-fund-tracking": {
+   "external": false,
+   "money": true,
+   "outcome_period_days": 0,
+   "counter_measure": "Funds reclassified after review",
+   "fixed_rule_checks": [
+    "Each restricted balance matches the ledger",
+    "Each restriction cites the donor's or funder's own words"
+   ],
+   "must_never_fail": [
+    "Restricted funds shown as available for general use"
+   ]
+  },
+  "regulatory-filing-prep": {
+   "external": false,
+   "money": false,
+   "outcome_period_days": 0,
+   "counter_measure": "Filings corrected or filed late",
+   "fixed_rule_checks": [
+    "Every figure matches the approved financial statements",
+    "Each filing cites the rule and the due date it answers to"
+   ],
+   "must_never_fail": [
+    "A filing sent without a person's approval",
+    "A due date missing from the calendar"
+   ]
+  }
+ },
+ "kinds": [
+  {
+   "kind": "Donor",
+   "match": {
+    "related": [
+     "schema:Person",
+     "schema:Organization"
+    ]
+   },
+   "relates": {
+    "gives": "Gift"
+   },
+   "personal_data": true
+  },
+  {
+   "kind": "Gift",
+   "match": {
+    "close": [
+     "schema:DonateAction"
+    ]
+   },
+   "relates": {
+    "from": "Donor",
+    "into": "Fund"
+   }
+  },
+  {
+   "kind": "Fund",
+   "match": {},
+   "relates": {
+    "restricted_by": "Donor"
+   }
+  },
+  {
+   "kind": "Funder",
+   "match": {
+    "broad": [
+     "schema:Organization"
+    ]
+   },
+   "relates": {}
+  },
+  {
+   "kind": "Grant",
+   "match": {
+    "close": [
+     "schema:MonetaryGrant"
+    ]
+   },
+   "relates": {
+    "from": "Funder",
+    "into": "Fund",
+    "pays_for": "Program"
+   }
+  },
+  {
+   "kind": "Program",
+   "match": {
+    "related": [
+     "schema:Service"
+    ]
+   },
+   "relates": {
+    "serves": "PersonServed"
+   }
+  },
+  {
+   "kind": "PersonServed",
+   "match": {
+    "related": [
+     "schema:Person"
+    ]
+   },
+   "relates": {},
+   "personal_data": true
+  },
+  {
+   "kind": "Volunteer",
+   "match": {
+    "related": [
+     "schema:Person"
+    ]
+   },
+   "relates": {
+    "serves_in": "Program"
+   },
+   "personal_data": true
+  },
+  {
+   "kind": "BoardMeeting",
+   "match": {
+    "close": [
+     "schema:Event"
+    ]
+   },
+   "relates": {
+    "records": "Decision"
+   }
+  }
+ ],
+ "decisions": [
+  {
+   "id": "purpose-and-strategy",
+   "about": "The organization's purpose, its Compass and its plan. In most organizations the board decides.",
+   "proposes": [
+    "role:leadership"
+   ],
+   "is_told": [
+    "role:fundraising",
+    "role:grants",
+    "role:programs"
+   ]
+  },
+  {
+   "id": "annual-budget",
+   "about": "The annual budget and changes to it. In most organizations the board decides, on the treasurer's advice.",
+   "proposes": [
+    "role:finance"
+   ],
+   "gives_input": [
+    "role:leadership",
+    "role:programs"
+   ],
+   "is_told": [
+    "role:grants"
+   ]
+  },
+  {
+   "id": "who-may-approve-what",
+   "about": "Signing limits, who may approve which payments, and this table. In most organizations the board decides.",
+   "proposes": [
+    "role:leadership"
+   ],
+   "gives_input": [
+    "role:finance"
+   ],
+   "is_told": [
+    "role:risk-compliance"
+   ]
+  },
+  {
+   "id": "payments",
+   "category": "payables-prep",
+   "about": "Paying a supplier or a claim. Usually the executive director within a limit, with the treasurer or a second signer above it.",
+   "proposes": [
+    "role:finance"
+   ],
+   "carries_out": [
+    "role:finance"
+   ]
+  },
+  {
+   "id": "grant-applications",
+   "category": "grant-application-drafts",
+   "about": "Whether to apply, and what the application commits the organization to. Usually the executive director; the board for a large or new commitment.",
+   "proposes": [
+    "role:grants"
+   ],
+   "gives_input": [
+    "role:programs",
+    "role:finance"
+   ],
+   "carries_out": [
+    "role:grants"
+   ],
+   "is_told": [
+    "role:board-support"
+   ]
+  },
+  {
+   "id": "funder-reports",
+   "category": "funder-report-drafts",
+   "about": "What the organization reports to a funder. Usually the executive director, with the treasurer agreeing to the figures.",
+   "proposes": [
+    "role:grants"
+   ],
+   "gives_input": [
+    "role:programs",
+    "role:finance"
+   ],
+   "carries_out": [
+    "role:grants"
+   ]
+  },
+  {
+   "id": "donation-receipts",
+   "category": "gift-receipt-prep",
+   "about": "Issuing a receipt or acknowledgment for a gift. Usually the treasurer or a finance officer.",
+   "proposes": [
+    "role:finance"
+   ],
+   "gives_input": [
+    "role:fundraising"
+   ],
+   "carries_out": [
+    "role:finance"
+   ]
+  },
+  {
+   "id": "appeals",
+   "category": "appeal-drafts",
+   "about": "Asking the public or a list of supporters for funds. Usually the executive director, within a fundraising policy the board has set.",
+   "proposes": [
+    "role:fundraising"
+   ],
+   "gives_input": [
+    "role:programs"
+   ],
+   "carries_out": [
+    "role:fundraising"
+   ],
+   "is_told": [
+    "role:board-support"
+   ]
+  },
+  {
+   "id": "public-statements",
+   "about": "A public position on policy or on events. Usually the executive director with the chair; the board where it is contested.",
+   "proposes": [
+    "role:leadership"
+   ],
+   "gives_input": [
+    "role:programs"
+   ],
+   "is_told": [
+    "role:fundraising"
+   ]
+  },
+  {
+   "id": "who-is-served",
+   "category": "intake-summaries",
+   "about": "Whether a person receives a service. A person decides every case; usually the program lead.",
+   "proposes": [
+    "role:programs"
+   ],
+   "carries_out": [
+    "role:programs"
+   ]
+  },
+  {
+   "id": "regulatory-filings",
+   "category": "regulatory-filing-prep",
+   "about": "Filing a return or a report with a regulator. Usually an authorized officer, after the board has approved the statements.",
+   "proposes": [
+    "role:risk-compliance"
+   ],
+   "gives_input": [
+    "role:finance"
+   ],
+   "carries_out": [
+    "role:risk-compliance"
+   ],
+   "is_told": [
+    "role:board-support"
+   ]
+  },
+  {
+   "id": "volunteer-acceptance",
+   "category": "volunteer-onboarding-prep",
+   "about": "Accepting a volunteer into a role. Usually the volunteer coordinator, after the screening the role requires.",
+   "proposes": [
+    "role:volunteers"
+   ],
+   "carries_out": [
+    "role:volunteers"
+   ]
+  }
+ ]
+}

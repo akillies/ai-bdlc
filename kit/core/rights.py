@@ -9,8 +9,9 @@ to decide or to agree."""
 import json
 import os
 
-from .base import KIT, fail, load, now, people, seat_path, ts
-from .record import approved_version
+from .base import KIT, fail, load, now, people, person, save, seat_path, ts
+from .packs import load_pack
+from .record import append, approved_version, file_hash, superseded
 
 FILE = "RIGHTS.json"
 # The specification's own words for the six parts a party can have in a decision. The named schemes an
@@ -111,9 +112,62 @@ def schemes():
     return load(os.path.join(KIT, "schemas", "decision-schemes.json"))["schemes"]
 
 
+def take_up(d, pack, by):
+    """Take up the rows a pack offers. A pack names roles and never a person, so each row arrives with the
+    person who decides for the business named to decide, for that person to change. Rows the table already
+    has, by name or by kind of task, are left alone, and the table waits for approval like any change."""
+    path = os.path.join(d, FILE)
+    doc = load(path) if os.path.exists(path) else {"decisions": []}
+    ids = {r["id"] for r in doc["decisions"]}
+    covered = {r.get("category") for r in doc["decisions"]} - {None}
+    decider = load(os.path.join(d, "roles", "role-map.json")).get("decider") or by
+    names, added = people(d), []
+    for row in pack.get("decisions", []):
+        if row["id"] in ids or row.get("category") in covered:
+            continue
+        new = {"id": row["id"], "about": row["about"]}
+        if row.get("category"):
+            new["category"] = row["category"]
+        new["decides"] = decider
+        for part in ("proposes", "gives_input", "carries_out", "is_told"):
+            who = [n for n in row.get(part, []) if resolves(d, n, names)]  # a role the business retired
+            if who:
+                new[part] = who
+        doc["decisions"].append(new)
+        added.append(row["id"])
+    if not added:
+        return added, decider
+    old = superseded(d, path, FILE)
+    doc["approval"] = {"approved_by": "", "approved_on": ""}
+    save(path, doc)
+    append(
+        d,
+        "document_changed",
+        doc="rights",
+        by=by,
+        reason=f"rows offered by the pack '{pack['pack']}': " + ", ".join(added),
+        replaced=old,
+        file_hash=file_hash(path),
+    )
+    return added, decider
+
+
 def cmd_rights(a):
     """Print the table in force, in the specification's words or in a named scheme's."""
     d = a.dir
+    if a.propose:
+        person(d, a.by, "change the decision rights")
+        added, decider = take_up(d, load_pack(a.propose), a.by)
+        if not added:
+            print("That pack offers no row this business lacks. Nothing was changed.")
+            return
+        print(
+            f"Added {len(added)} row{'s' if len(added) != 1 else ''} to {FILE}: " + ", ".join(added) + ".\n"
+            f"Each names {decider} to decide, because a pack never names a person. Put the right person "
+            "on each row and add who must agree (`put rights`), then `sign rights`. Until it is signed "
+            "the table changes nothing."
+        )
+        return
     rows, current = table(d)
     if not os.path.exists(os.path.join(d, FILE)):
         print(
@@ -157,6 +211,12 @@ def register(cmd):
     p = cmd("rights", cmd_rights, "who decides what: the decision rights in force")
     p.add_argument("--as", dest="as_", help="read the table in a named scheme: raci, rapid, daci, mocha")
     p.add_argument("--json", action="store_true")
+    p.add_argument(
+        "--propose",
+        metavar="PACK",
+        help="add the rows a pack offers, by name or by path, for a person to complete and sign",
+    )
+    p.add_argument("--by", help="the listed person taking up the rows, with --propose")
 
 
 def waiting_on(d, rec, names, valid_hours):
