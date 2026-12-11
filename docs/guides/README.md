@@ -8,6 +8,7 @@ Practical guidance that goes with the specification. The requirements that bind 
 
 | Guide | For |
 |---|---|
+| [first-hour.md](first-hour.md) | From nothing to a governed folder in about an hour, worked with a new national non-profit |
 | [pathway.md](pathway.md) | The stages from a business that lives in its owner's head to one that runs from what it has written down |
 | [tribal-knowledge.md](tribal-knowledge.md) | Getting what people know out of their heads and onto the record, with their consent |
 | [change.md](change.md) | The work with people: what to say and do before and as agents take on tasks |
