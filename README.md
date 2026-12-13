@@ -18,6 +18,7 @@ Use it to set a business up to run with agents from the start, or to move an exi
 | You are | Start here |
 |:--|:--|
 | An owner or executive | [Primer](spec/primer.md), ten minutes |
+| Setting one up today | [The first hour](docs/guides/first-hour.md), worked with a new non-profit |
 | Implementing it | [Specification](spec/spec.md) and [kit](kit/README.md) |
 | Running AI-SDLC already | [Bridge](spec/ai-sdlc-bridge.md) |
 | An agent asked to set a business up | [AGENTS.md](AGENTS.md) |
