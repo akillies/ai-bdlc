@@ -22,6 +22,7 @@ Changes to the specification. Changes to normative requirements are listed first
 - `validate` reports a name in `policy.json` that the kit does not read, so a misspelt figure no longer looks set. A value of the business's own goes under `ext`.
 - An action may state its `standing` and `subject_effect` from closed lists. They are recorded and read by no rule yet.
 - The record's third form, not yet released, reserves thirteen names for work that reaches or comes from a party outside the business. No rule reads them yet.
+- `statement` prints a one-page conformance statement from the folder and its record: the level reached, what is missing, who decides, what a person has approved and attested, and the hash of the last record entry. It is an account and not an audit.
 - The levers page (`levers --html`, `hud`) is drawn as a 1992 desktop: windows, bevels and one typeface, in plain CSS with no script and no image. It shows what it showed before.
 - The third form also reserves `span`, `rule_version` and `base_model`, for an account of a copy made from the record. No rule reads them yet, and no hash changes.
 - Skill fill. `briefcase --suggest` lists the skills on offer that a role does not hold, from the shared skills and the kit's packs, and `briefcase --add` puts one in the role's briefcase, where it waits for the pack to be approved again. A seat cannot add one (R-ROL-8, strengthened).

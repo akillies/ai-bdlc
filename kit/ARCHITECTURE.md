@@ -62,6 +62,7 @@ The MCP server and the adapters run the command line as a separate process. They
 | `checks` | Validation across the whole folder | §14 |
 | `adoption` | The adoption level reached; Stage 0 for a business being formed; the data dictionary; migration | §14 |
 | `levers` | One view of the business and every control a person can move | |
+| `statement` | A one-page conformance statement, read from the folder and its record | §14 |
 | `inventory` | How much of the business is written, tested and portable; a skill's benchmark and its bake off | §7 |
 | `stats` | The interval on a rate, the exact paired test, the correction for several comparisons, the interval on a paired difference | §7, §8 |
 | `entry` | The entry file a harness reads for a seat; the weekly carry forward note | §10 |

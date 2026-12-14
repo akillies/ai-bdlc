@@ -159,6 +159,8 @@ Some requirements bind the business: telling staff what is recorded, saying what
 
 ## How much of the business is in its model
 
+`statement <folder>` prints a one-page conformance statement to hand to a funder, a board, an insurer or an auditor: the level reached and what is missing, who decides, what a person has approved, the seats and their levels, what has been attested, and the hash of the last record entry, so the statement is tied to a point in the record. It is read from the folder alone, says first if the record does not verify, and is not an audit.
+
 `quality <folder>` counts, from the folder and the record alone: role packs approved, routines with a playbook, lessons accepted, task categories with real cases and with thirty held back, seat categories that have passed an evaluation, roles that rest on one person, decisions people have recorded, and whether the record is intact. It is an inventory a buyer or an auditor can check. It is not a valuation.
 
 ## Direction: from the year to the day
@@ -242,7 +244,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 | The gate | `gate`, `act`, `brief`, `approve`, `ask`, `answer` |
 | Evidence and levels | `bakeoff` (check or prove a skill on real tasks when the model changes; a rewrite takes its place only by winning a paired test; `--export` writes the cases out for an evaluation tool), `log`, `eval`, `trust`, `promote`, `demote`, `watch`, `ack` |
 | Learning | `lessons`, `carry`, `week`, `mine` |
-| Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality` |
+| Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality`, `statement` |
 | The record | `verify`, `anchor`, `migrate`, `erase` (the decider removes the text of one entry; the record still verifies) |
 | Extending | `layers` |
 | Data | `data` (the data dictionary: kinds, file schemas, record entry types), `ontology` |

@@ -24,6 +24,7 @@ from . import (
     record,
     rights,
     roster,
+    statement,
     stop,
     week,
 )
@@ -51,6 +52,7 @@ MODULES = (
     learning,
     week,
     record,
+    statement,
 )
 
 

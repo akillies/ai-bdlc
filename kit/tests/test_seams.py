@@ -267,3 +267,29 @@ class Contract(Base):
             self.assertIn(r["module"], have, rid)
             self.assertIn(r["applies_when"], ("always", "module_declared", "more_than_one_line"), rid)
             self.assertEqual(r["module"] != "core", r["applies_when"] == "module_declared", rid)
+
+
+class Statement(Base):
+    def setUp(self):
+        super().setUp()
+        self.init()
+
+    def test_a_statement_is_read_from_the_folder_and_says_when_the_record_does_not_verify(self):
+        out = self.run_tool("statement", self.d, ok=0).stdout
+        self.assertIn("# Conformance statement:", out)
+        self.assertIn("It is not an audit", out)
+        self.assertIn(f"{OWNER} decides for the organization", out)
+        with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
+            last = json.loads([x for x in f if x.strip()][-1])
+        self.assertIn(last["hash"], out)  # the statement is tied to a point in the record
+        page = os.path.join(self.tmp, "statement.md")
+        self.run_tool("statement", self.d, "--out", page, ok=0)
+        self.assertTrue(os.path.getsize(page) > 300)
+        # An altered record is said first, before anything a reader might rely on.
+        path = os.path.join(self.d, "record", "decisions.jsonl")
+        with open(path) as f:
+            lines = f.read().splitlines()
+        with open(path, "w") as f:
+            f.write("\n".join(lines[:1] + lines[2:]) + "\n")
+        bad = self.run_tool("statement", self.d).stdout
+        self.assertIn("does not verify", bad.split("## Standing")[0])

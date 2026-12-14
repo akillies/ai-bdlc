@@ -31,12 +31,13 @@ from . import (
     schemas,
     screen,
     seal,
+    statement,
     stop,
 )
 
 MODULES = (
     base, extend, schemas, seal, screen, record, rights, packs, ranking, gate, approvals, documents, roster,
-    engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory,
+    engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory, statement,
 )  # fmt: skip
 
 for _module in MODULES:
