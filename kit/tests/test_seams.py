@@ -43,6 +43,8 @@ class Seams(Base):
         self.assertEqual(seal.entry_hash(gone), "")
         # The name already used for where a case or a lesson came from is not given a second meaning.
         self.assertNotIn("origin", seal.RESERVED)
+        # Names for an account of a copy made from the record are kept in the same way.
+        self.assertLessEqual({"span", "rule_version", "base_model"}, seal.RESERVED)
 
     def test_reach_has_a_neutral_spelling_and_the_earlier_one_means_the_same(self):
         for one, many in (("one_party", "many_parties"), ("one_client", "many_clients")):

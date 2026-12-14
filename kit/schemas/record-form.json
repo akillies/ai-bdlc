@@ -74,6 +74,7 @@
         "approver",
         "approvers",
         "attribution_key",
+        "base_model",
         "bench_hash",
         "briefcase",
         "by",
@@ -123,6 +124,7 @@
         "retro_hash",
         "reverses",
         "role",
+        "rule_version",
         "runs_in",
         "scorer",
         "seat",
@@ -135,6 +137,7 @@
         "signal",
         "skill",
         "skill_hash",
+        "span",
         "stage",
         "standing",
         "status",
@@ -156,6 +159,7 @@
       ],
       "reserved": [
         "acknowledges",
+        "base_model",
         "channel",
         "counterparty",
         "exchange",
@@ -163,6 +167,8 @@
         "party",
         "payload_digest",
         "relationship",
+        "rule_version",
+        "span",
         "standing",
         "subject_effect",
         "unit",
@@ -217,7 +223,7 @@
     }
   },
   "kept_about": "What an entry needs to stay an account of who decided what. Erasure never removes these, and an entry that shows one of them as erased does not verify. In form 2 the kept names are those listed for form 2.",
-  "reserved_about": "Kept names set aside for work that reaches or comes from a party outside the organization. No requirement reads them yet.",
+  "reserved_about": "Kept names set aside. Thirteen are for work that reaches or comes from a party outside the organization. Three (base_model, rule_version, span) are for an account of a copy made from the record: the part of the record it covers, the version of the rule it was made under, and the model it was made for. No requirement reads them yet.",
   "request_fields_about": "Form 3. The request fields an implementation itself reads. Anything else in a request is free form and can be erased.",
   "read_about": "Form 3. Request text that stays readable after an erasure when it is a plain identifier, and is digested like any other text when it is not."
 }
