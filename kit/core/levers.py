@@ -134,23 +134,80 @@ def levers_html(st):
             f"<td>{cats}</td><td>{r['waiting']}</td></tr>"
         )
     sb = st["scoreboard"]
-    return f"""<!doctype html><meta charset=utf-8><title>Levers</title><style>
-body{{font:15px/1.45 system-ui,sans-serif;margin:2rem auto;max-width:1100px;padding:0 1rem;color:#1c1c1c}}
-.cards{{display:flex;gap:1rem;flex-wrap:wrap}}.card{{border:1px solid #ccc;border-radius:8px;padding:.7rem 1rem;min-width:150px}}
-.card b{{display:block;font-size:1.5rem}}table{{border-collapse:collapse;width:100%;margin-top:1.2rem}}
-td,th{{border-bottom:1px solid #ddd;padding:.5rem;text-align:left;vertical-align:top}}small{{color:#666}}
-.bar{{background:#eee;border-radius:4px;height:8px;width:160px}}.bar i{{display:block;height:8px;border-radius:4px;background:#356}}
-span{{display:inline-block;border-radius:4px;padding:.1rem .45rem;margin:.1rem;font-size:.85rem;border:1px solid #bbb}}
-.l0{{background:#f3f3f3}}.l1{{background:#e8eef7}}.l2{{background:#dcebdc}}.l3{{background:#f6ecc9}}.stop{{color:#a00}}
-</style><h1>Levers</h1><div class=cards>
-<div class=card>Conformance<b>Level {st["conformance"]}</b><small>{st["next"]}</small></div>
-<div class=card>Money<b>{sb.get("money")}</b></div><div class=card>Trust<b>{sb.get("trust")}</b></div>
-<div class=card>Runway band<b>{st["runway_band"]}</b></div><div class=card>Parked<b>{st["parked"]}</b></div>
-<div class=card>Lessons to decide<b>{st["lessons"]}</b></div>
-<div class=card>Waiting on people<b>{sum(st["waiting"].values())}</b><small>{", ".join(f"{k}: {v}" for k, v in st["waiting"].items())}</small></div></div>
-<p><b>Top of the list:</b> {"; ".join(st["top"])}</p>
-<table><tr><th>Seat</th><th>State</th><th>Tokens this week</th><th>Return on compute</th><th>Level by task category</th><th>Waiting</th></tr>{rows}</table>
-<p><small>Read-only view written by <code>bdlc.py levers --html</code>. Change a lever with <code>bdlc.py set</code>; every change is written to the decision record.</small></p>"""
+
+    def window(title, body, cls=""):
+        return (
+            f"<section class='win {cls}'><h2><i class=sys></i><span>{title}</span><i class=dn></i><i class=up></i></h2>"
+            f"<div class=in>{body}</div></section>"
+        )
+
+    def tile(label, value, note=""):
+        value = "not set" if value is None else value
+        return f"<div class=tile><b>{value}</b>{label}{'<small>' + note + '</small>' if note else ''}</div>"
+
+    waiting = "".join(f"<tr><td>{k}</td><td class=n>{v}</td></tr>" for k, v in st["waiting"].items())
+    top = "".join(f"<li>{t}</li>" for t in st["top"]) or "<li>Nothing is ranked yet.</li>"
+    standing = (
+        tile("Conformance", f"Level {st['conformance']}", st["next"])
+        + tile("Money", sb.get("money"))
+        + tile("Trust", sb.get("trust"))
+        + tile("Runway band", st["runway_band"])
+        + tile("Parked", st["parked"])
+        + tile("Lessons to decide", st["lessons"])
+    )
+    seats_table = (
+        "<table><tr><th>Seat</th><th>State</th><th>Tokens this week</th><th>Return on compute</th>"
+        f"<th>Level by task category</th><th>Waiting</th></tr>{rows}</table>"
+    )
+    return f"""<!doctype html><meta charset=utf-8><title>Levers</title><style>{PAGE_STYLE}</style>
+<main class=win><h1><i class=sys></i><span>AI-BDLC - Levers</span><i class=dn></i><i class=up></i></h1>
+<nav><u>S</u>tanding &nbsp; <u>L</u>ist &nbsp; <u>P</u>eople &nbsp; S<u>e</u>ats</nav><div class=desk>
+{window("Standing", "<div class=tiles>" + standing + "</div>", "wide")}
+{window("Top of the list", "<ol>" + top + "</ol>")}
+{window("Waiting on people", "<table class=plain><tr><th>Person</th><th class=n>" + str(sum(st["waiting"].values())) + "</th></tr>" + waiting + "</table>")}
+{window("Seats", seats_table, "wide")}
+</div><footer>Read-only view written by <code>bdlc.py levers --html</code>. Change a lever with <code>bdlc.py set</code>; every change is written to the decision record.</footer></main>"""
+
+
+# The page is drawn in the manner of a 1992 desktop: grey, bevelled, one typeface, no script and no image.
+PAGE_STYLE = """
+*{box-sizing:border-box}body{margin:0;padding:14px;background:#008080;color:#000;
+font:bold 13px/1.35 "MS Sans Serif","Microsoft Sans Serif",Arial,Helvetica,sans-serif}
+.win{background:#fff;border:1px solid #000;outline:3px solid #c0c0c0;outline-offset:0;box-shadow:0 0 0 4px #000}
+main.win{max-width:1180px;margin:6px auto;background:#c0c0c0}
+h1,h2{margin:0;display:flex;align-items:stretch;height:21px;background:#000080;color:#fff;font-size:13px;
+border-bottom:1px solid #000}
+h1 span,h2 span{flex:1;text-align:center;line-height:20px;white-space:nowrap;overflow:hidden}
+h2{background:#000080}section.win:nth-of-type(n+2) h2{background:#fff;color:#000}
+.sys,.dn,.up{width:20px;background:#c0c0c0;border-right:1px solid #000;position:relative;flex:none}
+.dn,.up{border-right:0;border-left:1px solid #000;box-shadow:inset 1px 1px #fff,inset -1px -1px #808080}
+.sys:after{content:"";position:absolute;left:3px;right:4px;top:8px;height:3px;background:#fff;border:1px solid #000;
+box-shadow:1px 1px #808080}
+.dn:after,.up:after{content:"";position:absolute;left:5px;top:7px;border:4px solid transparent}
+.dn:after{border-top-color:#000;top:8px}.up:after{border-bottom-color:#000;top:3px}
+nav{background:#fff;border-bottom:1px solid #000;padding:2px 8px;font-weight:bold}
+.desk{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px;background:#c0c0c0}
+.wide{grid-column:1/-1}.in{padding:10px;overflow-x:auto}
+.tiles{display:flex;flex-wrap:wrap;gap:10px}
+.tile{min-width:150px;flex:1;padding:6px 8px;background:#c0c0c0;border:1px solid #000;
+box-shadow:inset 1px 1px #fff,inset -1px -1px #808080,inset 2px 2px #fff,inset -2px -2px #808080}
+.tile b{display:block;font-size:20px}.tile small{display:block;margin-top:2px}
+small{font-weight:normal;color:#000}ol{margin:0;padding-left:22px;font-weight:normal}
+table{border-collapse:collapse;width:100%;font-weight:normal}
+th{background:#c0c0c0;border:1px solid #000;box-shadow:inset 1px 1px #fff,inset -1px -1px #808080;padding:3px 6px;
+text-align:left;font-weight:bold}
+td{border:1px solid #808080;padding:4px 6px;vertical-align:top}.n{text-align:right;width:60px}
+.bar{width:160px;height:14px;background:#fff;border:1px solid #000;padding:1px}
+.bar i{display:block;height:10px;background:repeating-linear-gradient(90deg,#000080 0 8px,#fff 8px 10px)}
+td span{display:inline-block;margin:1px;padding:1px 6px;border:1px solid #000;background:#c0c0c0;
+box-shadow:inset 1px 1px #fff,inset -1px -1px #808080}
+td span.l0{background:#fff;box-shadow:none}td span.l1{background:#c0c0c0}
+td span.l2{background:#000080;color:#fff;box-shadow:none}td span.l3{background:#000;color:#fff;box-shadow:none}
+.stop{background:#000;color:#fff;padding:0 4px}
+footer{background:#c0c0c0;border-top:1px solid #000;box-shadow:inset 0 1px #fff;padding:4px 8px;font-weight:normal}
+code{font:13px "Fixedsys","Courier New",monospace}
+@media(max-width:760px){.desk{grid-template-columns:1fr}}
+"""
 
 
 def set_on_seat(d, a):

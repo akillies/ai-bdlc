@@ -200,7 +200,7 @@ When a person edits, rewrites or rejects a seat's work and says why, or answers 
 
 ## Levers
 
-`levers` shows the whole business on one page: conformance, scoreboard, every seat with its levels, budget and return, what waits on each person. `hud` serves the same view in a browser on this machine. `set` moves a control: budgets, caps, a level ceiling, the runway band, a recorded baseline, the model a seat runs on, policy figures. Tightening takes effect at once. Loosening needs a reason. Policy figures can be made stricter than the specification's suggestions and never looser.
+`levers` shows the whole business on one page: conformance, scoreboard, every seat with its levels, budget and return, what waits on each person. `hud` serves the same view in a browser on this machine. The page is drawn as a 1992 desktop, in plain CSS with no script and no image. `set` moves a control: budgets, caps, a level ceiling, the runway band, a recorded baseline, the model a seat runs on, policy figures. Tightening takes effect at once. Loosening needs a reason. Policy figures can be made stricter than the specification's suggestions and never looser.
 
 ## Adapters
 
