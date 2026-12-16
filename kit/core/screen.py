@@ -21,6 +21,12 @@ SECRET_NAME = re.compile(
     r"(pass(word|wd|phrase)?|pwd|secret|clientsecret|apikey|accesstoken|refreshtoken|token|otp|mfa(code)?|"
     r"2fa(code)?|verificationcode|onetimecode|privatekey|credential|cookie|auth(orization)?|bearer|sessionid)s?"
 )
+# A longer name that ends in one of these is a secret too, as `portal_password` or `client_api_key` is.
+# The short words above are left out here, since `compass` ends in "pass" and `max_tokens` in "tokens".
+SECRET_SUFFIX = re.compile(
+    r".+(password|passwd|passphrase|pwd|secret|apikey|(access|refresh|auth|api|bearer|session|id)token|"
+    r"mfacode|2facode|verificationcode|onetimecode|privatekey|sessionid)s?"
+)
 SECRET_NUMBER = re.compile(
     r"(pass(word|wd|phrase)?|pwd|otp|mfa(code)?|2fa(code)?|verificationcode|onetimecode|pin)s?"
 )
@@ -33,8 +39,8 @@ SECRET_VALUE = re.compile(
     r"|\bxox[abprs]-[\w-]{10,}"
     r"|\bAKIA[0-9A-Z]{16}\b"
     r"|\bBearer\s+[\w.~+/-]{20,}"
-    r"|(?i:\b(pass(word|wd|phrase)?|pwd|api[ _-]?key|otp|one[ -]time code|verification code)\s*[:=]\s*"
-    r"(?=\S*[\d!@#$%^&*])\S{6,})"  # a secret given in a sentence, as `password: ...`
+    r"|(?i:\b(pass(word|wd|phrase)?|pwd|api[ _-]?key|otp|one[ -]time code|verification code)(\s*[:=]\s*|\s+is\s+)"
+    r"(?=\S*[\d!@#$%^&*])\S{6,})"  # a secret given in a sentence, as `password: ...` or `the password is ...`
 )
 
 SECRET = (
@@ -81,7 +87,8 @@ def has_secret(value):
     if isinstance(value, dict):
         for k, v in value.items():
             name = re.sub(r"[^a-z0-9]", "", plain(k).lower())
-            if SECRET_NAME.fullmatch(name) and isinstance(v, str) and v.strip():
+            named = SECRET_NAME.fullmatch(name) or SECRET_SUFFIX.fullmatch(name)
+            if named and isinstance(v, str) and v.strip():
                 return True
             if SECRET_NUMBER.fullmatch(name) and isinstance(v, int) and not isinstance(v, bool):
                 return True

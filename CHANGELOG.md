@@ -4,6 +4,7 @@ Changes to the specification. Changes to normative requirements are listed first
 
 ## Unreleased
 
+- The screen for secrets (R-REC-9) also refuses a field whose name ends in a secret's name, as `portal_password` or `client_api_key` does, and a secret stated in a sentence as "the password is ...". Before this, such a request could be allowed and written to the record. No requirement changes.
 - A guide to connecting an agent as a seat through the MCP server (`docs/guides/agents-mcp.md`): starting the server, how a seat is named, a request that is allowed, one that is held and one that is refused, with the record entry each leaves, and what the server does not do.
 
 ## 0.8 (2026-12-15)

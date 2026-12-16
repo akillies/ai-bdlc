@@ -38,11 +38,15 @@ class Screen(Base):
             {"password": "hunter2"}, {"pwd": "x1"}, {"apiKey": "abc"}, {"mfa_code": "123456"}, {"cookie": "sid=1"},
             {"auth": "Bearer abcdefghijklmnopqrstuv"}, {"password": 123456}, {"a": [{"One-Time-Code": "9"}]},
             "sk-abcdefghijklmnopqrstuvwx", "AKIAABCDEFGHIJKLMNOP", "password: hunter2", "ghp_" + "a" * 24,
+            {"portal_password": "Sp4rrow!river"}, {"client_api_key": "abc"}, {"dbPwd": "x1"}, {"user_access_token": "t"},
+            "The portal password is hunter2!x",
         ):  # fmt: skip
             self.assertTrue(screen.has_secret(value), value)
         for value in (
             {"tokens": 500}, {"token_budget": "low"}, "reset the client's password by Friday", {"pin": "board"},
             "the password policy: rotate every quarter", {"password": ""}, "task-12 passed",
+            {"compass": "north"}, {"max_tokens": "500"}, {"bypass": "no"}, "the password is changed every quarter",
+            "the password is 12 characters or more", {"portal_password": ""},
         ):  # fmt: skip
             self.assertFalse(screen.has_secret(value), value)
 
