@@ -1,7 +1,7 @@
 # RFC-0032: Sampled review: how much of a seat's output a person reads
 
 - **Status:** Draft
-- **Author:** The maintainer
+- **Author:** Alexander Kline
 - **Date:** 2026-12-15
 - **Affects:** spec/spec.md §7, §8.3, §8.4, §8.5; spec/glossary.md (Review rate); kit/schemas/policy.schema.json; kit/core/levels.py, gate.py, stats.py; conformance/requirements.json
 - **Extends:** §8 (autonomy levels), R-AUT-11 and R-AUT-12 (promotion), RFC-0030 R-DEP-4 (output held to the review budget). Related: RFC-0004 (cases from live corrections), RFC-0021 R-AUT-20 (counted units)

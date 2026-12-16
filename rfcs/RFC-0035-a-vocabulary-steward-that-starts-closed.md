@@ -1,7 +1,7 @@
 # RFC-0035: A vocabulary steward that starts with a closed list and grows on measured misfits
 
 - **Status:** Draft
-- **Author:** The maintainer
+- **Author:** Alexander Kline
 - **Date:** 2026-12-15
 - **Affects:** spec/spec.md §3, §9.1, §10; spec/glossary.md (Misfit, Steward); kit/schemas/record-types.json, policy.schema.json; kit/core/checks.py, record.py; conformance/requirements.json
 - **Extends:** RFC-0018 (an ontology that adapts), RFC-0023 (knowledge items, who may write them). Related: RFC-0026 (seats proposing changes), RFC-0016 (data model hygiene)

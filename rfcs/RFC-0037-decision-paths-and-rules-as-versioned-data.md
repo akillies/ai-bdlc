@@ -1,7 +1,7 @@
 # RFC-0037: Decision paths, a routing order, rules held as versioned data, and one stamp on every record
 
 - **Status:** Draft
-- **Author:** The maintainer
+- **Author:** Alexander Kline
 - **Date:** 2026-12-15
 - **Affects:** spec/spec.md §6.5, §8, §9.1, §10.3; spec/glossary.md (Decision path, Rule); kit/schemas/decision-rights.schema.json, record-types.json; kit/core/rights.py, gate.py, record.py; conformance/requirements.json
 - **Extends:** §6.5 (decision rights, R-DEC-1 to R-DEC-3), RFC-0024 (decision records), RFC-0031 R-REC-21 (copies carry their source). Related: RFC-0032 (sampled review), RFC-0026 (the feedback loop)

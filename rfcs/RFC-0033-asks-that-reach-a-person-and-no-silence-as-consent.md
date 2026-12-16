@@ -1,7 +1,7 @@
 # RFC-0033: Asks that reach a person: an owner and a date on every ask, a weekly sweep, an attention budget, and no silence as consent
 
 - **Status:** Draft
-- **Author:** The maintainer
+- **Author:** Alexander Kline
 - **Date:** 2026-12-15
 - **Affects:** spec/spec.md §5, §8.3, §10.2, §11.1, §12; spec/glossary.md (Ask, Attention budget); kit/schemas/register.schema.json, policy.schema.json; kit/core/week.py, gate.py, checks.py; conformance/requirements.json
 - **Extends:** RFC-0025 R-ROL-12 and R-ROL-13 (the blocker sweep), R-AUT-9 (caps on waiting decisions), RFC-0028 (output load). Related: RFC-0030 R-DEP-8 (one review envelope per person), RFC-0031 R-REC-16

@@ -1,7 +1,7 @@
 # RFC-0036: Evidence from running the framework on yourself, and learnings that flow back
 
 - **Status:** Draft
-- **Author:** The maintainer
+- **Author:** Alexander Kline
 - **Date:** 2026-12-15
 - **Affects:** spec/spec.md §9.3, §14.2; .github/CONTRIBUTING.md; rfcs/README.md; kit/core/adoption.py; kit/schemas/record-types.json
 - **Extends:** RFC-0012 (field evidence and dated claims), RFC-0026 R-INT-5 and R-INT-6 (proposals from real use, split into a generic and an adopter form)

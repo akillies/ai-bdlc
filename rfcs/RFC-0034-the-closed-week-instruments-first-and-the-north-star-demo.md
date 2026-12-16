@@ -1,7 +1,7 @@
 # RFC-0034: The closed week as the forcing step, instruments before learning loops, and a demo of the north star each cycle
 
 - **Status:** Draft
-- **Author:** The maintainer
+- **Author:** Alexander Kline
 - **Date:** 2026-12-15
 - **Affects:** spec/spec.md §4, §5, §10.3, §11, §11.1; kit/core/week.py, learning.py, checks.py; kit/schemas/compass.schema.json, experiments.schema.json; conformance/requirements.json
 - **Extends:** R-RHY-1 to R-RHY-4 (the week), §10.3 (lessons), RFC-0019 (vitals). Related: RFC-0026 (the feedback loop), RFC-0012 (field evidence)

@@ -1,7 +1,7 @@
 # RFC-0031: Decisions caught in conversation, one id across homes, and reversals that reach what depends on them
 
 - **Status:** Draft
-- **Author:** The maintainer
+- **Author:** Alexander Kline
 - **Date:** 2026-12-15
 - **Affects:** spec/spec.md §9.1, §10.2; kit/schemas/record-types.json; kit/core/record.py, checks.py; conformance/requirements.json
 - **Extends:** RFC-0024 (decision records), RFC-0027 R-FUN-2 (canonical ids and aliases), RFC-0023 R-LRN-5 (dependants of a superseded item)
