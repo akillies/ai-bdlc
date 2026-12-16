@@ -1,7 +1,7 @@
 # RFC-0030: Departments, one owner each, and output held to what the owner can review
 
 - **Status:** Draft
-- **Author:** The maintainer
+- **Author:** Alexander Kline
 - **Date:** 2026-12-15
 - **Affects:** spec/spec.md §6.1, §6.3, §8.3 R-AUT-9, §11; spec/glossary.md (Department); kit/schemas/role-map.schema.json, seat.schema.json; kit/core/gate.py, roster.py; conformance/requirements.json
 - **Extends:** R-ROL-1 (every seat has an accountable person), R-AUT-9 (caps on waiting decisions; R-AUT-9 is unchanged for waiting decisions, and R-DEP-4 governs output that needs review). Related: RFC-0026 (seats that propose changes to their own rules), RFC-0029 (the job)

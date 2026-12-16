@@ -1,7 +1,7 @@
 # RFC-0029: The job: a sealed handoff for each task
 
 - **Status:** Draft
-- **Author:** The maintainer
+- **Author:** Alexander Kline
 - **Date:** 2026-12-15
 - **Affects:** spec/spec.md §6.2 R-ROL-3, §8.3, §9.1, §10.3; spec/glossary.md (Job); kit/schemas/role-pack.schema.json; new kit/schemas/job.schema.json; kit/core/gate.py, record.py; conformance/requirements.json
 - **Extends:** R-ROL-3 (a handoff states the fields the receiver needs). Related: RFC-0003 (handover of the operator role), RFC-0024 (decision records), RFC-0026 (the feedback loop)
