@@ -2,7 +2,9 @@
 
 Proposed changes to normative requirements. See [../../CONTRIBUTING.md](../.github/CONTRIBUTING.md) for the process and [RFC-0000-template.md](RFC-0000-template.md) for the format.
 
-Thirty-one proposals are open. All are drafts by the maintainer, and none has yet been accepted.
+Thirty-seven proposals are open. All are drafts by the maintainer, and none has yet been accepted.
+
+Learnings from adopters reach this list through the process in [CONTRIBUTING](../.github/CONTRIBUTING.md#learnings-from-adopters-flow-upstream): notice, keep the evidence, make it generic, file it, and get an answer. RFC-0029 to RFC-0037 came that way from one adopter.
 
 ## Open proposals
 
@@ -41,3 +43,9 @@ Each names something in the specification that needs clarity or rework. They are
 | [RFC-0029](RFC-0029-the-job-a-sealed-handoff-per-task.md) | The job: a sealed handoff for each task | Draft |
 | [RFC-0030](RFC-0030-departments-and-review-budgets.md) | Departments, one owner each, and output held to what the owner can review | Draft |
 | [RFC-0031](RFC-0031-caught-decisions-one-id-and-reversals.md) | Decisions caught in conversation, one id across homes, and reversals that reach what depends on them | Draft |
+| [RFC-0032](RFC-0032-sampled-review-how-much-a-person-reads.md) | Sampled review: how much of a seat's output a person reads | Draft |
+| [RFC-0033](RFC-0033-asks-that-reach-a-person-and-no-silence-as-consent.md) | Asks that reach a person: an owner and a date on every ask, a weekly sweep, an attention budget, and no silence as consent | Draft |
+| [RFC-0034](RFC-0034-the-closed-week-instruments-first-and-the-north-star-demo.md) | The closed week as the forcing step, instruments before learning loops, and a demo of the north star each cycle | Draft |
+| [RFC-0035](RFC-0035-a-vocabulary-steward-that-starts-closed.md) | A vocabulary steward that starts with a closed list and grows on measured misfits | Draft |
+| [RFC-0036](RFC-0036-evidence-from-running-the-framework-on-yourself.md) | Evidence from running the framework on yourself, and learnings that flow back | Draft |
+| [RFC-0037](RFC-0037-decision-paths-and-rules-as-versioned-data.md) | Decision paths, a routing order, rules held as versioned data, and one stamp on every record | Draft |
