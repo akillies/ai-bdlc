@@ -16,7 +16,8 @@ import os
 import re
 import shutil
 
-SITE_URL = "https://ai-bdlc.org/"
+# The address the site is served from. For a custom domain, change this one line.
+SITE_URL = "https://akillies.github.io/ai-bdlc/"
 REPO = "https://github.com/akillies/ai-bdlc"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "site", "_docs")
@@ -41,6 +42,7 @@ SKIP = (
 )
 LINK = re.compile(r"(\]\()([^)\s]+)(\))")
 HEADER = re.compile(r"\A<h1>.*?</h1>\s*", re.DOTALL)
+FIGURE = re.compile(r'(\bsrc(?:set)?=")([^"\s]+)(")')
 
 
 def pages():
@@ -90,6 +92,31 @@ def relink(text, path, known):
         )
 
     return LINK.sub(one, text)
+
+
+def served(path):
+    """The folder a page is served from. Every page but an index is served from a folder of its own."""
+    where = placed(path)
+    if os.path.basename(where) in ("index.md", "README.md"):
+        return os.path.dirname(where) or "."
+    return where[:-3]
+
+
+def refigure(text, path):
+    """Point a figure written in HTML at assets/ from the folder the page is served from.
+
+    MkDocs corrects the links it finds in Markdown and leaves HTML as written."""
+    here = os.path.dirname(path)
+
+    def one(m):
+        if re.match(r"[a-z]+:|/", m.group(2)):
+            return m.group(0)
+        to = os.path.normpath(os.path.join(here, m.group(2)))
+        if not to.startswith("assets/"):
+            return m.group(0)
+        return m.group(1) + os.path.relpath(to, served(path)) + m.group(3)
+
+    return FIGURE.sub(one, text)
 
 
 def title(path):
@@ -145,7 +172,7 @@ def main():
         to = os.path.join(OUT, placed(path))
         os.makedirs(os.path.dirname(to), exist_ok=True)
         with open(to, "w") as f:
-            f.write(relink(text, path, known))
+            f.write(refigure(relink(text, path, known), path))
     shutil.copytree(os.path.join(ROOT, "assets"), os.path.join(OUT, "assets"))
     # For agents that read a site before they read a page: one line a page, and the plain file.
     lines = ["# AI-BDLC", ""]
@@ -160,8 +187,6 @@ def main():
         f.write("\n".join(lines))
     with open(os.path.join(OUT, "robots.txt"), "w") as f:
         f.write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}sitemap.xml\n")
-    with open(os.path.join(OUT, "CNAME"), "w") as f:
-        f.write(SITE_URL.split("//")[1].strip("/") + "\n")
     config = {
         "site_name": "AI-BDLC",
         "site_url": SITE_URL,
