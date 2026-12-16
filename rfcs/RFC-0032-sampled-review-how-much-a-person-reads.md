@@ -12,7 +12,7 @@ The levels of §8 say what a seat may do on its own. They do not say how much of
 
 Businesses then invent their own ladders. One adopter found six ladders across its documents: the framework's levels, several promotion counts and a separate ladder for sampled review. Promotions read different thresholds depending on which document a builder opened.
 
-**Example.** A seat drafts meeting summaries. Its owner has accepted 39 of the last 40 without an edit. Under the current specification the owner must still read every summary. Under this proposal the kind of output moves to a sampled rung: the owner reads one in twenty, chosen by the implementation, and every summary still passes the gate's checks before it is sent.
+**Example.** A seat drafts meeting summaries. Its owner has accepted 39 of the last 40 without an edit. Under the current specification the owner must still read every summary. Under this proposal the kind of output moves down a rung: the owner reads one in five, chosen by the implementation, and later one in twenty if the evidence holds. Every summary still passes the gate's checks before it is sent.
 
 ## Proposal
 
@@ -21,7 +21,7 @@ MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119 and RFC 8174. Identifiers
 ### Definitions
 
 - **Review rate.** The share of a kind of output that a person reads before or after it is used.
-- **Rung.** A stated review rate: `all` (every item), `sampled` (a stated share, suggested one in twenty), and `spot` (a stated smaller share, suggested one in a hundred).
+- **Rung.** A stated review rate: `all` (every item), `sampled` (a stated share, suggested one in five), and `spot` (a stated smaller share, suggested one in twenty).
 
 ### Requirements
 
@@ -55,7 +55,7 @@ AI-SDLC's review of code changes has its own policy. This RFC does not touch `sp
 
 ## Evidence
 
-Field evidence from one adopter, designed and not yet measured: six ladders across its own documents, and review queues that summed past the time its people had. Its design used a sampled rung at one in twenty for a kind of output with 39 of 40 accepted (Wilson lower bound about 0.87), which cut the review time for that kind from about three minutes an item to about 0.15. The Wilson interval is the one §8.4 already uses.
+Field evidence from one adopter, designed and not yet measured: six ladders across its own documents, and review queues that summed past the time its people had. Its design reads every item at first, one in five next and one in twenty at the lowest rung, moving a rung on evidence such as 39 of 40 accepted (Wilson lower bound about 0.87). At one in twenty, an item that took about three minutes to review costs about 0.15 minutes on average. The Wilson interval is the one §8.4 already uses.
 
 **What would show this was a mistake.** If sampled categories show more corrections after use than categories at `all`, at a comparable level, the bound in R-REV-2 is too low or sampling misses the failures that matter, and the rung should be withdrawn.
 

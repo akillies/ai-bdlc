@@ -2,9 +2,9 @@
 
 Proposed changes to normative requirements. See [../../CONTRIBUTING.md](../.github/CONTRIBUTING.md) for the process and [RFC-0000-template.md](RFC-0000-template.md) for the format.
 
-Thirty-six proposals are open. All are drafts by the maintainer, and none has yet been accepted.
+Thirty-seven proposals are open. All are drafts by the maintainer, and none has yet been accepted.
 
-Learnings from adopters reach this list through the process in [CONTRIBUTING](../.github/CONTRIBUTING.md#learnings-from-adopters-flow-upstream): notice, keep the evidence, make it generic, file it, and get an answer. RFC-0029 to RFC-0036 came that way from one adopter.
+Learnings from adopters reach this list through the process in [CONTRIBUTING](../.github/CONTRIBUTING.md#learnings-from-adopters-flow-upstream): notice, keep the evidence, make it generic, file it, and get an answer. RFC-0029 to RFC-0037 came that way from one adopter.
 
 ## Open proposals
 
@@ -48,3 +48,4 @@ Each names something in the specification that needs clarity or rework. They are
 | [RFC-0034](RFC-0034-the-closed-week-instruments-first-and-the-north-star-demo.md) | The closed week as the forcing step, instruments before learning loops, and a demo of the north star each cycle | Draft |
 | [RFC-0035](RFC-0035-a-vocabulary-steward-that-starts-closed.md) | A vocabulary steward that starts with a closed list and grows on measured misfits | Draft |
 | [RFC-0036](RFC-0036-evidence-from-running-the-framework-on-yourself.md) | Evidence from running the framework on yourself, and learnings that flow back | Draft |
+| [RFC-0037](RFC-0037-decision-paths-and-rules-as-versioned-data.md) | Decision paths, a routing order, rules held as versioned data, and one stamp on every record | Draft |

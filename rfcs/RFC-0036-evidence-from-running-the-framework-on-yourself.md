@@ -38,7 +38,7 @@ None. The same practice is offered to AI-SDLC separately for build evidence.
 
 ## Evidence
 
-Field evidence from one adopter that runs its own business and build on this framework and on AI-SDLC. Its founders ruled that it must run its own work on both before selling help with them, and that its own before-and-after is the main proof for its offers, published only on their go. In the same week it found eleven places where its practice had gone past the framework, which became RFC-0029 to RFC-0035.
+Field evidence from one adopter that runs its own business and build on this framework and on AI-SDLC. Its founders ruled that it must run its own work on both before selling help with them, and that its own before-and-after is the main proof for its offers, published only on their go. In the same week it found eleven places where its practice had gone past the framework, which became RFC-0029 to RFC-0035 and RFC-0037.
 
 **What would show this was a mistake.** If adopters record baselines and never re-read them, R-EVD-2 should become a check the kit runs.
 
