@@ -1,6 +1,6 @@
 {
   "specification": "spec/spec.md",
-  "version": "0.7",
+  "version": "0.8",
   "note": "Every requirement in the specification, and the test or attestation that meets it. A test in the kit fails if this file and the specification disagree. Each requirement names its family, the module it belongs to (`core`, or a module a folder declares) and when it applies: `always`, `module_declared`, or a condition an implementation can check, of which `more_than_one_line` is the first.",
   "requirements": {
     "R-ADO-1": {

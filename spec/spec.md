@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Normative | 0.7 | 3 December 2026 |
+| Normative | 0.8 | 15 December 2026 |
 
 The core. Every requirement here is either tested by the conformance tests or attested by a named person in the record.
 

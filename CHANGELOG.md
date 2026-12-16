@@ -2,7 +2,9 @@
 
 Changes to the specification. Changes to normative requirements are listed first in each entry.
 
-## Unreleased
+## 0.8 (2026-12-15)
+
+For any organization, with decision rights and the seams a later version builds on. A folder made with 0.7 works as it is; `migrate` marks it as 0.8. Ten requirements added, 88 in all, and 20 more in the optional direction layer.
 
 - For any organization. The specification states that "business" means any organization that does work for others, and nothing depends on the work being sold. A business that does not sell its work leaves Stage 0 on a written commitment from an outside party (`attest first-commitment`) in place of a first payment (R-ADO-1, widened).
 - Reach is written `one_party` and `many_parties`. `one_client` and `many_clients` are still accepted and mean the same.
@@ -21,7 +23,7 @@ Changes to the specification. Changes to normative requirements are listed first
 - A module may make the gate more cautious about a request and never less (R-EXT-2, new; the `caution` function of a layer). Effect on conformance: one requirement added.
 - `validate` reports a name in `policy.json` that the kit does not read, so a misspelt figure no longer looks set. A value of the business's own goes under `ext`.
 - An action may state its `standing` and `subject_effect` from closed lists. They are recorded and read by no rule yet.
-- The record's third form, not yet released, reserves thirteen names for work that reaches or comes from a party outside the business. No rule reads them yet.
+- The record's third form reserves thirteen names for work that reaches or comes from a party outside the business. No rule reads them yet.
 - `statement` prints a one-page conformance statement from the folder and its record: the level reached, what is missing, who decides, what a person has approved and attested, and the hash of the last record entry. It is an account and not an audit.
 - The levers page (`levers --html`, `hud`) is drawn as a 1992 desktop: windows, bevels and one typeface, in plain CSS with no script and no image. It shows what it showed before.
 - The third form also reserves `span`, `rule_version` and `base_model`, for an account of a copy made from the record. No rule reads them yet, and no hash changes.

@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Informative | 0.7 | 3 December 2026 |
+| Informative | 0.8 | 15 December 2026 |
 
 For owners. Ten minutes.
 

@@ -2,7 +2,7 @@
 
 | Status | Version | Date |
 |:--|:--|:--|
-| Informative, fictional | 0.7 | 3 December 2026 |
+| Informative, fictional | 0.8 | 15 December 2026 |
 
 Informative. The firm and every figure below are fictional.
 

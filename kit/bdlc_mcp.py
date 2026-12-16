@@ -47,7 +47,7 @@ def halted(rec, seat):
     return state
 
 
-SERVER = {"name": "ai-bdlc", "version": "0.7.0"}
+SERVER = {"name": "ai-bdlc", "version": "0.8.0"}
 MODERN = "2026-07-28"
 LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 META = "io.modelcontextprotocol/"
