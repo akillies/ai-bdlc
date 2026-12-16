@@ -162,7 +162,7 @@ It is as useful to know what is still open.
 - No role pack is approved. Each of the ten remaining roles has a pack that a person reads, corrects and signs.
 - The boundaries are not signed. `BOUNDARIES.json` states what a seat may read and write. Read it with particular care where the organization holds information about donors, volunteers or the people it serves, and see the [security and privacy guide](security-and-privacy.md).
 - The staff and volunteers have not been told. The [change guide](change.md) covers what to say and when, and `templates/staff-statement.md` is a starting text.
-- No agent is connected. The kit's [README](../../kit/README.md) describes the MCP server and the adapters.
+- No agent is connected. The [guide to connecting an agent](agents-mcp.md) does that through the MCP server, and the kit's [README](../../kit/README.md) describes the adapters.
 
 ## The same hour for another kind of organization
 

@@ -2,6 +2,10 @@
 
 Changes to the specification. Changes to normative requirements are listed first in each entry.
 
+## Unreleased
+
+- A guide to connecting an agent as a seat through the MCP server (`docs/guides/agents-mcp.md`): starting the server, how a seat is named, a request that is allowed, one that is held and one that is refused, with the record entry each leaves, and what the server does not do.
+
 ## 0.8 (2026-12-15)
 
 For any organization, with decision rights and the seams a later version builds on. A folder made with 0.7 works as it is; `migrate` marks it as 0.8. Ten requirements added, 88 in all, and 20 more in the optional direction layer.
