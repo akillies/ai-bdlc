@@ -6,6 +6,7 @@ Run: python3 -m unittest discover kit/tests
 
 import json
 import os
+import subprocess
 import sys
 import unittest
 
@@ -329,6 +330,44 @@ class WhatWasSigned(Base):
         self.assertIn(
             "another home, by the boundaries: .notes.md, record/export.txt, roles/client-list.csv", out
         )
+
+
+class NothingToChange(Base):
+    def entries(self, kind):
+        with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
+            return [e for e in map(json.loads, f) if e["type"] == kind]
+
+    def test_stopping_or_resuming_a_seat_already_in_that_state_writes_nothing(self):
+        self.init()
+        self.assertIn(
+            "already running",
+            self.run_tool("stop", self.d, "--seat", SEAT, "--resume", "--by", OWNER, ok=0).stdout,
+        )
+        self.assertEqual(self.entries("resume"), [])
+        self.run_tool("stop", self.d, "--seat", SEAT, "--by", OWNER, ok=0)
+        self.assertIn(
+            "already stopped", self.run_tool("stop", self.d, "--seat", SEAT, "--by", OWNER, ok=0).stdout
+        )
+        self.assertEqual(len(self.entries("stop")), 1)
+        # a copy that says "running" starts nothing, and resuming still works and is recorded once
+        self.edit(f"seats/{SEAT}.json", lambda s: s.update(stopped=False))
+        self.run_tool("stop", self.d, "--seat", SEAT, "--resume", "--by", OWNER, ok=0)
+        self.run_tool("stop", self.d, "--seat", SEAT, "--resume", "--by", OWNER, ok=0)
+        self.assertEqual(len(self.entries("resume")), 1)
+
+    def test_a_record_entry_is_dated_as_the_people_reading_it_see_it(self):
+        code = "import sys; sys.path.insert(0, sys.argv[1]); from core.base import local_date; print(local_date(sys.argv[2]))"
+        env = {k: v for k, v in os.environ.items() if not k.startswith("BDLC_")}
+        for zone, want in (
+            ("America/Vancouver", "2026-12-15"),
+            ("UTC", "2026-12-16"),
+            ("Asia/Tokyo", "2026-12-16"),
+        ):
+            out = subprocess.run(
+                [sys.executable, "-c", code, KIT, "2026-12-16T03:00:00"],
+                capture_output=True, text=True, env=dict(env, TZ=zone),
+            )  # fmt: skip
+            self.assertEqual(out.stdout.strip(), want, zone + out.stderr)
 
 
 if __name__ == "__main__":

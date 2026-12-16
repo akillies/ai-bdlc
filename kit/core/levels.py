@@ -10,7 +10,22 @@ import os
 import re
 import sys
 
-from .base import DEMOTIONS, SCORE, clean, fail, load, now, people, person, policy, save, seat_path, seats, ts
+from .base import (
+    DEMOTIONS,
+    SCORE,
+    clean,
+    fail,
+    load,
+    local_date,
+    now,
+    people,
+    person,
+    policy,
+    save,
+    seat_path,
+    seats,
+    ts,
+)
 from .entry import refresh_entry
 from .extend import core, each
 from .gate import week_tokens
@@ -283,7 +298,7 @@ def trust(d, seat_id, category):
             f"{len(scored)} outcome entries" if scored else "record outcomes with `log outcome`",
         )
     opinions = [
-        {"from": e.get("source"), "view": e.get("note"), "on": e["ts"][:10]}
+        {"from": e.get("source"), "view": e.get("note"), "on": local_date(e["ts"]).isoformat()}
         for e in of(rec, "second_opinion", seat_id, category, since)
     ]
     return {

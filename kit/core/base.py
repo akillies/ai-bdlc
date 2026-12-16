@@ -161,6 +161,15 @@ def ts(s):
     return t.astimezone(dt.timezone.utc).replace(tzinfo=None) if t.tzinfo else t
 
 
+def local_date(stamp):
+    """The date of a record entry as the people using the kit see it, to match `today`. The record
+    keeps UTC, so an entry made on Tuesday evening is shown, and counted, as Tuesday's."""
+    t = ts(stamp)
+    if os.environ.get("BDLC_NOW") and os.environ.get("BDLC_TEST") == "1":
+        return t.date()
+    return t.replace(tzinfo=dt.timezone.utc).astimezone().date()
+
+
 def clean(text, limit=300):
     """Text that came from a seat, made safe to print: no control characters, bounded."""
     out = "".join(c if c.isprintable() else "?" for c in unicodedata.normalize("NFC", str(text)))

@@ -2,9 +2,13 @@
 
 Changes to the specification. Changes to normative requirements are listed first in each entry.
 
-## Unreleased
+## 0.8.1 (2026-12-15)
+
+A correction to the reference kit. The specification is unchanged at 0.8, no requirement changes, and no folder needs `migrate`.
 
 - The screen for secrets (R-REC-9) also refuses a field whose name ends in a secret's name, as `portal_password` or `client_api_key` does, and a secret stated in a sentence as "the password is ...". Before this, such a request could be allowed and written to the record. No requirement changes.
+- `stop` and `stop --resume` write nothing to the record when the seat is already in the state asked for, and say so. Before this, resuming a running seat added a second `resume` entry.
+- A date shown from a record entry, and the week an entry is counted in, is the local date, as the date in `brief` already was. The record itself keeps UTC. Before this, an entry made in the evening west of Greenwich could be shown with the next day's date.
 - A guide to connecting an agent as a seat through the MCP server (`docs/guides/agents-mcp.md`): starting the server, how a seat is named, a request that is allowed, one that is held and one that is refused, with the record entry each leaves, and what the server does not do.
 
 ## 0.8 (2026-12-15)

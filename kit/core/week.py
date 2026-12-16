@@ -8,7 +8,22 @@ import datetime as dt
 import os
 import re
 
-from .base import SCORE, clean, fail, load, now, people, person, policy, save, seat_path, seats, today, ts
+from .base import (
+    SCORE,
+    clean,
+    fail,
+    load,
+    local_date,
+    now,
+    people,
+    person,
+    policy,
+    save,
+    seat_path,
+    seats,
+    today,
+    ts,
+)
 from .gate import acting_for
 from .learning import lessons, waiting
 from .record import append, file_hash, pending, read_record
@@ -34,7 +49,7 @@ def bounds(week):
 
 
 def within(e, start, end):
-    return start <= ts(e["ts"]).date() < end
+    return start <= local_date(e["ts"]) < end
 
 
 def briefcase(d, name):

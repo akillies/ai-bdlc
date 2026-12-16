@@ -6,7 +6,7 @@ import sys
 
 from .base import fail, load, person, save, seat_path, seats
 from .gate import decide
-from .record import append
+from .record import append, read_record, stopped_seats
 
 
 def cmd_stop(a):
@@ -15,7 +15,12 @@ def cmd_stop(a):
     if not a.all and (not a.seat or not os.path.exists(seat_path(d, a.seat))):
         fail("give --seat with an existing seat, or --all")
     targets = seats(d) if a.all else [load(seat_path(d, a.seat))]
+    held = stopped_seats(read_record(d))  # the record says which seats are stopped; the file is a copy
     for s in targets:
+        was = s["id"] in held
+        if was != a.resume and bool(s.get("stopped")) == was:
+            print(f"{s['id']}: already {'stopped' if was else 'running'}")
+            continue  # nothing to change, so nothing is written to the record
         s["stopped"] = not a.resume
         save(seat_path(d, s["id"]), s)
         append(d, "resume" if a.resume else "stop", seat=s["id"], by=a.by)

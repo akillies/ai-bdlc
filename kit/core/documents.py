@@ -7,7 +7,7 @@ import os
 import re
 import sys
 
-from .base import KIT, clean, fail, load, now, person, save, today
+from .base import KIT, clean, fail, load, local_date, now, person, save, today
 from .checks import validate
 from .record import append, file_hash, read_record, superseded
 from .schemas import check
@@ -351,7 +351,7 @@ def cmd_attest(a):
                 e = got.get(k)
                 print(
                     f"  [{'ok' if e else '--'}] {k}: {text}"
-                    + (f"  (attested by {e['by']}, {e['ts'][:10]})" if e else "")
+                    + (f"  (attested by {e['by']}, {local_date(e['ts'])})" if e else "")
                 )
         return
     person(d, a.by, "attest")
