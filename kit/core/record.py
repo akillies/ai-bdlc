@@ -8,10 +8,9 @@ import hashlib
 import json
 import os
 import secrets
-import sys
 import tempfile
 
-from .base import KIT, fail, load, locked, now, person, ts
+from .base import KIT, SIGNING, fail, load, locked, now, person, ts
 from .extend import LAYERS
 from .screen import unwritable
 from .seal import (
@@ -118,6 +117,8 @@ def made(rec, type_, fields):
     e.update({k: v for k, v in fields.items() if v is not None})
     e["prev"] = rec[-1]["hash"] if rec else ""
     e["salts"] = {k: secrets.token_hex(16) for k in e if k not in ENVELOPE}
+    if SIGNING:  # the command was admitted on a person's signature, and each entry it writes carries one
+        SIGNING["sign"](rec, e)
     e["v"] = FORM
     try:
         e["hash"] = entry_hash(e)
@@ -357,6 +358,11 @@ def cmd_anchor(a):
     print(f"anchored {len(rec)} entries at {path}. Every later write keeps it current.")
 
 
+# A signature, the statement it signs and a registered public key are never erased: without them the
+# entry, and every entry signed with that key, could no longer be checked.
+UNERASED = frozenset({"signed", "signature", "public_key"})
+
+
 def request_hash(req, salt=""):
     """A digest of one request. With the entry's salt, so that the digest the record keeps cannot be
     used to check guesses at a request whose text has been erased."""
@@ -385,7 +391,7 @@ def erase(d, entry_id, fields, by, reason):
             )
         if e["type"] == "gate" and any(x["id"] == entry_id for x in pending(rec)):
             fail(f"{entry_id} is still waiting on a person. Decide it first, then erase its text")
-        keep = KEPT if form == 3 else KEPT_2
+        keep = (KEPT if form == 3 else KEPT_2) | UNERASED
         kept = sorted(set(fields or ()) & (keep | set(ENVELOPE)))
         if kept:
             fail(
@@ -459,20 +465,10 @@ def cmd_erase(a):
         )
 
 
-def cmd_verify(a):
-    if not os.path.exists(record_path(a.dir)) or not read_record(a.dir):
-        print(f"no record found at {record_path(a.dir)}")
-        sys.exit(1)
-    ok, msg = verify_chain(a.dir)
-    print(msg)
-    sys.exit(0 if ok else 1)
-
-
 def register(cmd):
     """This module's commands. `cmd(name, function, help)` returns an argparse parser."""
     p = cmd("anchor", cmd_anchor, "start anchoring an existing record (set BDLC_ANCHOR first)")
     p.add_argument("--by", required=True)
-    cmd("verify", cmd_verify, "check the decision record has not been altered")
     p = cmd("erase", cmd_erase, "remove the text of one record entry and keep the record verifiable")
     p.add_argument("--entry", required=True, help="the entry's id, for example r000042")
     p.add_argument("--field", action="append", help="a field to erase; leave out to erase all its text")

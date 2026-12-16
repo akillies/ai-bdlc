@@ -331,14 +331,31 @@ def people(d):
     return {p["name"]: p for p in load(os.path.join(d, "roles", "role-map.json"))["people"]}
 
 
+# Signed acts (core/signing.py). That module reads the record, and the record reads this one, so it
+# leaves its check on a named person in SIGNERS when it is loaded, and this module imports nothing.
+# SIGNING holds the person whose signature admitted this command, and how each entry it writes is
+# signed. It stays empty where signed acts are not required.
+SIGNERS = []
+SIGNING = {}
+
+
 def person(d, name, what):
     """A named, listed person. The tool cannot prove who is typing (see the trust
-    model above); it can refuse a seat's name and a name nobody listed."""
+    model above); it can refuse a seat's name and a name nobody listed. Where the folder
+    requires signed acts, it also refuses a name whose registered key did not sign."""
     if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
         fail(f"a seat may not {what}")
     if not name or name not in people(d):
         fail(f"only a listed person may {what}. Give --by with a name from the role map")
+    signed_by(d, name, what)
     return name
+
+
+def signed_by(d, name, what):
+    """Where the folder requires signed acts, go on only with a signature made now by a key registered
+    for this person. Where it does not, nothing is asked and nothing changes."""
+    for admit in SIGNERS:
+        admit(d, name, what)
 
 
 def fail(msg, code=1):

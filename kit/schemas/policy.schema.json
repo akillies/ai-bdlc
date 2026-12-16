@@ -168,6 +168,10 @@
     "max_decisions_per_case_set": {
       "type": "integer",
       "minimum": 1
+    },
+    "signed_acts": {
+      "type": "boolean",
+      "description": "When true, an act by a person is accepted only with a signature made by a key registered for that person (the `keys` command). Once a key is registered the record keeps the requirement, and setting this to false does not lift it."
     }
   }
 }

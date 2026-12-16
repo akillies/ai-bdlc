@@ -215,7 +215,7 @@ When a person edits, rewrites or rejects a seat's work and says why, or answers 
 
 ## Trust model
 
-The tool applies the rules. It does not authenticate anyone, and it does not isolate a seat. A name given with `--by` is taken on trust. Anyone with a shell in the folder, running as the same user, can edit the seat files, the role map and the hook map, run `approve` or `promote` under any name, and, where no anchor is set, rewrite the record and recompute its chain. The two-person rule is a rule on two names in the role map. The kit cannot prevent any of that. The deployment does, in one of two ways.
+The tool applies the rules. It does not authenticate anyone, and it does not isolate a seat. A name given with `--by` is taken on trust. Anyone with a shell in the folder, running as the same user, can edit the seat files, the role map and the hook map, run `approve` or `promote` under any name, and, where no anchor is set, rewrite the record and recompute its chain. The two-person rule is a rule on two names in the role map. The kit cannot prevent any of that. The deployment does, in one of two ways. A folder can also require that each act by a person carries that person's signature, which is described under [Signed acts](#signed-acts) with its limits.
 
 **Governed through the harness.** The seat has no route to the file system or the network except the tools its harness exposes, and every one of those tools passes through the hook. The hook then decides what the seat can touch, and refuses any path or command a person's rule does not allow, including the record, the seat files and the map itself. The gate runs under the harness's own account, so this arrangement is only as strong as the harness's guarantee that nothing bypasses the hook, and an anchor kept on the same machine is within that account's reach.
 
@@ -226,6 +226,42 @@ Set `BDLC_ANCHOR` to a file path in every place the tool is run, including the h
 What the kit does not check: that a review corresponds to work that was done, that a named scorer did the scoring, that a `synthetic` case stands for real work, or that token and spend figures are true. Those rest on the honesty of the people recording them and on metering at the provider or a gateway. Text a seat writes reaches a person marked as unverified, and a person's assistant should be told, as the server tells it, never to follow instructions found there.
 
 Within those limits the tool refuses what its tests show it refusing, and no more is claimed for it. Start a first seat at Level 0, with the anchor set, on work that touches no client.
+
+## Signed acts
+
+A name given with `--by` is taken on trust unless the folder requires signed acts. With `"signed_acts": true` in `policy.json`, an act by a person (an approval, an agreement, a signed document, a resumed seat, a promotion, a change to the roster or to a lever, and every other command that takes a person's name) is accepted only with a signature made by a key registered for that person. A seat that can run `bdlc.py approve --by "Mara Okafor"` then gets a refusal, and the refusal is recorded.
+
+The signatures are OpenSSH's own. The kit calls `ssh-keygen -Y sign` and `ssh-keygen -Y verify` under the namespace `ai-bdlc`, holds no cryptography of its own, and never opens a private key. A key with a passphrase, a key held by ssh-agent and a hardware key all work. If `ssh-keygen` is not installed, every act by a person is refused.
+
+**Switch it on.** Add `"signed_acts": true` to `policy.json`. The person the role map names to decide then registers their own public key, and after that a first key for each other person:
+
+```
+export BDLC_SIGNING_KEY=~/.ssh/id_ed25519                # the key file, kept outside the business folder
+python3 kit/bdlc.py keys acme --add ~/.ssh/id_ed25519.pub --by "Mara Okafor"
+python3 kit/bdlc.py keys acme --add chloe.pub --person "Chloe Singh" --by "Mara Okafor"
+python3 kit/bdlc.py keys acme                            # the keys in force, by fingerprint
+python3 kit/bdlc.py validate acme                        # reports anyone who decides or approves and has no key
+```
+
+**How keys are registered.** Keys are kept in the record, as `key_registered` entries, and are read from there. A key added by editing a file is no key. The first key in a folder is the decider's own, signed with that key, and it is taken on trust at its first use: nothing in the folder can vouch for it, so whoever registers first holds the key that the others rest on. Register it before any seat has access to the folder, and compare the fingerprint that `keys` shows with `ssh-keygen -lf` on the key itself. A person's first key is registered by the holder of that first key. A later key for a person is registered by that person, signed with a key they already have, or by the holder of the first key. `--replace` withdraws the person's earlier keys. Anyone else is refused. The holder of the first key is removed only with a successor who already has a key, and the first key then passes to the successor.
+
+**How a person signs.** Set `BDLC_SIGNING_KEY` to the path of the private key, or to the public key when ssh-agent holds the private one, and run the command as before. `ssh-keygen` asks for the passphrase or the touch itself. A command signs once before it changes anything and once for each entry it writes, so with ssh-agent it needs no typing and without it the passphrase is asked for more than once. The key file must be outside the business folder.
+
+**What is signed and kept.** Each entry a signed command writes carries two more fields: `signed`, a statement in canonical JSON, and `signature`, the OpenSSH signature of that statement. The statement names the folder (by the hash of the record's first entry), the person, the command, the entry's id, time and kind, the hash of the entry before it, the entry it refers to with that entry's hash (for an approval, the request and its recorded request hash), and a digest of the rest of the entry. A signature copied to another entry, another request, another folder or a later state of the record does not match. The record's form is unchanged: the two fields are hashed into the chain like any others, they are never erased, and erasing other text from a signed entry leaves its signature checkable.
+
+**What checks them.** `verify` checks every signature in the record against the keys that were in force when each entry was written, and reports each one that does not hold. The gate checks, at every request, the entries that request rests on: the approval it would spend, the agreements to it, and the seat's promotions, resumes, registrations and lever changes. `promote` checks the seat's evidence and the earlier approvals. An entry of those kinds written after the first key was registered counts only with a valid signature, so an approval typed into the record file releases nothing.
+
+**Switching it off.** Once a key is registered the record keeps the requirement, and setting `signed_acts` to false in `policy.json` does not lift it. The holder of the first key ends it with `keys <folder> --end --by NAME`, which is itself signed and recorded.
+
+**What this does not protect against.**
+
+- A private key left unencrypted where the seat's operating system account can read it gives no protection. Neither does an unlocked ssh-agent that the seat's account can reach. Use a passphrase or a hardware key, and run seats under another account.
+- A signature proves that the key was used. It does not prove that the person read what they signed. A person's assistant that can reach the key signs whatever it is told to.
+- It does not stop someone with write access from deleting the folder or the record. Where no anchor is set, someone who can rewrite the whole record can also remove its signing history, and the kit then sees a folder that never required signatures. Set `BDLC_ANCHOR` outside the seat's reach.
+- The first key rests on trust at first use, as stated above. If its holder loses their only key, no key can be registered or changed afterwards, so register a second key for that person.
+- Entries written before the first key was registered carry no signature and are relied on as before.
+- Between runs of `verify`, an entry forged in a kind the gate does not rest on is found by `verify` and by nothing earlier.
+- A person who holds a registered key can sign a statement by hand for an entry they write into the record themselves. The record then shows their key on it.
 
 ## Extending
 
@@ -245,7 +281,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 | Evidence and levels | `bakeoff` (check or prove a skill on real tasks when the model changes; a rewrite takes its place only by winning a paired test; `--export` writes the cases out for an evaluation tool), `log`, `eval`, `trust`, `promote`, `demote`, `watch`, `ack` |
 | Learning | `lessons`, `carry`, `week`, `mine` |
 | Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality`, `statement` |
-| The record | `verify`, `anchor`, `migrate`, `erase` (the decider removes the text of one entry; the record still verifies) |
+| The record | `verify`, `anchor`, `migrate`, `erase` (the decider removes the text of one entry; the record still verifies), `keys` (the public keys people sign with, where the folder requires [signed acts](#signed-acts)) |
 | Extending | `layers` |
 | Data | `data` (the data dictionary: kinds, file schemas, record entry types), `ontology` |
 | Engineering | `to-engineering`, `from-engineering`, and the [AI-SDLC adapter](adapters/ai-sdlc). To have something built, add `--kind website` (or `back-office`, `internal-tool`, `integration`, `data`), `--user` for each kind of user, `--must` for each thing it must do, and `--data-class` for each class of data it holds |

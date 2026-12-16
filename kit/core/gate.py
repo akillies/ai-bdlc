@@ -41,6 +41,7 @@ from .rights import agreement, decider_for, row_for
 from .schemas import validate_file
 from .screen import carries_a_secret, names_someone
 from .seal import TOKEN
+from .signing import unsigned_grant
 
 
 def week_tokens(rec, seat):
@@ -181,6 +182,10 @@ def admit(d, req, as_if_stopped=()):
     if not ok:
         return ("deny", ["the decision record is not intact: " + msg], None), None
     seat, rec = load(p), read_record(d)
+    relied = ("seat_registered", "promotion", "resume", "lever")  # what this seat's level and budgets rest on
+    doubt = unsigned_grant(rec, {e["id"] for e in rec if e.get("seat") == seat["id"] and e["type"] in relied})
+    if doubt:
+        return ("deny", [doubt], None), None
     if seat["stopped"] or seat["id"] in stopped_seats(rec) or seat["id"] in as_if_stopped:
         return ("deny", ["seat is stopped"], None), None
     budgets = recorded_limits(rec, seat["id"])
@@ -352,6 +357,11 @@ def released(d, rec, pol, seat, req):
                 f"approved by {e.get('by')}; waiting for the agreement of {who}",
                 "waiting:" + g["id"],
             )
+        said = ("agreement", "release")
+        about = {x["id"] for x in rec if x["type"] in said and x.get("ref") == g["id"]}
+        doubt = unsigned_grant(rec, about | {e["id"]})
+        if doubt:  # an approval typed into the record file releases nothing
+            return "deny", doubt, None
         return "allow", f"approved by {e.get('by')} ({e['id']})", "approval:" + e["id"]
     return None
 

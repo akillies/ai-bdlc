@@ -47,7 +47,7 @@ The MCP server and the adapters run the command line as a separate process. They
 | `extend` | Loading layers and calling their hooks | |
 | `seal` | The forms a record entry is hashed in, and what an erasure removes and keeps | §9 |
 | `screen` | What is never written to the record: a secret, and contact details where people are named by reference | §9.1 |
-| `record` | The decision record: append, read, verify, anchor, and erasing an entry's text without breaking the chain. Also what the record says of a seat: its levels, its budgets and whether it is stopped | §9 |
+| `record` | The decision record: append, read, check the chain, anchor, and erasing an entry's text without breaking the chain. Also what the record says of a seat: its levels, its budgets and whether it is stopped | §9 |
 | `packs` | Starting a folder; loading and stacking packs | §3 |
 | `documents` | Governed documents: get, put, sign, the Compass, attestations, the ontology | §4, §10 |
 | `roster` | Seats, people, roles and their briefcases, the stand-in for a role with no person, and the register of what the business depends on | §6 |
@@ -68,6 +68,7 @@ The MCP server and the adapters run the command line as a separate process. They
 | `entry` | The entry file a harness reads for a seat; the weekly carry forward note | §10 |
 | `week` | The week of a briefcase: draft, close and open; a role's week rolled up by work; the monthly check | §11.1 |
 | `engineering` | The handover to and from engineering | §13, [bridge](../spec/ai-sdlc-bridge.md) |
+| `signing` | Signed acts, where a folder requires them: the public keys people sign with, the signature each act and each entry carries, made and checked by `ssh-keygen`, and `verify` | §9 |
 | `cli` | Assembles the command line from each module and each layer | |
 
 The package re-exports every public name, so a layer that receives `core` reaches `core.load` or `core.append` without knowing which module holds it. A module and a function never share a name, and a name defined in two modules stops the package loading.

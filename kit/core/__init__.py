@@ -31,6 +31,7 @@ from . import (
     schemas,
     screen,
     seal,
+    signing,
     statement,
     stop,
 )
@@ -38,6 +39,7 @@ from . import (
 MODULES = (
     base, extend, schemas, seal, screen, record, rights, packs, ranking, gate, approvals, documents, roster,
     engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory, statement,
+    signing,
 )  # fmt: skip
 
 for _module in MODULES:

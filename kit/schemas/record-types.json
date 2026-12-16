@@ -86,6 +86,9 @@
     "scored": "A person confirmed the figures another person stated on a priority item. In a business that lists one person, that person confirms their own, and the entry says they were alone",
     "stand_in": "A role was left with no person, and its seat stands in, answering to a named person",
     "stand_in_ended": "A person took up a role a seat had been standing in for",
-    "role_taken": "A listed person took up a role"
+    "role_taken": "A listed person took up a role",
+    "key_registered": "A public key was registered for a listed person, to check that person's signatures against. The first key in a folder is its holder's own and is taken on trust; a later one is signed by the holder or by the holder of the first",
+    "signing_ended": "The holder of the folder's first key ended the record's requirement for signed acts",
+    "unsigned_act": "An act in a person's name was refused, because the folder requires that person's signature and none that holds was given"
   }
 }

@@ -14,6 +14,7 @@ from .record import read_record, recorded_levels, unchanged_since, verify_chain
 from .rights import FILE as RIGHTS_FILE
 from .rights import check_rights
 from .schemas import validate_file
+from .signing import check_signing
 
 
 def cmd_validate(a):
@@ -90,6 +91,7 @@ def validate(d):
                 check_rights(d, names, errs)
         check_version(d, errs)
         check_ext(d, errs)
+        check_signing(d, rm, errs)
         for fn in each("validate", d):
             fn(core(), d, errs)
     except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:

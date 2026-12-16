@@ -24,6 +24,7 @@ from .base import (
     save,
     seat_path,
     seats,
+    signed_by,
     ts,
 )
 from .entry import refresh_entry
@@ -33,6 +34,7 @@ from .learning import waiting
 from .metering import compute
 from .record import append, level_since, of, read_record, verify_chain
 from .roster import register_flags
+from .signing import unsigned_grant
 from .stats import wilson_interval
 
 
@@ -336,6 +338,11 @@ def cmd_trust(a):
 
 def cmd_promote(a):
     d = a.dir
+    # Where the folder requires signed acts, the evidence and the earlier approvals count only as signed.
+    rec = read_record(d)
+    doubt = unsigned_grant(rec, {e["id"] for e in rec if e.get("seat") == a.seat})
+    if doubt:
+        fail("no promotion is decided on this record: " + doubt)
     t = trust(d, a.seat, a.category)
     if not t["eligible"]:
         for c in t["checks"]:
@@ -351,6 +358,8 @@ def cmd_promote(a):
     for x in a.approver:
         if x not in ppl:
             fail(f"approver '{x}' is not a listed person")
+    for x in a.approver:  # where the folder requires signed acts, each approver signs for themselves
+        signed_by(d, x, "approve a promotion")
     # Approvals may arrive one person at a time. Each is recorded, and stands for seven days.
     rec = read_record(d)
     since = ts(level_since(rec, a.seat, a.category)[0])

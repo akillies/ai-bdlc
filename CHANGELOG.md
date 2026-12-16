@@ -2,6 +2,20 @@
 
 Changes to the specification. Changes to normative requirements are listed first in each entry.
 
+## Unreleased
+
+An addition to the reference kit. The specification is unchanged at 0.8, no requirement changes, and no folder needs `migrate`.
+
+- Signed acts, off by default. With `"signed_acts": true` in `policy.json`, an act by a person is accepted only with a signature made by a key registered for that person, and each entry the act writes keeps the signed statement and the signature (`signed`, `signature`). The signatures are OpenSSH's, made and checked by `ssh-keygen -Y sign` and `-Y verify`. The kit stays standard library only, holds no cryptography of its own and never opens a private key. The key is named by `BDLC_SIGNING_KEY` and is kept outside the folder.
+- `keys` registers a person's public key, lists the keys in force and ends the requirement. Keys are record entries (`key_registered`). The first key in a folder is the decider's own and is taken on trust at its first use. A person's first key is registered by the holder of that first key, and a later one by the person, signed with a key they already have, or by the holder of the first key.
+- An act without a valid signature is refused before anything changes, and the refusal is recorded (`unsigned_act`). Every act by a person is refused where `ssh-keygen` is not installed.
+- `verify` checks every signature in the record against the keys in force when each entry was written. The gate checks the entries a request rests on, and `promote` checks a seat's evidence and approvals, so an approval or a promotion typed into the record file gives a seat nothing. `validate` reports a person who decides or approves and has no key.
+- Once a key is registered the record keeps the requirement, and changing `policy.json` does not lift it. The holder of the first key ends it with `keys --end` (`signing_ended`).
+- The record's form is unchanged at 3. Three kinds of entry are added: `key_registered`, `signing_ended` and `unsigned_act`. A signature, its statement and a registered public key are never erased.
+- Over MCP the person server signs only when the key can be used without a prompt. Otherwise it refuses the act and gives the command the person runs from a terminal. Seat mode is unchanged.
+- The limits are stated in the kit's README: an unencrypted key or an unlocked agent within the seat's reach gives no protection, a signature proves the key was used and nothing about what the person read, and without an anchor a record rewritten whole can lose its signing history.
+- With the policy off, nothing is asked and nothing is added to the record.
+
 ## 0.8.1 (2026-12-15)
 
 A correction to the reference kit. The specification is unchanged at 0.8, no requirement changes, and no folder needs `migrate`.

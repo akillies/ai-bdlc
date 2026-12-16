@@ -21,6 +21,13 @@ configuration on the person's own machine or behind the client's sign-in.
 Every tool runs the same tool as the command line (bdlc.py), so the rules, the
 lock and the record are the same whichever way they are reached.
 
+Where a folder requires signed acts (`signed_acts` in policy.json), a person's
+act needs that person's signature here as it does on the command line. The
+server signs only when BDLC_SIGNING_KEY is set in its environment and the key
+can be used without a prompt, as it can through ssh-agent. Otherwise the act is
+refused, the refusal is recorded, and the answer gives the command the person
+runs from a terminal. Seat mode is unchanged: a seat signs nothing.
+
 Protocol. Speaks MCP 2026-07-28 (stateless: each request carries its protocol
 version and the server answers server/discover) and the earlier handshake
 (initialize) for clients on 2025-11-25 and before.
@@ -29,6 +36,7 @@ version and the server answers server/discover) and the earlier handshake
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -162,6 +170,10 @@ class Kit:
         env = dict(os.environ)
         if self.seat:
             env["BDLC_ACTOR"] = "seat:" + self.seat  # person-only commands refuse this caller
+        elif "SSH_ASKPASS" not in env:
+            # Where the folder requires signed acts, this process signs only if it can without asking:
+            # through ssh-agent, or a helper the person has set. It never waits at a terminal for a passphrase.
+            env.update(SSH_ASKPASS=shutil.which("false") or "/bin/false", SSH_ASKPASS_REQUIRE="force")
         p = subprocess.run(
             [sys.executable, TOOL, args[0], self.d, *[str(a) for a in args[1:]]],
             capture_output=True,

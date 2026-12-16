@@ -24,6 +24,7 @@ from . import (
     record,
     rights,
     roster,
+    signing,
     statement,
     stop,
     week,
@@ -53,6 +54,7 @@ MODULES = (
     week,
     record,
     statement,
+    signing,
 )
 
 

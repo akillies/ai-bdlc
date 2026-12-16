@@ -25,6 +25,7 @@ from .base import (
 from .gate import open_asks
 from .packs import ACTIONS_NOTE, apply_pack, new_category, seat_actions
 from .record import append, pending, read_record, recorded_levels, superseded, unchanged_since
+from .signing import root_handover
 
 
 def cmd_seat(a):
@@ -284,6 +285,7 @@ def remove_person(d, a, rm, path, names):
         fail("--successor must be another listed person")
     if a.remove == decider and not a.successor:
         fail("the person who decides hands on to a named person: give --successor")
+    root_handover(read_record(d), a.remove, a.successor)
     # Nothing a business depends on is left without a named owner when someone leaves.
     owed = owned_by(d, a.remove)
     if owed and not a.successor:

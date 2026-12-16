@@ -404,6 +404,15 @@ record chain is consistent (no anchor set: removal of the latest entries would n
 
 The kit's [README](../../kit/README.md) states the trust model in full.
 
+**A folder can require a signature for each act by a person.** The controls above keep an agent away from a person's name. Signed acts make the name alone insufficient. With `"signed_acts": true` in the folder's `policy.json`, an approval, an agreement, a promotion, a resumed seat and every other act by a person is accepted only with a signature made by a key registered for that person, and the signature is kept in the record entry. The signatures are made and checked by OpenSSH's `ssh-keygen`.
+
+- To switch it on, add `"signed_acts": true` to `policy.json`. The person named to decide registers their own public key with `python3 kit/bdlc.py keys society --add ~/.ssh/id_ed25519.pub --by "Chloe Singh"`, and then a key for each other person with `--person`. The first key is taken on trust at its first use, so it is registered before any seat is given access, and its fingerprint is compared with `ssh-keygen -lf` on the key itself. `validate` reports anyone who decides or approves and has no key.
+- To sign, a person sets `BDLC_SIGNING_KEY` to the path of their SSH key, kept outside the folder, and runs the command from a terminal. `ssh-keygen` asks for the passphrase or the touch. With the key in ssh-agent, the variable names the public key file.
+- Over MCP, the person server signs only when `BDLC_SIGNING_KEY` is set in its environment and the key can be used without a prompt, as it can through ssh-agent. Otherwise it refuses the act, the refusal is recorded as an `unsigned_act` entry, and the answer gives the command the person runs from a terminal. A person can therefore read the brief in their assistant and approve from a terminal. A seat signs nothing, and the seat server is unchanged.
+- A person's act made without a valid signature is refused and recorded. An approval typed into the record file is refused by the gate when the seat asks again, and `verify` reports every signature that does not hold.
+
+Signed acts have limits, and the kit's README lists them in full. A private key left unencrypted where the seat's operating system account can read it gives no protection, and neither does an unlocked ssh-agent within that account's reach. A signature proves that the key was used and does not prove that the person read the content: a person server started with the key in reach signs whatever the assistant sends. Signing does not stop someone with write access from deleting the folder, and without an anchor outside the seat's reach a record rewritten whole can lose its signing history.
+
 **Secrets never pass through a seat.** Requirement R-REC-9 in the specification states that a password, a key, a token or a one-time code must not pass through a seat, that a request carrying one must be refused, and that no entry carrying one is written to the record. The server holds no credentials, and the gate applies the rule. A request with the arguments `{"password": "Sp4rrow!river"}` was answered:
 
 ```
@@ -424,7 +433,7 @@ The record had 89 entries before that request and 89 after it. The screen works 
 - It does not carry out the action. An `allow` is permission. The agent's harness does the work with its own tools.
 - It does not bind the agent's other tools. A seat that receives `needs_approval` and then acts through another tool has disobeyed, and the server cannot prevent that. To make the answer binding, gate the other tools as well, with the pre-tool hook or the policy export described under adapters in the kit's [README](../../kit/README.md).
 - It does not confirm that an allowed action was done, or done as stated. The record holds the request and the answer. `report_run` records the tokens a piece of work used, as the seat reports them.
-- It does not authenticate a caller or isolate a seat, as the security section states.
+- It does not authenticate a caller or isolate a seat, as the security section states. Where the folder requires signed acts, it does not sign for a person unless that person's key is within its reach.
 - It does not listen on a network. The transport is standard input and output, and one process serves one seat or one person.
 - It does not notify. No message is sent to a seat when a person decides, or to a person when a seat asks. Each side calls `my_status` or `brief`.
 - It offers tools only. It offers no MCP resources and no prompts.
