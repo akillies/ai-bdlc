@@ -484,6 +484,16 @@ def check_signing(d, rm, errs):
         )
     if not ssh_keygen():
         errs.append("signed acts: ssh-keygen is not installed here, so every act by a person is refused")
+    anchor = os.environ.get("BDLC_ANCHOR")
+    if not anchor:
+        errs.append(
+            "signed acts: no anchor is set, so a record rewritten whole could lose its keys and its "
+            "signatures unseen. Set BDLC_ANCHOR to a file the seats' account cannot write, then run `anchor`"
+        )
+    elif os.path.realpath(anchor).startswith(os.path.realpath(d) + os.sep):
+        errs.append(
+            "signed acts: the anchor is inside the business folder, within a seat's reach. Keep it outside"
+        )
     named = {rm.get("decider"): "is named to decide for the business"}
     for doc, names in (rm.get("approvers") or {}).items():
         named.update({n: f"is named to approve {doc}" for n in names if n not in named})

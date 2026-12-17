@@ -257,7 +257,7 @@ python3 kit/bdlc.py validate acme                        # reports anyone who de
 
 - A private key left unencrypted where the seat's operating system account can read it gives no protection. Neither does an unlocked ssh-agent that the seat's account can reach. Use a passphrase or a hardware key, and run seats under another account.
 - A signature proves that the key was used. It does not prove that the person read what they signed. A person's assistant that can reach the key signs whatever it is told to.
-- It does not stop someone with write access from deleting the folder or the record. Where no anchor is set, someone who can rewrite the whole record can also remove its signing history, and the kit then sees a folder that never required signatures. Set `BDLC_ANCHOR` outside the seat's reach.
+- It does not stop someone with write access from deleting the folder or the record. Where no anchor is set, someone who can rewrite the whole record can also remove its signing history, and the kit then sees a folder that never required signatures. Set `BDLC_ANCHOR` to a file outside the folder that the seats' account cannot write. `validate` reports a folder that requires signed acts and has no anchor, or has one inside the folder.
 - The first key rests on trust at first use, as stated above. If its holder loses their only key, no key can be registered or changed afterwards, so register a second key for that person.
 - Entries written before the first key was registered carry no signature and are relied on as before.
 - Between runs of `verify`, an entry forged in a kind the gate does not rest on is found by `verify` and by nothing earlier.

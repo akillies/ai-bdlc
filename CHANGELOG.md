@@ -14,6 +14,7 @@ An addition to the reference kit. The specification is unchanged at 0.8, no requ
 - The record's form is unchanged at 3. Three kinds of entry are added: `key_registered`, `signing_ended` and `unsigned_act`. A signature, its statement and a registered public key are never erased.
 - Over MCP the person server signs only when the key can be used without a prompt. Otherwise it refuses the act and gives the command the person runs from a terminal. Seat mode is unchanged.
 - The limits are stated in the kit's README: an unencrypted key or an unlocked agent within the seat's reach gives no protection, a signature proves the key was used and nothing about what the person read, and without an anchor a record rewritten whole can lose its signing history.
+- Where a folder requires signed acts, `validate` reports a record with no anchor, and an anchor kept inside the business folder. The anchor stays a choice of the deployment: the kit sets no default, because a file the seats' account can write protects nothing, and a default outside the folder would not travel with it.
 - With the policy off, nothing is asked and nothing is added to the record.
 
 ## 0.8.1 (2026-12-15)

@@ -290,7 +290,15 @@ class Signed(Base):
         self.sign_with("ada")
         self.run_tool("keys", self.d, "--add", self.key("ada.pub"), "--by", OWNER, ok=0)
         self.edit(f"evaluations/{CAT}.json", lambda s: s)  # untouched: the owner approves this seat's work
+        out = self.run_tool("validate", self.d).stdout
+        self.assertNotIn("has no key", out)
+        self.assertIn("signed acts: no anchor is set", out)
+        self.env["BDLC_ANCHOR"] = os.path.join(self.d, "anchor")
+        self.assertIn("the anchor is inside the business folder", self.run_tool("validate", self.d).stdout)
+        self.env["BDLC_ANCHOR"] = os.path.join(self.keys, "anchor")
+        self.run_tool("anchor", self.d, "--by", OWNER, ok=0)
         self.assertNotIn("signed acts", self.run_tool("validate", self.d).stdout)
+        del self.env["BDLC_ANCHOR"]
         self.run_tool(
             "put",
             self.d,
