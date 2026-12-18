@@ -13,6 +13,7 @@ import os
 import secrets
 import shlex
 import shutil
+import socketserver
 import subprocess
 import sys
 import urllib.parse
@@ -456,6 +457,15 @@ class DeskDoor(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class DeskServer(http.server.ThreadingHTTPServer):
+    """The standard server looks up this machine's full name when it binds, which can take half a minute
+    on a machine whose name does not resolve. The desk answers on 127.0.0.1 only and needs no name."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def desk_server(d, me, port, token):
     """The server, bound to this machine only. Page files are read once, here."""
     pages = {}
@@ -463,7 +473,7 @@ def desk_server(d, me, port, token):
         with open(os.path.join(DESK_PAGES, name), "rb") as f:
             pages[route] = (f.read(), kind)
     door = type("Door", (DeskDoor,), {"d": d, "me": me, "token": token, "pages": pages})
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), door)
+    server = DeskServer(("127.0.0.1", port), door)
     server.daemon_threads = True
     return server
 

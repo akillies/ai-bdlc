@@ -11,6 +11,7 @@ import http.client
 import http.server
 import json
 import os
+import socketserver
 import subprocess
 import sys
 import threading
@@ -54,6 +55,14 @@ class Model(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class Quick(http.server.HTTPServer):
+    """A server that does not look up this machine's name when it binds, which is slow on some machines."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 class Desk(Base):
     def setUp(self):
         super().setUp()
@@ -63,7 +72,7 @@ class Desk(Base):
         self.said = os.path.join(self.tmp, "desk.stderr")
         self.proc = None
         Model.seen, Model.reply, Model.refuse = [], "ready", False
-        self.model = http.server.HTTPServer(("127.0.0.1", 0), Model)
+        self.model = Quick(("127.0.0.1", 0), Model)
         threading.Thread(target=self.model.serve_forever, daemon=True).start()
         self.model_url = f"http://127.0.0.1:{self.model.server_address[1]}/v1"
 
