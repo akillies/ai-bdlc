@@ -76,7 +76,7 @@ function icon(name) {
   svg.setAttribute('viewBox', '0 0 32 32');
   svg.setAttribute('shape-rendering', 'crispEdges');
   svg.setAttribute('aria-hidden', 'true');
-  for (const [x, y, w, ht, fill] of ICONS[name] || ICONS.progman) {
+  for (const [x, y, w, ht, fill] of ICONS[name === 'connections' ? 'compute' : name] || ICONS.progman) {
     const r = document.createElementNS(NS, 'rect');
     for (const [k, v] of Object.entries({ x, y, width: w, height: ht, fill })) r.setAttribute(k, v);
     svg.append(r);
@@ -220,7 +220,7 @@ function form(action, spec, opt) {
     const f = { ...(opt.fixed || {}) };
     for (const s of spec) {
       const el = inputs[s.name];
-      let v = s.kind === 'check' ? el.checked : el.value.trim();
+      let v = s.kind === 'check' ? el.checked : (s.kind === 'multi' ? '' : el.value.trim());
       if (s.kind === 'area') v = s.lines ? v.split('\n').map((x) => x.trim()).filter(Boolean) : v.replace(/\s*\n\s*/g, ' ');
       if (s.kind === 'number' && v !== '') v = Number(v);
       if (s.kind === 'multi') v = [...el.querySelectorAll('input:checked')].map((x) => x.value);
@@ -439,9 +439,9 @@ const PROGRAMS = {
   // Brief is first: what waits for a person always comes first.
   Main: [['brief', 'Brief'], ['setup', 'Setup'], ['levers', 'Levers'], ['record', 'Record'], ['check', 'Check']],
   Accessories: [['terminal', 'AI Terminal'], ['readme', 'Read Me']],
-  'Control Panel': [['compute', 'Compute'], ['people', 'People'], ['stop', 'Stop']],
+  'Control Panel': [['connections', 'Connections'], ['people', 'People'], ['stop', 'Stop']],
 };
-const SIZES = { brief: [720, 540], levers: [900, 560], record: [860, 540], check: [620, 480], terminal: [720, 500], readme: [560, 470], compute: [680, 560], people: [520, 480], stop: [520, 440] };
+const SIZES = { brief: [720, 540], levers: [900, 560], record: [860, 540], check: [620, 480], terminal: [720, 500], readme: [560, 470], connections: [760, 580], people: [520, 480], stop: [520, 440] };
 const DRAW = {};
 const TITLES = Object.fromEntries(Object.values(PROGRAMS).flat());
 
@@ -531,23 +531,113 @@ function placePanel(root) {
     ], { button: 'Name this place', why: 'Your boundaries say where your business allows its words to be sent. Once you name a place, each agent seat must say which place it runs in, and a seat that has not said is refused. Changing the boundaries also means you approve them again.' })));
 }
 
+// Which places a conversation may go to: declared in your boundaries, connected here, with a model chosen.
+function conductorPlaces() {
+  return Object.keys(S.places || {}).map((p) => {
+    const c = (S.connections || {})[p];
+    const why = (S.refused || {})[p] || (!c ? 'This computer is not connected to it yet.' : (!c.models.length ? 'No model is chosen for it yet.' : ''));
+    return { label: p, why, models: c ? c.models : [], conn: c };
+  });
+}
+
 function connectPanel(root) {
   const places = Object.keys(S.places || {});
-  if (!places.length) { add(root, h('p', { class: 'note' }, 'Name a place first, in the step before this one.')); return; }
-  const conns = S.connections || {};
-  add(root, h('table', null, h('tr', null, h('th', null, 'Place'), h('th', null, 'Address'), h('th', null, 'Model'), h('th', null, 'Key'), h('th', null, '')),
-    places.map((p) => {
-      const c = conns[p];
-      return h('tr', null, h('td', null, p), h('td', null, c ? c.base_url : 'not connected on this computer'), h('td', null, c ? c.model : ''),
-        h('td', null, c ? (c.key_env ? c.key_env + (c.key_set ? ' (set)' : ' (NOT set)') : 'none needed') : ''),
-        h('td', null, c ? [h('button', { class: 'btn', onclick: () => act('test', { label: p }) }, 'Test'), ' ', h('button', { class: 'btn', onclick: () => act('disconnect', { label: p }) }, 'Forget')] : null));
-    })),
-  h('fieldset', null, h('legend', null, 'Connect this computer to a place'), form('connect', [
-    { name: 'label', label: 'Place', kind: 'select', options: places.map((p) => [p, p]) },
-    { name: 'base_url', label: 'The web address of its chat service', placeholder: 'http://127.0.0.1:PORT/v1  or  https://HOST/v1', hint: 'Model programs you run yourself, and most providers, offer a chat service at an address that ends in /v1. An address beginning with http is accepted only for this computer, because it sends your words unprotected.' },
-    { name: 'model', label: 'The model name, as that service lists it' },
-    { name: 'key_env', label: 'The NAME of the setting that holds your key, if the service needs a key', placeholder: 'the name only, never the key', hint: 'Do not type the key here. Whoever set up this computer stores the key as an environment variable and can tell you its name. The desk reads the key only at the moment it calls the service. It never shows the key and never saves it.' },
-  ], { button: 'Keep this connection', why: 'These details describe this computer, so they are kept apart from your business folder, in ' + (S.config || '') + '.' })));
+  if (!places.length) { add(root, h('p', { class: 'note' }, 'Name a place first, under Compute.')); return; }
+  const keys = [['', '(no key, as for a model on this computer)'], ...(S.keys || []).map((k) => [k.label, k.label])];
+  for (const p of places) {
+    const c = (S.connections || {})[p];
+    const box = h('fieldset', null, h('legend', null, p));
+    add(box, h('p', { class: 'note' }, S.places[p]));
+    if ((S.refused || {})[p]) add(box, h('p', { class: 'warn' }, 'Conversations are not sent here. ' + S.refused[p]));
+    add(box, form('connect', [
+      { name: 'base_url', label: 'The web address of its service', value: c && c.base_url, placeholder: 'http://127.0.0.1:PORT/v1  or  https://HOST/v1', hint: 'Model programs you run yourself, and most providers, offer their service at an address that ends in /v1. An address beginning with http is accepted only for this computer, because it sends your words unprotected.' },
+      { name: 'protocol', label: 'How the desk talks to it', kind: 'select', value: c && c.protocol, options: Object.entries(S.protocols || {}) },
+      { name: 'key', label: 'The key it uses', kind: 'select', value: c ? c.key : '', options: keys },
+    ], { fixed: { label: p }, button: c ? 'Save changes to ' + p : 'Connect ' + p, plain: true }));
+    if (c) {
+      const list = h('div', null, c.models.map((m) => h('label', { class: 'inline' }, h('input', { type: 'checkbox', value: m, checked: true }), m)));
+      const other = h('input', { type: 'text', 'aria-label': 'Another model name', placeholder: 'or type a model name and press Add' });
+      const tick = (m, on) => { if (![...list.querySelectorAll('input')].some((i) => i.value === m)) add(list, h('label', { class: 'inline' }, h('input', { type: 'checkbox', value: m, checked: on }), m)); };
+      add(box, h('h3', null, 'Models offered from ' + p), c.models.length ? null : h('p', { class: 'note' }, 'None chosen yet. Ask the place for its list, or type a name.'), list,
+        h('div', { class: 'row' }, other, h('button', { class: 'btn', onclick: () => { if (other.value.trim()) tick(other.value.trim(), true); other.value = ''; } }, 'Add')),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: async () => {
+            const r = await call('/api/act', { action: 'find_models', fields: { label: p } });
+            if (!r.ok) { say('Not done', r.output || r.why); return; }
+            r.models.forEach((m) => tick(m, false));
+          } }, 'Find models'),
+          h('button', { class: 'btn', onclick: () => act('models', { label: p, models: [...list.querySelectorAll('input:checked')].map((i) => i.value) }) }, 'Offer the ticked models'),
+          h('button', { class: 'btn', disabled: !c.models.length, onclick: () => act('test', { label: p }) }, 'Test'),
+          h('button', { class: 'btn', onclick: () => act('disconnect', { label: p }) }, 'Forget this connection')));
+    }
+    add(root, box);
+  }
+  add(root, h('p', { class: 'why' }, 'Why this matters: these details describe this computer, so they are kept apart from your business folder, in ' + (S.config || '') + '. The desk does not check what a provider does with the words it is sent.'));
+}
+
+function keysPanel(root) {
+  const keys = S.keys || [];
+  add(root, keys.length ? h('table', null, h('tr', null, ['Key', 'Where it is kept', 'Saved', 'Used by', ''].map((t) => h('th', null, t))),
+    keys.map((k) => h('tr', null, h('td', null, k.label), h('td', null, k.where + (k.ready ? '' : '. That setting is empty right now.')), h('td', null, String(k.saved).replace('T', ' ')), h('td', null, k.used_by.join(', ') || 'nothing yet'),
+      h('td', null, h('button', { class: 'btn', onclick: () => confirmAct('key_remove', { label: k.label }, 'Remove ' + k.label) }, 'Remove...')))))
+    : h('p', { class: 'note' }, 'No key is kept yet. A model running on this computer usually needs none.'));
+  const label = h('input', { type: 'text', id: 'key-label', autocomplete: 'off', placeholder: 'for example: main-provider' });
+  const secret = h('input', { type: 'password', id: 'key-secret', autocomplete: 'off', spellcheck: 'false' });
+  const env = h('input', { type: 'text', id: 'key-env', autocomplete: 'off', placeholder: 'the name only, never the key' });
+  const typed = h('input', { type: 'radio', name: 'key-how', checked: true });
+  const named = h('input', { type: 'radio', name: 'key-how' });
+  const save = async () => {
+    const fields = { label: label.value.trim(), ...(named.checked ? { env: env.value.trim(), store: 'env' } : { secret: secret.value }) };
+    secret.value = '';
+    await act('key_save', fields);
+  };
+  add(root, h('fieldset', null, h('legend', null, 'Add a key, or replace one'),
+    h('label', { for: 'key-label' }, 'A label for the key. Use an existing label to replace that key.'), label,
+    h('label', { class: 'inline' }, typed, h('span', null, 'Type the key here. ' + ((S.key_store || {}).says || ''))),
+    h('label', { for: 'key-secret' }, 'The key'), secret,
+    h('label', { class: 'inline' }, named, h('span', null, 'The key is already in an environment variable. Choose this on a shared computer or a server, where whoever runs the computer sets the key and you give only its name.')),
+    h('label', { for: 'key-env' }, 'The NAME of that variable'), env,
+    h('p', { class: 'why' }, 'Why this matters: a key lets its holder spend on your account. The desk keeps it apart from your business folder, sends it only to the place that uses it, and never shows it again. No part of it is written to your record.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn default', onclick: save }, 'Keep this key'))));
+}
+
+async function showHarness(seat) {
+  const r = await call('/api/harness?seat=' + encodeURIComponent(seat));
+  if (!r.ok) { say('Not done', r.why); return; }
+  const file = (name, text) => h('button', { class: 'btn', onclick: () => {
+    const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
+    document.body.append(a); a.click(); a.remove();
+  } }, 'Download ' + name);
+  if (wins.has('harness')) closeWin(wins.get('harness'));
+  openWin('harness', 'Harness files for ' + seat, 'readme', [640, 520], (win) => add(win.body,
+    h('p', { class: 'note' }, 'These two files are for the technical person who connects the agent in this seat. You can read them here. Nothing in them is a secret.'),
+    r.notes.map((n) => h('p', { class: 'note' }, n)),
+    h('h3', null, 'The connection file'), h('div', { class: 'out', tabindex: '0' }, r.mcp), h('div', { class: 'row' }, file(seat + '.mcp.json', r.mcp)),
+    h('h3', null, 'The starting hook map. As it stands it refuses every tool of every connected server.'), h('div', { class: 'out', tabindex: '0' }, r.hooks), h('div', { class: 'row' }, file(seat + '.hook-map.json', r.hooks))));
+}
+
+function toolsPanel(root) {
+  const tools = S.tools || [];
+  const seats = (S.seats || []).map((s) => [s.id, s.id]);
+  add(root, h('p', { class: 'note' }, 'Tools are for seats, and every use of one goes through the gate. The assistant in the AI Terminal has no tools.'),
+    tools.length ? h('table', null, h('tr', null, ['Tool', 'What it touches', 'Outside the business', 'Answers for it', 'Seats', 'Reached by', ''].map((t) => h('th', null, t))),
+      tools.map((t) => h('tr', null, h('td', null, t.name), h('td', null, t.touches), h('td', null, t.outside ? 'yes' : 'no'), h('td', null, t.owner), h('td', null, t.seats.join(', ') || 'none yet'),
+        h('td', null, t.command.length ? t.command.join(' ') : (t.url || 'not known on this computer')),
+        h('td', null, h('button', { class: 'btn', onclick: () => confirmAct('tool_remove', { name: t.name }, 'Remove ' + t.name) }, 'Remove...')))))
+      : h('p', { class: 'note' }, 'No tool is connected yet.'),
+    h('fieldset', null, h('legend', null, 'Connect a tool'), form('tool_add', [
+      { name: 'name', label: 'A short label', placeholder: 'for example: accounts' },
+      { name: 'touches', label: 'What it touches, in plain words', placeholder: 'for example: reads and writes invoices in the accounts system' },
+      { name: 'outside', label: 'It reaches outside the business', kind: 'check' },
+      { name: 'owner', label: 'Who answers for it', kind: 'select', value: me(), options: (S.people || []).map((x) => [x.name, x.name]) },
+      { name: 'seats', label: 'Seats that may use it', kind: 'multi', options: seats },
+      { name: 'command', label: 'The command that starts it, if it runs on this computer' },
+      { name: 'url', label: 'Or its web address, if it runs elsewhere' },
+      { name: 'env', label: 'Names of the settings that hold any secret it needs, one on each line', kind: 'area', lines: true, rows: 2, placeholder: 'names only, never the secret' },
+    ], { button: 'Connect this tool', plain: true, why: 'Every connection is something your business now depends on, so a named person answers for it. It goes in your register with that name, and the change is recorded.' })),
+    h('fieldset', null, h('legend', null, 'Files for the technical person, one set for each seat'),
+      h('p', { class: 'note' }, 'The hook map the desk writes allows nothing. A person adds a rule for each tool a seat may use.'),
+      h('div', { class: 'row' }, (S.seats || []).map((s) => h('button', { class: 'btn', onclick: () => showHarness(s.id) }, 'Show files for ' + s.id)))));
 }
 
 function runsPanel(root) {
@@ -613,14 +703,15 @@ function compassText() {
 
 DRAW.people = (w) => { if (!needFolder(w)) peoplePanel(w.body); };
 DRAW.check = (w) => { if (!needFolder(w)) checkPanel(w.body); };
-DRAW.compute = (w) => {
+DRAW.connections = (w) => {
   if (needFolder(w)) return;
-  add(w.body, h('p', { class: 'note' }, 'The assistant and every agent seat run on computers your business chooses. No supplier is built in, and your key is never kept here.'));
-  for (const [title, panel] of [['1. Where AI models may run', placePanel], ['2. How this computer reaches a place', connectPanel], ['3. Which place each seat runs in', runsPanel]]) {
-    const f = h('fieldset', null, h('legend', null, title));
-    panel(f);
-    add(w.body, f);
-  }
+  const tabs = { Compute: (root) => { for (const [title, panel] of [['Where AI models may run', placePanel], ['Which place each seat runs in', runsPanel]]) { const f = h('fieldset', null, h('legend', null, title)); panel(f); add(root, f); } }, Models: connectPanel, Keys: keysPanel, Tools: toolsPanel };
+  w.tab = w.tab in tabs ? w.tab : 'Models';
+  add(w.body, h('div', { class: 'tabs', role: 'tablist' }, Object.keys(tabs).map((t) => h('button', { role: 'tab', 'aria-selected': String(t === w.tab), class: t === w.tab ? 'on' : '', onclick: () => { w.tab = t; redraw(w); } }, t))));
+  const pane = h('div', { class: 'pane', role: 'tabpanel' });
+  add(pane, h('p', { class: 'note' }, 'The assistant and every agent seat run on computers your business chooses. No supplier is built in.'));
+  tabs[w.tab](pane);
+  add(w.body, pane);
 };
 
 DRAW.stop = (w) => {
@@ -650,7 +741,7 @@ DRAW.readme = (w) => {
     'AI agents work in seats. A seat has one kind of task, such as invoice reminders, and it starts as an Observer. An Observer writes drafts, and nothing it writes is sent. You and a second person move a seat up one step at a time when its work has earned it. You can stop it from the Control Panel in one press.',
     'You are working as ' + me() + ', the name this desk was started with. Each button that changes something shows the exact instruction it will give the kit, then carries it out under your name. The kit checks the instruction against your rules and writes it to the record.',
     'Begin with Setup. It asks one question on each screen and tells you why the answer matters. After that, open Brief each morning. Whatever is waiting for you is listed there first, with what you need to decide it.',
-    'The AI Terminal is an assistant that runs on a model your business chooses in Compute. It can explain a step and suggest the next one for you to run. Approving and signing stay with you. Treat this desk like your own login, because anyone who can use this computer as you can act as you here.',
+    'The AI Terminal is an assistant that runs on a model your business chooses in Connections. It can explain a step and suggest the next one for you to run. Approving and signing stay with you. If a provider needs a key, you add it once in Connections and it is kept on this computer, apart from your business folder. Treat this desk like your own login, because anything that runs on this computer as you can act as you here and can use that key.',
   ].map((t) => h('p', null, t)));
 };
 
@@ -739,59 +830,76 @@ DRAW.brief = (w) => {
   add(w.status, 'Brief for ' + name + '. You approve here and in Setup, by pressing a button that names what you are approving.');
 };
 
+// The conductor is the one assistant a person talks to. The terminal and the helper share one conversation.
+const choice = { place: '', model: '' };
+
+function conductorReady() {
+  const open = conductorPlaces().filter((p) => !p.why);
+  if (!open.some((p) => p.label === choice.place)) { choice.place = open.length ? open[0].label : ''; choice.model = ''; }
+  const now = open.find((p) => p.label === choice.place);
+  if (now && !now.models.includes(choice.model)) choice.model = now.models[0];
+  return open;
+}
+
+async function askConductor(text) {
+  if (!text || !conductorReady().length || askConductor.busy) return;
+  askConductor.busy = true;
+  const w = launch('terminal');
+  talk.push({ role: 'user', content: text });
+  talk.push({ role: 'desk', content: 'Sent to ' + choice.place + ', model ' + choice.model + '. Waiting for the reply.' });
+  redraw(w);
+  const r = await call('/api/chat', { place: choice.place, model: choice.model, messages: talk.filter((m) => m.role !== 'desk') });
+  talk.pop();
+  askConductor.busy = false;
+  if (!r.ok) {
+    talk.pop();
+    w.draft = text;
+    talk.push({ role: 'desk', content: r.why });
+  } else {
+    talk.push({ role: 'assistant', content: r.reply || '(the assistant said nothing)' });
+    if (r.proposal_refused) talk.push({ role: 'desk', content: r.proposal_refused });
+    if (r.proposal) {
+      redraw(w);
+      const p = r.proposal;
+      const res = await confirmAct(p.action, p.fields, 'Run as ' + me(), 'assistant', 'The assistant suggests this step. ' + p.says + '.');
+      talk.push({ role: 'desk', content: res ? (res.ok ? 'You ran what the assistant suggested.' : 'The kit refused what the assistant suggested.') : 'You left the suggestion alone.' });
+    }
+  }
+  if (wins.has('terminal')) redraw(wins.get('terminal'));
+  const again = $('.prompt textarea', w.el);
+  if (again) again.focus();
+}
+
 DRAW.terminal = (w) => {
-  const ready = Object.keys(S.connections || {}).filter((p) => p in (S.places || {}));
+  const all = conductorPlaces();
+  const ready = conductorReady();
   const log = h('div', { class: 'term', role: 'log', 'aria-live': 'polite', tabindex: '0', 'aria-label': 'Conversation' });
-  const line = (who, text, cls) => { log.append(h('div', { class: cls || '' }, h('span', { class: 'who' }, who + '> '), text)); log.scrollTop = log.scrollHeight; };
+  const line = (who, text, cls) => { log.append(h('div', { class: cls || '' }, h('span', { class: 'who' }, who + '> '), text)); };
   line('desk', 'This is the AI Terminal. The assistant runs on the model your business chose. It can explain and suggest, and anything it suggests waits for you to run it.', 'sys');
   for (const m of talk) line({ user: 'you', assistant: 'assistant', desk: 'desk' }[m.role], m.content, m.role === 'desk' ? 'sys' : '');
-  const pick = h('select', { 'aria-label': 'Place the conversation is sent to' }, ready.map((p) => h('option', { value: p, selected: p === w.place }, p)));
-  pick.addEventListener('change', () => { w.place = pick.value; where(); });
-  const where = () => {
-    w.status.replaceChildren();
-    if (!ready.length) {
-      add(w.status, 'No model is connected, so nothing you type is sent anywhere. ', h('button', { class: 'btn', onclick: () => launch('compute') }, 'Open Compute'));
-    } else {
-      const c = S.connections[pick.value];
-      add(w.status, h('b', null, 'This conversation is sent to: '), pick.value + ' (' + c.base_url + ', model ' + c.model + ')', ready.length > 1 ? pick : null,
-        h('button', { class: 'btn', onclick: () => { talk.length = 0; redraw(w); } }, 'New conversation'));
-    }
-    w.status.hidden = false;
-  };
-  const input = h('textarea', { 'aria-label': 'Your message', value: w.draft || '', placeholder: ready.length ? 'Type here. Enter sends, and Shift with Enter starts a new line.' : 'Connect a model in Compute first.', disabled: !ready.length });
-  const send = async () => {
-    const text = input.value.trim();
-    if (!text || !ready.length || input.disabled) return;
-    input.value = '';
-    w.draft = '';
-    input.disabled = true;
-    talk.push({ role: 'user', content: text });
-    line('you', text);
-    line('desk', 'Sent to ' + pick.value + '. Waiting for the reply.', 'sys');
-    const r = await call('/api/chat', { place: pick.value, messages: talk.filter((m) => m.role !== 'desk') });
-    if (!r.ok) {
-      talk.pop();
-      w.draft = text;
-      talk.push({ role: 'desk', content: r.why });
-    } else {
-      talk.push({ role: 'assistant', content: r.reply || '(the assistant said nothing)' });
-      if (r.proposal_refused) talk.push({ role: 'desk', content: r.proposal_refused });
-      if (r.proposal) {
-        redraw(w);
-        const p = r.proposal;
-        const res = await confirmAct(p.action, p.fields, 'Run as ' + me(), 'assistant', 'The assistant suggests this step. ' + p.says + '.');
-        talk.push({ role: 'desk', content: res ? (res.ok ? 'You ran what the assistant suggested.' : 'The kit refused what the assistant suggested.') : 'You left the suggestion alone.' });
-      }
-    }
-    redraw(w);
-    const again = $('.prompt textarea', w.el);
-    if (again) again.focus();
-  };
+  if (!S.exists) line('desk', 'Your business is not set up in this folder yet. Open Setup first.', 'sys');
+  else if (!ready.length) line('desk', 'No model is connected. Open Connections in the Control Panel, name a place where models may run, then connect this computer to it and choose a model.', 'sys');
+  const input = h('textarea', { 'aria-label': 'Your message', value: w.draft || '', placeholder: ready.length ? 'Type here. Enter sends, and Shift with Enter starts a new line.' : 'Connect a model in Connections first.', disabled: !ready.length || askConductor.busy });
+  const send = () => { const text = input.value.trim(); input.value = ''; w.draft = ''; askConductor(text); };
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
   add(w.body, log, h('div', { class: 'prompt' }, input, h('button', { class: 'btn default', onclick: send, disabled: !ready.length }, 'Send')));
-  if (!S.exists) line('desk', 'Your business is not set up in this folder yet. Open Setup first.', 'sys');
-  else if (!ready.length) line('desk', 'No model is connected. Open Compute in the Control Panel, name a place where models may run, then connect this computer to it.', 'sys');
-  where();
+  log.scrollTop = log.scrollHeight;
+  setTimeout(() => { log.scrollTop = log.scrollHeight; }, 0);
+  if (!ready.length) {
+    add(w.status, 'No model is connected, so nothing you type is sent anywhere. ', h('button', { class: 'btn', onclick: () => launch('connections') }, 'Open Connections'));
+    return;
+  }
+  // The picker lists every place your boundaries name. A place you may not use is greyed, with the reason.
+  const place = h('select', { 'aria-label': 'Place the conversation is sent to', onchange: (e) => { choice.place = e.target.value; choice.model = ''; redraw(w); } },
+    all.map((p) => h('option', { value: p.label, selected: p.label === choice.place, disabled: !!p.why }, p.why ? p.label + ' (not available)' : p.label)));
+  const model = h('select', { 'aria-label': 'Model', onchange: (e) => { choice.model = e.target.value; redraw(w); } },
+    ready.find((p) => p.label === choice.place).models.map((m) => h('option', { value: m, selected: m === choice.model }, m)));
+  const shut = all.filter((p) => p.why);
+  add(w.status, h('b', null, 'This conversation is sent to: '), choice.place + ' (' + S.connections[choice.place].base_url + '), model ' + choice.model,
+    h('span', { class: 'pickers' }, place, model),
+    h('button', { class: 'btn', onclick: () => { talk.length = 0; redraw(w); } }, 'New conversation'),
+    h('span', null, 'Your business allows: ' + ready.map((p) => p.label).join(', ') + '.'),
+    shut.map((p) => h('span', null, p.label + ' is not available. ' + p.why)));
 };
 
 // ---------------------------------------------------------------- Setup
@@ -898,8 +1006,8 @@ function setupSteps() {
     title: 'Compute: where models may run', done: Object.keys(S.places || {}).length > 0,
     draw: (box) => { add(box, h('h2', { class: 'q' }, 'Where may AI models run for your business?'), h('p', { class: 'note' }, 'It could be a model running on this computer, or a provider you already use.')); placePanel(box); },
   }, {
-    title: 'Compute: connect this computer', done: Object.keys(S.connections || {}).length > 0,
-    draw: (box) => { add(box, h('h2', { class: 'q' }, 'How does this computer reach that place?'), h('p', { class: 'note' }, 'Once this is done the AI Terminal works, and your own model can talk you through the rest.')); connectPanel(box); },
+    title: 'Compute: connect this computer', done: conductorPlaces().some((p) => !p.why),
+    draw: (box) => { add(box, h('h2', { class: 'q' }, 'How does this computer reach that place?'), h('p', { class: 'note' }, 'Give the address, then choose a model. If the place needs a key, exit Setup for a moment and add it in Connections, under Keys. Once a model is chosen the AI Terminal works, and your own model can talk you through the rest.')); connectPanel(box); },
   }, {
     title: 'Compute: where each seat runs', done: Object.keys(S.places || {}).length > 0 && (S.seats || []).every((s) => s.runs_in),
     draw: (box) => { add(box, h('h2', { class: 'q' }, 'Which place does each seat run in?')); runsPanel(box); },

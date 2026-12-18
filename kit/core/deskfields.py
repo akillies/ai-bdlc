@@ -8,10 +8,26 @@ import os
 import re
 
 from .base import KIT, load
-from .terminal import ENV_NAME, PLACE_NAME, endpoint_refusal
+from .terminal import ENV_NAME, MODEL_NAME, PLACE_NAME, endpoint_refusal
 
 DESK_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
 DESK_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}")
+_LABEL = "A label is short, in lower case, with no spaces. Use letters, digits, dots or dashes."
+DESK_PATTERNS = {  # kind of field: (what it must match, what to say when it does not)
+    "id": (
+        DESK_ID,
+        "The field '{name}' is a short name with no spaces. Use letters, digits, dots or dashes.",
+    ),
+    "ref": (DESK_REF, "The field '{name}' is the id of a record entry, as the brief shows it."),
+    "place": (PLACE_NAME, _LABEL),
+    "key": (PLACE_NAME, _LABEL),
+    "env": (
+        ENV_NAME,
+        "Type the NAME of the setting that holds the key, never the key itself. "
+        "A name uses letters and digits, with underscores between words.",
+    ),
+    "model": (MODEL_NAME, "A model name is one word with no spaces, as the service lists it."),
+}
 
 
 class DeskRefusal(Exception):
@@ -56,10 +72,11 @@ def desk_checked(name, kind, v):
         if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or abs(v) == float("inf"):
             raise DeskRefusal(f"The field '{name}' must be a plain number.")
         return v
-    if kind in ("lines", "packs", "bets"):
-        if not isinstance(v, list) or len(v) > 12:
-            raise DeskRefusal(f"The field '{name}' takes up to 12 lines.")
-        each = {"lines": "line", "packs": tuple(p["id"] for p in line_packs()), "bets": "bet"}[kind]
+    if kind in ("lines", "packs", "bets", "ids", "envs", "models"):
+        most = 200 if kind == "models" else 12
+        if not isinstance(v, list) or len(v) > most:
+            raise DeskRefusal(f"The field '{name}' takes up to {most} lines.")
+        each = {"packs": tuple(p["id"] for p in line_packs())}.get(kind, kind[:-1])
         return [desk_checked(name, each, x) for x in v]
     if kind == "bet":
         parts = [p.strip() for p in _line(name, v).split("|")]
@@ -68,38 +85,20 @@ def desk_checked(name, kind, v):
                 "Each bet needs two parts. Write the bet, then what would tell you it has failed."
             )
         return " | ".join(parts)
-    if kind == "id":
-        return _match(
-            name,
-            v,
-            DESK_ID,
-            "The field '{name}' is a short name with no spaces. Use letters, digits, dots, dashes or underscores.",
-        )
-    if kind == "ref":
-        return _match(
-            name, v, DESK_REF, "The field '{name}' is the id of a record entry, as the brief shows it."
-        )
-    if kind == "place":
-        return _match(
-            name,
-            v,
-            PLACE_NAME,
-            "A place label is short, in lower case, with no spaces. Use letters, digits, dots or dashes.",
-        )
-    if kind == "env":
-        return _match(
-            name,
-            v,
-            ENV_NAME,
-            "Type the NAME of the setting that holds the key, never the key itself. "
-            "A name uses letters and digits, with underscores between words.",
-        )
+    if kind in DESK_PATTERNS:
+        return _match(name, v, *DESK_PATTERNS[kind])
+    if kind == "secret":  # never repeated in a refusal
+        if not isinstance(v, str) or not 8 <= len(v) <= 400 or not v.isprintable() or " " in v:
+            raise DeskRefusal(
+                "A key is one unbroken run of 8 to 400 characters. Paste it again with no spaces."
+            )
+        return v
     if kind == "url":
         refusal = endpoint_refusal(v)
         if refusal:
             raise DeskRefusal(refusal)
         return v
-    return _line(name, v, {"name": 80, "what": 200, "model": 120}.get(kind, 500))
+    return _line(name, v, {"name": 80, "what": 200}.get(kind, 500))
 
 
 def desk_fields(spec, given):

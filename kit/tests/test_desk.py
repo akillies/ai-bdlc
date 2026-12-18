@@ -28,6 +28,14 @@ class Model(http.server.BaseHTTPRequestHandler):
 
     seen, reply, refuse = [], "ready", False
 
+    def do_GET(self):  # the list of models a place offers
+        type(self).seen.append({"path": self.path, "auth": self.headers.get("Authorization"), "body": None})
+        raw = json.dumps({"data": [{"id": "m1"}, {"id": "m2"}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         type(self).seen.append({"path": self.path, "auth": self.headers.get("Authorization"), "body": body})
@@ -50,7 +58,9 @@ class Desk(Base):
     def setUp(self):
         super().setUp()
         self.config = os.path.join(self.tmp, "machine", "desk.json")
-        self.env = {"BDLC_DESK_CONFIG": self.config, "DESK_TEST_KEY": KEY}
+        # Keys typed into the page go to the file store here, so no test touches this machine's own.
+        self.env = {"BDLC_DESK_CONFIG": self.config, "DESK_TEST_KEY": KEY, "BDLC_DESK_KEYSTORE": "file"}
+        self.said = os.path.join(self.tmp, "desk.stderr")
         self.proc = None
         Model.seen, Model.reply, Model.refuse = [], "ready", False
         self.model = http.server.HTTPServer(("127.0.0.1", 0), Model)
@@ -67,22 +77,22 @@ class Desk(Base):
 
     def start(self, person=OWNER, **env):
         env = dict(os.environ, BDLC_TEST="1", BDLC_NOW=self.clock.isoformat(), **self.env, **env)
-        self.proc = subprocess.Popen(
-            [sys.executable, TOOL, "desk", self.d, "--person", person, "--port", "0"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            env=env,
-        )
+        with open(self.said, "a") as said:
+            self.proc = subprocess.Popen(
+                [sys.executable, TOOL, "desk", self.d, "--person", person, "--port", "0"],
+                stdout=subprocess.PIPE,
+                stderr=said,
+                text=True,
+                env=env,
+            )
         url = self.proc.stdout.readline().strip()
         if not url.startswith("http://127.0.0.1:"):
             self.proc.wait(10)
-            err = self.proc.stderr.read()
-            self.proc.stderr.close()
+            with open(self.said) as f:
+                err = f.read()
             self.proc.stdout.close()
             self.proc = None
             return err
-        self.proc.stderr.close()
         self.port = int(url.split(":")[2].split("/")[0])
         self.token = url.split("?t=")[1]
         return url
@@ -118,8 +128,9 @@ class Desk(Base):
     def state(self):
         return json.loads(self.ask("/api/state")[1])
 
-    def chat(self, text, place=PLACE):
-        status, raw = self.ask("/api/chat", {"place": place, "messages": [{"role": "user", "content": text}]})
+    def chat(self, text, place=PLACE, model="m1"):
+        said = {"place": place, "model": model, "messages": [{"role": "user", "content": text}]}
+        status, raw = self.ask("/api/chat", said)
         self.assertEqual(status, 200, raw)
         return json.loads(raw), raw
 
@@ -129,10 +140,10 @@ class Desk(Base):
         self.assertTrue(self.act("init", name="Test Co", size="one")["ok"])
         self.assertTrue(self.act("place", label=PLACE, what="A model running on this machine")["ok"])
         if connect:
-            done = self.act(
-                "connect", label=PLACE, base_url=self.model_url, model="m1", key_env="DESK_TEST_KEY"
-            )
+            self.assertTrue(self.act("key_save", label="test-key", secret=KEY)["ok"])
+            done = self.act("connect", label=PLACE, base_url=self.model_url, key="test-key")
             self.assertTrue(done["ok"], done)
+            self.assertTrue(self.act("models", label=PLACE, models=["m1"])["ok"])
 
     def test_a_request_under_another_name_is_refused(self):
         url = self.start()
@@ -403,7 +414,7 @@ class Desk(Base):
             ("stop", '{"all": true}'),
             ("runs_in", '{"seat": "leadership-seat", "place": "on-this-machine"}'),
             ("place", '{"label": "anywhere", "what": "x"}'),
-            ("connect", '{"label": "on-this-machine", "base_url": "https://example.com/v1", "model": "m"}'),
+            ("connect", '{"label": "on-this-machine", "base_url": "https://example.com/v1"}'),
             ("promote", '{"seat": "leadership-seat"}'),
             ("compass", '{"why": "x", "by": "Mallory"}'),
             ("people", '{"name": "a\\nb"}'),
@@ -422,38 +433,184 @@ class Desk(Base):
         self.assertEqual(len(self.read_record()), before)
         self.assertEqual(bdlc_load(os.path.join(self.d, "COMPASS.json"))["approval"]["approved_by"], "")
 
-    def test_the_key_never_appears_in_an_answer_or_a_file(self):
+    def everything_said(self):
+        """What the desk printed and logged, once it has stopped."""
+        self.proc.terminate()
+        out = self.proc.stdout.read()
+        self.proc.wait(10)
+        self.proc.stdout.close()
+        self.proc = None
+        with open(self.said) as f:
+            return out + f.read()
+
+    def test_a_typed_key_is_kept_outside_the_folder_and_never_shown_again(self):
         self.set_up()
-        self.assertFalse(
-            self.act("connect", label=PLACE, base_url=self.model_url, model="m1", key_env=KEY)["ok"]
-        )
+        keys = os.path.join(os.path.dirname(self.config), "desk-keys.json")
+        self.assertEqual(os.stat(keys).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(os.path.dirname(keys)).st_mode & 0o777, 0o700)
+        self.assertEqual(os.stat(self.config).st_mode & 0o777, 0o600)
+        self.assertEqual(bdlc_load(keys), {"test-key": KEY})
+        self.assertNotIn(os.path.realpath(self.d), os.path.realpath(keys))
         with open(self.config) as f:
-            kept = f.read()
-        self.assertIn("DESK_TEST_KEY", kept)
-        self.assertNotIn(KEY, kept)
-        self.assertNotIn(os.path.realpath(self.d), os.path.realpath(self.config))
-        answers = [
-            self.ask("/api/state")[1],
-            json.dumps(self.act("test", label=PLACE)),
-            self.chat("hello")[1],
-        ]
-        self.assertTrue(json.loads(answers[0])["connections"][PLACE]["key_set"])
+            self.assertNotIn(KEY, f.read())
+        saved = self.act("key_save", label="test-key", secret=KEY)
+        self.assertIn("a file on this computer", saved["output"])
+        answers = [json.dumps(saved), self.ask("/api/state")[1], json.dumps(self.act("test", label=PLACE))]
+        answers.append(
+            self.ask("/api/preview", {"action": "key_save", "fields": {"label": "k2", "secret": KEY}})[1]
+        )
+        answers.append(json.dumps(self.act("key_save", label="Bad Label", secret=KEY)))
+        answers.append(json.dumps(self.act("key_save", label="k2", secret=KEY, env="DESK_TEST_KEY")))
+        answers.append(json.dumps(self.act("key_save", origin="assistant", label="k2", secret=KEY)))
+        answers.append(json.dumps(self.act("key_save", label="k2", secret="short")))
+        answers.append(self.chat("hello")[1])
+        listed = json.loads(answers[1])["keys"]
+        self.assertEqual(
+            [(k["label"], k["store"], k["used_by"]) for k in listed], [("test-key", "file", [PLACE])]
+        )
         Model.refuse = True  # the service repeats the key in its error
         answers += [json.dumps(self.act("test", label=PLACE)), self.chat("hello")[1]]
+        self.assertIn("key withheld", answers[-2])
         Model.refuse, Model.reply = False, "Your key is " + KEY
-        answers += [self.chat("what is my key")[1], self.ask("/api/state")[1]]
+        answers += [self.chat("what is my key")[1], json.dumps(self.act("find_models", label=PLACE))]
         self.assertEqual(Model.seen[-1]["auth"], "Bearer " + KEY)  # it was used, and only there
-        for text in answers:
-            self.assertNotIn(KEY, text)
-        self.assertIn("key withheld", answers[3])
-        for root, _, names in os.walk(self.d):
-            for name in names:
-                with open(os.path.join(root, name), errors="replace") as f:
-                    self.assertNotIn(KEY, f.read(), name)
-        self.act("connect", label=PLACE, base_url=self.model_url, model="m1", key_env="DESK_KEY_NOBODY_SET")
+        self.assertIn("is used by", self.act("key_remove", label="test-key")["why"])
+        # A key that stays in an environment variable: only the name is kept.
+        self.assertTrue(self.act("key_save", label="env-key", env="DESK_TEST_KEY", store="env")["ok"])
+        self.assertTrue(self.act("connect", label=PLACE, base_url=self.model_url, key="env-key")["ok"])
+        answers.append(self.chat("hello")[1])
+        self.assertEqual(Model.seen[-1]["auth"], "Bearer " + KEY)
+        self.assertTrue(self.act("key_remove", label="test-key")["ok"])
+        self.assertEqual(bdlc_load(keys), {})
+        self.act("key_save", label="env-key", env="DESK_KEY_NOBODY_SET", store="env")
         Model.seen.clear()
         self.assertIn("a setting called DESK_KEY_NOBODY_SET", self.chat("hello")[0]["why"])
         self.assertEqual(Model.seen, [])
+        answers += [self.ask("/api/state")[1], self.everything_said()]
+        for text in answers:
+            self.assertNotIn(KEY, text)
+        for root, _, names in os.walk(self.d):  # nothing of it in the folder or its record
+            for name in names:
+                with open(os.path.join(root, name), errors="replace") as f:
+                    self.assertNotIn(KEY, f.read(), name)
+
+    def test_a_key_reaches_a_credential_store_on_standard_input_and_never_on_a_command_line(self):
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from core import deskkeys
+
+        calls, real = [], deskkeys.subprocess.run
+
+        def fake(argv, input=None, **kw):
+            calls.append((argv, input))
+            done = subprocess.CompletedProcess(
+                argv, 0, stdout=KEY + "\n" if "find-generic-password" in argv else ""
+            )
+            return done
+
+        deskkeys.subprocess.run = fake
+        try:
+            self.assertTrue(deskkeys.key_put("keychain", "test-key", KEY))
+            self.assertTrue(deskkeys.key_put("secret-tool", "test-key", KEY))
+            self.assertEqual(deskkeys.key_get("keychain", "test-key"), KEY)
+            deskkeys.key_drop("keychain", "test-key")
+            deskkeys.key_drop("secret-tool", "test-key")
+        finally:
+            deskkeys.subprocess.run = real
+        self.assertEqual(len(calls), 6)
+        for argv, _ in calls:
+            for arg in argv:
+                self.assertNotIn(KEY, arg)
+                self.assertNotIn(KEY.encode().hex(), arg)
+        self.assertEqual(calls[0][0], ["security", "-i"])
+        self.assertIn(KEY.encode().hex(), calls[0][1])  # as hexadecimal, so no character needs quoting
+        self.assertEqual(calls[2][1], KEY)
+
+    def test_a_place_offers_the_models_a_person_ticks_and_no_other(self):
+        self.set_up()
+        found = self.act("find_models", label=PLACE)
+        self.assertEqual(found["models"], ["m1", "m2"])
+        self.assertEqual((Model.seen[-1]["path"], Model.seen[-1]["auth"]), ("/v1/models", "Bearer " + KEY))
+        self.assertEqual(self.state()["connections"][PLACE]["models"], ["m1"])  # finding offers nothing
+        self.assertIn("does not offer that model", self.chat("hello", model="m2")[0]["why"])
+        self.assertTrue(self.act("models", label=PLACE, models=["m1", "m2"])["ok"])
+        Model.seen.clear()
+        self.assertEqual(self.chat("hello", model="m2")[0]["model"], "m2")
+        self.assertEqual(Model.seen[0]["body"]["model"], "m2")
+        self.assertFalse(self.act("models", label=PLACE, models=["two words"])["ok"])
+        self.assertFalse(self.act("connect", label=PLACE, base_url=self.model_url, protocol="telnet")["ok"])
+        self.assertIn(
+            "no key called", self.act("connect", label=PLACE, base_url=self.model_url, key="nope")["why"]
+        )
+        st = self.state()
+        self.assertEqual(st["connections"][PLACE]["protocol"], "openai-chat")
+        self.assertEqual(st["refused"], {})
+        # A second place the boundaries name, which they close to one class of data.
+        self.act("place", label="elsewhere", what="A provider")
+        b = bdlc_load(os.path.join(self.d, "BOUNDARIES.json"))
+        b["inference"]["classes"] = {"client-confidential": [PLACE]}
+        self.run_tool("put", self.d, "boundaries", "--by", OWNER, stdin=json.dumps(b), ok=0)
+        self.assertEqual(list(self.state()["refused"]), ["elsewhere"])
+        self.assertIn("client-confidential", self.state()["refused"]["elsewhere"])
+
+    def test_a_tool_is_entered_in_the_register_and_its_hook_map_allows_nothing(self):
+        self.set_up(connect=False)
+        seat = "leadership-seat"
+        tool = {"name": "accounts", "touches": "Reads and writes invoices.", "outside": True, "seats": [seat]}
+        added = self.act("tool_add", command="accounts-mcp --read-only", env=["ACCOUNTS_TOKEN"], **tool)
+        self.assertTrue(added["ok"], added)
+        self.assertIn(f"owns {self.d} add --kind=system --id=mcp-accounts", added["command"])
+        entry = bdlc_load(os.path.join(self.d, "REGISTER.json"))["entries"][0]
+        self.assertEqual((entry["id"], entry["kind"], entry["owner"]), ("mcp-accounts", "system", OWNER))
+        self.assertIn("Reaches outside the business: yes. Seats: leadership-seat.", entry["note"])
+        last = self.read_record()[-1]
+        self.assertEqual(
+            (last["type"], last["entry"], last["by"]), ("register_changed", "mcp-accounts", OWNER)
+        )
+        listed = self.state()["tools"][0]
+        self.assertEqual((listed["owner"], listed["outside"], listed["seats"]), (OWNER, True, [seat]))
+        self.assertEqual(listed["command"], ["accounts-mcp", "--read-only"])
+        for bad in (
+            dict(tool, name="nobody", owner="Mallory", command="x"),  # nobody listed answers for it
+            dict(tool, name="neither"),
+            dict(tool, name="both", command="x", url="https://example.com/mcp"),
+            dict(tool, name="plain", url="http://example.com/mcp"),
+            dict(tool, name="secret", command="x", env=["sk-not-a-name"]),
+        ):
+            self.assertFalse(self.act("tool_add", **bad)["ok"], bad["name"])
+        self.assertFalse(
+            self.act("tool_add", origin="assistant", command="x", **dict(tool, name="mine"))["ok"]
+        )
+        self.assertEqual([t["name"] for t in self.state()["tools"]], ["accounts"])
+        self.assertEqual(
+            list(bdlc_load(self.config)["folders"][os.path.realpath(self.d)]["tools"]), ["accounts"]
+        )
+        got = json.loads(self.ask(f"/api/harness?seat={seat}")[1])
+        servers = json.loads(got["mcp"])["mcpServers"]
+        self.assertEqual(servers["bdlc"]["args"][-2:], ["--seat", seat])  # the seat's own server, always
+        self.assertEqual(servers["accounts"]["command"], "accounts-mcp")
+        self.assertEqual(servers["accounts"]["env"], {"ACCOUNTS_TOKEN": "${ACCOUNTS_TOKEN}"})
+        hooks = json.loads(got["hooks"])
+        self.assertEqual(hooks["rules"], [{"tool": "mcp__bdlc__.*", "skip": True}])  # no rule, so refused
+        self.assertIn("mcp__accounts__.*", hooks["note"])
+        self.assertEqual(self.ask(f"/api/harness?seat={seat}", token=False)[0], 403)
+        self.assertFalse(json.loads(self.ask("/api/harness?seat=nobody")[1])["ok"])
+        # The hook the kit ships refuses a call to the tool under this map.
+        path = os.path.join(self.tmp, "hook-map.json")
+        with open(path, "w") as f:
+            f.write(got["hooks"])
+        call = {"tool_name": "mcp__accounts__send_invoice", "tool_input": {"to": "a client"}}
+        hook = os.path.join(os.path.dirname(TOOL), "adapters", "claude-code", "gate-hook.py")
+        p = subprocess.run(
+            [sys.executable, hook],
+            input=json.dumps(call),
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, BDLC_DIR=self.d, BDLC_SEAT=seat, BDLC_HOOK_MAP=path, BDLC_TEST="1"),
+        )
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertTrue(self.act("tool_remove", name="accounts")["ok"])
+        self.assertEqual(self.state()["tools"], [])
+        self.assertEqual(bdlc_load(self.config)["folders"][os.path.realpath(self.d)]["tools"], {})
 
     def test_words_go_only_to_a_declared_place_and_never_in_plain_text_to_another_host(self):
         self.set_up()
@@ -462,21 +619,19 @@ class Desk(Base):
             "http://10.0.0.5:8080/v1",
             "ftp://127.0.0.1/v1",
             "http://127.0.0.1.example.com/v1",
+            "https://user:pw@example.com/v1",
         ):
-            self.assertFalse(self.act("connect", label=PLACE, base_url=url, model="m1")["ok"], url)
-        self.assertFalse(
-            self.act("connect", label=PLACE, base_url="https://user:pw@example.com/v1", model="m1")["ok"]
-        )
+            self.assertFalse(self.act("connect", label=PLACE, base_url=url)["ok"], url)
         self.assertIn(
             "not a place your boundaries name",
-            self.act("connect", label="elsewhere", base_url=self.model_url, model="m1")["why"],
+            self.act("connect", label="elsewhere", base_url=self.model_url)["why"],
         )
         Model.seen.clear()
         # A connection written into the machine's file by hand, for a place the business never declared.
         held = bdlc_load(self.config)
-        folder = next(iter(held["folders"]))
-        held["folders"][folder]["elsewhere"] = {"base_url": self.model_url, "model": "m1"}
-        held["folders"][folder]["remote"] = {"base_url": "http://example.com/v1", "model": "m1"}
+        places = held["folders"][os.path.realpath(self.d)]["places"]
+        places["elsewhere"] = {"base_url": self.model_url, "models": ["m1"]}
+        places["remote"] = {"base_url": "http://example.com/v1", "models": ["m1"]}
         with open(self.config, "w") as f:
             json.dump(held, f)
         self.assertIn("not a place your boundaries name", self.chat("hello", place="elsewhere")[0]["why"])
@@ -492,7 +647,7 @@ class Desk(Base):
         self.assertIn("client-confidential", self.chat("hello")[0]["why"])
         self.assertEqual(Model.seen, [])
         self.assertTrue(self.act("disconnect", label="elsewhere")["ok"])
-        self.assertNotIn("elsewhere", bdlc_load(self.config)["folders"][folder])
+        self.assertNotIn("elsewhere", bdlc_load(self.config)["folders"][os.path.realpath(self.d)]["places"])
 
 
 if __name__ == "__main__":

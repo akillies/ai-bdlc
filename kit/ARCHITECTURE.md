@@ -69,8 +69,11 @@ The MCP server, the adapters and the desk (`bdlc.py desk`, a page served on this
 | `week` | The week of a briefcase: draft, close and open; a role's week rolled up by work; the monthly check | §11.1 |
 | `engineering` | The handover to and from engineering | §13, [bridge](../spec/ai-sdlc-bridge.md) |
 | `signing` | Signed acts, where a folder requires them: the public keys people sign with, the signature each act and each entry carries, made and checked by `ssh-keygen`, and `verify` | §9 |
-| `terminal` | The desk's assistant: this machine's connections to the places the boundaries declare, kept outside the folder; what the assistant is told; the one action it may propose | §10.1 |
+| `deskkeys` | What the desk keeps about this machine, outside every business folder: its settings file, and keys in the operating system's credential store or a file only this account reads | |
+| `terminal` | The desk's assistant: how this machine reaches the places the boundaries declare, the table of wire protocols, what the assistant is told, and the one action it may propose | §10.1 |
 | `deskfields` | What the desk accepts from its page: each field of an action, checked before a command is built | |
+| `desktools` | The desk's own actions, which change nothing in a business folder; the MCP servers a business connects, entered in the register; the harness files written for a seat | §6 |
+| `deskstate` | What the desk's page shows: the folder and its record at the moment of asking | |
 | `desk` | A desktop served on this machine for setup and the daily loop: the closed table of actions, each run as a command line in its own process, and the state the page shows | |
 | `cli` | Assembles the command line from each module and each layer | |
 

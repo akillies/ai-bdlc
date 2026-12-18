@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What the desk's page shows: the folder and its record as they stand at the moment of asking, with
+this machine's connections, keys and tools beside them. Nothing here is kept between two requests."""
+
+import json
+import os
+
+from .adoption import conformance, stage
+from .approvals import risk_line, waited
+from .base import clean, load, people, policy, seat_text, seats
+from .deskfields import line_packs
+from .deskkeys import desk_config_path, desk_settings
+from .desktools import desk_key_list, desk_store_note, desk_tools
+from .documents import compass_gaps
+from .gate import acting_for, open_asks
+from .learning import waiting
+from .record import pending, read_record, stopped_seats
+from .rights import waiting_on
+from .terminal import PROTOCOLS, desk_connections, place_refusal
+
+DESK_LEVELS = {0: "not yet conforming", 1: "Compass", 2: "Record", 3: "Governed", 4: "Compounding"}
+
+
+def is_folder(d):
+    return any(os.path.exists(os.path.join(d, f)) for f in ("bdlc.json", "COMPASS.json"))
+
+
+def _waiting(d, rec, me):
+    """What waits for this person, by the same reading as `brief`. What a seat wrote is marked as such."""
+    for_ = acting_for(rec, me)
+
+    def asked(e):
+        req = e["request"]
+        return {
+            "id": e["id"],
+            "seat": e["seat"],
+            "category": e["category"],
+            "waited": waited(e),
+            "summary": seat_text(req.get("summary", ""), 200),
+            "detail": seat_text(req["detail"], 4000) if req.get("detail") else "",
+            "risk": risk_line(req),
+            "leads": e.get("decision") == "person_leads",
+            "held": bool(e.get("held")),
+            "approver": e.get("approver"),
+        }
+
+    mine = sorted((e for e in pending(rec) if e.get("approver") in for_), key=lambda e: e["ts"])
+    asks = sorted((e for e in open_asks(rec) if e["to"] in for_), key=lambda e: e["ts"])
+    out = {
+        "approvals": [asked(e) for e in mine],
+        "agreements": [asked(e) for e in waiting_on(d, rec, for_, policy(d)["approval_valid_hours"])],
+        "questions": [
+            {
+                "id": e["id"],
+                "seat": e["seat"],
+                "waited": waited(e),
+                "question": seat_text(e["question"]),
+                "recommendation": seat_text(e["recommendation"]),
+                "if_no_answer": seat_text(e["if_no_answer"], 300),
+            }
+            for e in asks
+        ],
+        "lessons": [
+            {
+                "id": e["id"],
+                "seat": clean(e.get("seat") or "no seat", 40),
+                "text": seat_text(e["text"])
+                if str(e.get("by") or "").startswith("seat:")
+                else clean(e["text"], 600),
+            }
+            for e in waiting(d, rec, for_)
+        ],
+        "hours": policy(d)["approval_valid_hours"],
+    }
+    out["count"] = sum(len(out[k]) for k in ("approvals", "agreements", "questions", "lessons"))
+    return out
+
+
+def _folder(d, me):
+    rec, names = read_record(d), people(d)
+    rm = load(os.path.join(d, "roles", "role-map.json"))
+    comp, bnd = load(os.path.join(d, "COMPASS.json")), load(os.path.join(d, "BOUNDARIES.json"))
+    pri = load(os.path.join(d, "PRIORITIES.json"))
+    level, missing = conformance(d)
+    halted, rules = stopped_seats(rec), bnd.get("inference") if isinstance(bnd.get("inference"), dict) else {}
+    kinds = {}
+    for e in rec:
+        kinds[e["type"]] = kinds.get(e["type"], 0) + 1
+    return {
+        "name": rec[0].get("name") if rec and rec[0]["type"] == "init" else "",
+        "listed": me in names,
+        "decider": rm.get("decider", ""),
+        "signed_acts": policy(d).get("signed_acts") is True,
+        "compass": {
+            "why": comp["why_we_exist"].get("text", ""),
+            "who": comp["who_we_serve_best"].get("traits", []),
+            "offer": [o.get("name", "") for o in comp["what_we_offer"].get("offers", [])],
+            "wont": comp["what_we_will_not_do"].get("items", []),
+            "bets": [
+                [b.get("bet", ""), b.get("kill_criterion", "")] for b in comp["where_we_are_heading"]["bets"]
+            ],
+            "money_measure": comp["how_we_know"].get("money_measure", ""),
+            "trust_measure": comp["how_we_know"].get("trust_measure", ""),
+            "gaps": compass_gaps(comp),
+            "approved_by": comp["approval"].get("approved_by", ""),
+            "approved_on": comp["approval"].get("approved_on", ""),
+        },
+        "people": [{"name": p["name"], "title": p.get("title", "")} for p in rm["people"]],
+        "roles": [
+            {"id": r["id"], "function": r.get("function", ""), "held_by": r["held_by"]} for r in rm["roles"]
+        ],
+        "places": rules.get("places") or {},
+        "classes": rules.get("classes") or {},
+        # Each declared place: whether the boundaries allow a conversation there, and how this machine
+        # reaches it. A connection names its key by label. No key is ever part of this.
+        "refused": {k: place_refusal(d, k) for k in rules.get("places") or {} if place_refusal(d, k)},
+        "connections": {
+            k: {
+                "base_url": v.get("base_url", ""),
+                "protocol": v.get("protocol", "openai-chat"),
+                "models": [m for m in v.get("models") or [] if isinstance(m, str)],
+                "key": v.get("key", ""),
+            }
+            for k, v in desk_connections(d).items()
+        },
+        "protocols": {k: v["title"] for k, v in PROTOCOLS.items()},
+        "keys": desk_key_list(d),
+        "key_store": desk_store_note(),
+        "tools": desk_tools(d),
+        "needle": desk_settings(d).get("needle", True) is not False,
+        "seats": [
+            {
+                "id": s["id"],
+                "role": s["role"],
+                "accountable": s["accountable_person"],
+                "stopped": bool(s.get("stopped")) or s["id"] in halted,
+                "runs_in": s["model"].get("runs_in", ""),
+                "categories": {c: v["level"] for c, v in s["categories"].items()},
+            }
+            for s in seats(d)
+        ],
+        "boundaries": {
+            "approved_by": bnd["approval"].get("approved_by", ""),
+            "text": json.dumps({k: v for k, v in bnd.items() if k != "approval"}, indent=2),
+        },
+        "priorities": {
+            "items": [clean(i.get("title", i.get("id", "")), 200) for i in pri.get("items", [])],
+            "reviewed_by": pri.get("reviewed_by", ""),
+            "reviewed_on": pri.get("reviewed_on", ""),
+        },
+        "conformance": {
+            "level": level,
+            "name": DESK_LEVELS[level],
+            "stage": stage(d, rec),
+            "missing": {str(n): missing.get(n, []) for n in (0, 1, 2, 3, 4)},
+        },
+        "brief": _waiting(d, rec, me) if me in names else {"count": 0},
+        "record": {"count": len(rec), "kinds": kinds, "entries": rec[::-1][:200]},
+    }
+
+
+def desk_state(d, me):
+    """Everything the page shows, read from the folder and the record at the moment of asking."""
+    out = {
+        "person": me,
+        "dir": d,
+        "exists": is_folder(d),
+        "packs": line_packs(),
+        "config": desk_config_path(),
+    }
+    if not out["exists"]:
+        return out
+    try:
+        out.update(_folder(d, me))
+    except (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError) as e:
+        out["fault"] = (
+            "A file in this folder is not in the form the kit expects "
+            f"({type(e).__name__}: {e}). Open Check, then correct what it reports."
+        )
+    except SystemExit:  # the kit refused to read the record; its own sentence went to the terminal
+        out["fault"] = (
+            "The kit could not read this folder's record. Ask whoever runs the kit for you to run verify."
+        )
+    return out

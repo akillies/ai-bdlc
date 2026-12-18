@@ -65,7 +65,7 @@ inset -1px -1px #808080,inset -2px -2px #808080,inset 0 0 0 4px #c0c0c0,inset 0 
 .btn.halt{background:#800000;color:#fff;box-shadow:inset 1px 1px #ff0000,inset 2px 2px #ff0000,
 inset -1px -1px #000,inset -2px -2px #000}
 .btn.halt:focus-visible{outline:1px dotted #fff}
-input[type=text],input[type=number],textarea,select{font:13px/1.35 "MS Sans Serif",Arial,Helvetica,sans-serif;color:#000;background:#fff;width:100%;padding:3px 4px;border-radius:0;
+input[type=text],input[type=password],input[type=number],textarea,select{font:13px/1.35 "MS Sans Serif",Arial,Helvetica,sans-serif;color:#000;background:#fff;width:100%;padding:3px 4px;border-radius:0;
 border:1px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #000}
 textarea{resize:vertical;min-height:58px}
 input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #000;outline-offset:1px}
@@ -99,6 +99,16 @@ text-align:left;font-weight:bold;position:sticky;top:0}
 td{border:1px solid #808080;padding:3px 6px;vertical-align:top}
 tr.sel td{background:#000080;color:#fff}
 tr[tabindex]:focus-visible{outline:1px dotted #000;outline-offset:-2px}
+
+/* Tabs, as the later dialogs of the period drew them */
+.tabs{display:flex;gap:2px;padding:0 6px;border-bottom:1px solid #000}
+.tabs button{font:inherit;color:#000;background:#c0c0c0;border:1px solid #000;border-bottom:0;border-radius:0;
+padding:3px 14px;margin-top:3px;box-shadow:inset 1px 1px #fff,inset -1px 0 #808080}
+.tabs button.on{background:#fff;margin-top:0;padding-bottom:6px;position:relative;top:1px}
+.tabs button:focus-visible{outline:1px dotted #000;outline-offset:-4px}
+.pane{padding-top:8px}
+.pickers{display:flex;gap:4px}
+.pickers select{width:auto;max-width:220px}
 
 /* Program Manager */
 .body.workspace{display:grid;grid-template-columns:1.25fr 1fr;gap:10px;padding:10px;

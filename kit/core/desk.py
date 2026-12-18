@@ -17,25 +17,12 @@ import subprocess
 import sys
 import urllib.parse
 
-from .adoption import conformance, stage
-from .approvals import risk_line, waited
-from .base import KIT, clean, fail, load, people, policy, seat_text, seats
-from .deskfields import DeskRefusal, desk_checked, desk_fields, line_packs
-from .documents import compass_gaps
-from .gate import acting_for, open_asks
-from .learning import waiting
+from .base import KIT, fail, people
+from .deskfields import DeskRefusal, desk_checked, desk_fields
+from .deskstate import desk_state, is_folder
+from .desktools import desk_harness, desk_local, tool_argv, tool_dropped, tool_kept
 from .levers import levers_html, state
-from .record import pending, read_record, stopped_seats
-from .rights import waiting_on
-from .terminal import (
-    desk_complete,
-    desk_config_path,
-    desk_connect,
-    desk_connections,
-    desk_prompt,
-    desk_proposal,
-    place_refusal,
-)
+from .terminal import PROTOCOLS, desk_complete, desk_connections, desk_prompt, desk_proposal, place_refusal
 
 DESK_TOOL = os.path.join(KIT, "bdlc.py")
 DESK_PAGES = os.path.join(KIT, "desk")
@@ -49,12 +36,7 @@ DESK_CSP = (
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 LEVERS_CSP = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'"
-DESK_LEVELS = {0: "not yet conforming", 1: "Compass", 2: "Record", 3: "Governed", 4: "Compounding"}
 DESK_MAX_BODY = 262144
-
-
-def is_folder(d):
-    return any(os.path.exists(os.path.join(d, f)) for f in ("bdlc.json", "COMPASS.json"))
 
 
 def _opt(f, *names):
@@ -187,18 +169,56 @@ DESK_ACTIONS = {
     "stop": (_SEAT_OR_ALL, _stop(False), False, "Stop one seat, or all of them, at once"),
     "resume": (_SEAT_OR_ALL, _stop(True), False, "Let a stopped seat run again"),
     "connect": (
-        {
-            "label": ("place", True),
-            "base_url": ("url", True),
-            "model": ("model", True),
-            "key_env": ("env", False),
-        },
+        {"label": ("place", True), "base_url": ("url", True), "key": ("key", False)}
+        | {"protocol": (tuple(PROTOCOLS), False)},
         None,
         False,
         "Save how this computer reaches a place. It is kept apart from your business folder",
     ),
     "disconnect": ({"label": ("place", True)}, None, False, "Remove how this computer reaches a place"),
-    "test": ({"label": ("place", True)}, None, False, "Send one small request to a place and report back"),
+    "find_models": ({"label": ("place", True)}, None, False, "Ask a place which models it offers"),
+    "models": (
+        {"label": ("place", True), "models": ("models", False)},
+        None,
+        False,
+        "Choose which models a place offers here",
+    ),
+    "test": (
+        {"label": ("place", True), "model": ("model", False)},
+        None,
+        False,
+        "Send one small request to a place and report back",
+    ),
+    "key_save": (
+        {"label": ("key", True), "secret": ("secret", False), "env": ("env", False)}
+        | {"store": (("keychain", "secret-tool", "file", "env"), False)},
+        None,
+        False,
+        "Keep a key on this computer, apart from your business folder",
+    ),
+    "key_remove": ({"label": ("key", True)}, None, False, "Remove a key from this computer"),
+    "tool_add": (
+        {"name": ("place", True), "title": _N, "touches": ("what", True), "outside": ("flag", False)}
+        | {
+            "owner": _N,
+            "seats": ("ids", False),
+            "command": _L,
+            "url": ("url", False),
+            "env": ("envs", False),
+        },
+        tool_argv,
+        False,
+        "Enter a tool in the register of what your business depends on, with the person who answers for it",
+        tool_kept,
+    ),
+    "tool_remove": (
+        {"name": ("place", True)},
+        lambda f, me: ["owns", "remove", f"--id=mcp-{f['name']}", f"--by={me}"],
+        False,
+        "Take a tool out of the register",
+        tool_dropped,
+    ),
+    "needle": ({"show": (("yes", "no"), True)}, None, False, "Show or hide the helper on the desktop"),
 }
 
 
@@ -224,25 +244,6 @@ def run_kit(d, argv, timeout=120):
     return p.returncode, out
 
 
-def _local(d, action, f):
-    """The three actions the desk carries out itself. None of them writes to the business folder."""
-    if place_refusal(d, f["label"]) and action != "disconnect":
-        raise DeskRefusal(place_refusal(d, f["label"]))
-    if action == "test":
-        conn = desk_connections(d).get(f["label"]) or _refuse(
-            f"This computer has no connection for '{f['label']}' yet. Add one in Compute."
-        )
-        ok, text = desk_complete(conn, [{"role": "user", "content": "Reply with the one word: ready"}], 8, 30)
-        said = " ".join(text.split())[:200]
-        return {"ok": ok, "output": f"The place answered: {said}" if ok else "It did not work. " + said}
-    conn = {k: f[k] for k in ("base_url", "model", "key_env") if k in f} if action == "connect" else None
-    refusal = desk_connect(d, f["label"], conn)
-    if refusal:
-        raise DeskRefusal(refusal)
-    done = "saved in" if conn else "removed from"
-    return {"ok": True, "output": f"The connection for '{f['label']}' was {done} {desk_config_path()}."}
-
-
 def _refuse(why):
     raise DeskRefusal(why)
 
@@ -252,11 +253,11 @@ def desk_act(d, me, body, preview=False):
     action = body.get("action") if isinstance(body, dict) else None
     if not isinstance(action, str) or action not in DESK_ACTIONS:
         raise DeskRefusal("That is not an action the desk carries out.")
-    spec, build, offered, says = DESK_ACTIONS[action]
+    spec, build, offered, says, *after = DESK_ACTIONS[action]
     if body.get("origin") == "assistant" and not offered:
         raise DeskRefusal(
-            f"The assistant may not suggest `{action}`. Approving and signing stay with you, and so do seats, compute "
-            "and levers. You do those yourself in Brief, in Setup or in the Control Panel."
+            f"The assistant may not suggest `{action}`. Approving and signing stay with you, and so do "
+            "seats, keys, compute and levers. You do those yourself in Brief, in Setup or in the Control Panel."
         )
     if (action == "init") == is_folder(d):
         raise DeskRefusal(
@@ -266,160 +267,15 @@ def desk_act(d, me, body, preview=False):
         )
     f = desk_fields(spec, body.get("fields") or {})
     if build is None:
-        return {"ok": True, "command": None, "says": says} if preview else _local(d, action, f)
+        return {"ok": True, "command": None, "says": says} if preview else desk_local(d, action, f)
     argv = build(f, me)
     shown = shlex.join(["python3", "kit/bdlc.py", argv[0], d, *argv[1:]])
     if preview:
         return {"ok": True, "command": shown, "says": says, "action": action, "fields": f}
     code, out = run_kit(d, argv)
+    if code == 0 and after:  # the folder has it; now what this machine keeps beside it
+        out += "".join("\n" + x for x in [after[0](d, f)] if x)
     return {"ok": code == 0, "code": code, "command": shown, "output": out}
-
-
-def _waiting(d, rec, me):
-    """What waits for this person, by the same reading as `brief`. What a seat wrote is marked as such."""
-    for_ = acting_for(rec, me)
-
-    def asked(e):
-        req = e["request"]
-        return {
-            "id": e["id"],
-            "seat": e["seat"],
-            "category": e["category"],
-            "waited": waited(e),
-            "summary": seat_text(req.get("summary", ""), 200),
-            "detail": seat_text(req["detail"], 4000) if req.get("detail") else "",
-            "risk": risk_line(req),
-            "leads": e.get("decision") == "person_leads",
-            "held": bool(e.get("held")),
-            "approver": e.get("approver"),
-        }
-
-    mine = sorted((e for e in pending(rec) if e.get("approver") in for_), key=lambda e: e["ts"])
-    asks = sorted((e for e in open_asks(rec) if e["to"] in for_), key=lambda e: e["ts"])
-    out = {
-        "approvals": [asked(e) for e in mine],
-        "agreements": [asked(e) for e in waiting_on(d, rec, for_, policy(d)["approval_valid_hours"])],
-        "questions": [
-            {
-                "id": e["id"],
-                "seat": e["seat"],
-                "waited": waited(e),
-                "question": seat_text(e["question"]),
-                "recommendation": seat_text(e["recommendation"]),
-                "if_no_answer": seat_text(e["if_no_answer"], 300),
-            }
-            for e in asks
-        ],
-        "lessons": [
-            {
-                "id": e["id"],
-                "seat": clean(e.get("seat") or "no seat", 40),
-                "text": seat_text(e["text"])
-                if str(e.get("by") or "").startswith("seat:")
-                else clean(e["text"], 600),
-            }
-            for e in waiting(d, rec, for_)
-        ],
-        "hours": policy(d)["approval_valid_hours"],
-    }
-    out["count"] = sum(len(out[k]) for k in ("approvals", "agreements", "questions", "lessons"))
-    return out
-
-
-def _folder(d, me):
-    rec, names = read_record(d), people(d)
-    rm = load(os.path.join(d, "roles", "role-map.json"))
-    comp, bnd = load(os.path.join(d, "COMPASS.json")), load(os.path.join(d, "BOUNDARIES.json"))
-    pri = load(os.path.join(d, "PRIORITIES.json"))
-    level, missing = conformance(d)
-    halted, rules = stopped_seats(rec), bnd.get("inference") if isinstance(bnd.get("inference"), dict) else {}
-    kinds = {}
-    for e in rec:
-        kinds[e["type"]] = kinds.get(e["type"], 0) + 1
-    return {
-        "name": rec[0].get("name") if rec and rec[0]["type"] == "init" else "",
-        "listed": me in names,
-        "decider": rm.get("decider", ""),
-        "signed_acts": policy(d).get("signed_acts") is True,
-        "compass": {
-            "why": comp["why_we_exist"].get("text", ""),
-            "who": comp["who_we_serve_best"].get("traits", []),
-            "offer": [o.get("name", "") for o in comp["what_we_offer"].get("offers", [])],
-            "wont": comp["what_we_will_not_do"].get("items", []),
-            "bets": [
-                [b.get("bet", ""), b.get("kill_criterion", "")] for b in comp["where_we_are_heading"]["bets"]
-            ],
-            "money_measure": comp["how_we_know"].get("money_measure", ""),
-            "trust_measure": comp["how_we_know"].get("trust_measure", ""),
-            "gaps": compass_gaps(comp),
-            "approved_by": comp["approval"].get("approved_by", ""),
-            "approved_on": comp["approval"].get("approved_on", ""),
-        },
-        "people": [{"name": p["name"], "title": p.get("title", "")} for p in rm["people"]],
-        "roles": [
-            {"id": r["id"], "function": r.get("function", ""), "held_by": r["held_by"]} for r in rm["roles"]
-        ],
-        "places": rules.get("places") or {},
-        "classes": rules.get("classes") or {},
-        "connections": {
-            k: {**{x: v.get(x, "") for x in ("base_url", "model", "key_env")}}
-            | {"key_set": bool(v.get("key_env") and os.environ.get(v["key_env"]))}
-            for k, v in desk_connections(d).items()
-        },
-        "seats": [
-            {
-                "id": s["id"],
-                "role": s["role"],
-                "accountable": s["accountable_person"],
-                "stopped": bool(s.get("stopped")) or s["id"] in halted,
-                "runs_in": s["model"].get("runs_in", ""),
-                "categories": {c: v["level"] for c, v in s["categories"].items()},
-            }
-            for s in seats(d)
-        ],
-        "boundaries": {
-            "approved_by": bnd["approval"].get("approved_by", ""),
-            "text": json.dumps({k: v for k, v in bnd.items() if k != "approval"}, indent=2),
-        },
-        "priorities": {
-            "items": [clean(i.get("title", i.get("id", "")), 200) for i in pri.get("items", [])],
-            "reviewed_by": pri.get("reviewed_by", ""),
-            "reviewed_on": pri.get("reviewed_on", ""),
-        },
-        "conformance": {
-            "level": level,
-            "name": DESK_LEVELS[level],
-            "stage": stage(d, rec),
-            "missing": {str(n): missing.get(n, []) for n in (0, 1, 2, 3, 4)},
-        },
-        "brief": _waiting(d, rec, me) if me in names else {"count": 0},
-        "record": {"count": len(rec), "kinds": kinds, "entries": rec[::-1][:200]},
-    }
-
-
-def desk_state(d, me):
-    """Everything the page shows, read from the folder and the record at the moment of asking."""
-    out = {
-        "person": me,
-        "dir": d,
-        "exists": is_folder(d),
-        "packs": line_packs(),
-        "config": desk_config_path(),
-    }
-    if not out["exists"]:
-        return out
-    try:
-        out.update(_folder(d, me))
-    except (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError) as e:
-        out["fault"] = (
-            "A file in this folder is not in the form the kit expects "
-            f"({type(e).__name__}: {e}). Open Check, then correct what it reports."
-        )
-    except SystemExit:  # the kit refused to read the record; its own sentence went to the terminal
-        out["fault"] = (
-            "The kit could not read this folder's record. Ask whoever runs the kit for you to run verify."
-        )
-    return out
 
 
 def desk_chat(d, me, body):
@@ -427,15 +283,18 @@ def desk_chat(d, me, body):
     told, checks where the words go before they leave, and checks anything the model proposes."""
     if not is_folder(d):
         raise DeskRefusal(
-            "Set up your business first, in Setup. Then name where AI models may run, in Compute."
+            "Set up your business first, in Setup. Then name where AI models may run, in Connections."
         )
     label = desk_checked("place", "place", body.get("place"))
     refusal = place_refusal(d, label)
     if refusal:
         raise DeskRefusal(refusal)
     conn = desk_connections(d).get(label) or _refuse(
-        f"This computer has no connection for '{label}' yet. Add one in Compute."
+        f"This computer has no connection for '{label}' yet. Add one in Connections."
     )
+    model = body.get("model") or next(iter(conn.get("models") or []), "")
+    if model not in (conn.get("models") or []):
+        raise DeskRefusal(f"'{label}' does not offer that model here. Choose its models in Connections.")
     said = body.get("messages")
     if not isinstance(said, list) or not 0 < len(said) <= 60:
         raise DeskRefusal("This conversation has grown too long to send. Start a new conversation.")
@@ -454,18 +313,20 @@ def desk_chat(d, me, body):
     offered = [
         f"- {name}: {says}. Fields: "
         + (", ".join(f"{k}{' (needed)' if need else ''}" for k, (_, need) in spec.items()) or "none")
-        for name, (spec, _, may, says) in DESK_ACTIONS.items()
+        for name, (spec, _, may, says, *_rest) in DESK_ACTIONS.items()
         if may
     ]
     seen = "\n\n".join(
         f"$ bdlc.py {' '.join(argv)}\n{run_kit(d, argv)[1]}"
         for argv in (["conformance"], ["validate"], ["brief", f"--person={me}"])
     )
-    ok, text = desk_complete(conn, [{"role": "system", "content": desk_prompt(me, offered, seen)}, *turns])
+    ok, text = desk_complete(
+        conn, model, [{"role": "system", "content": desk_prompt(me, offered, seen)}, *turns]
+    )
     if not ok:
         raise DeskRefusal(text)
     reply, proposal, fault = desk_proposal(text)
-    out = {"ok": True, "reply": reply, "sent_to": label}
+    out = {"ok": True, "reply": reply, "sent_to": label, "model": model}
     if proposal:
         try:
             out["proposal"] = desk_act(d, me, {**proposal, "origin": "assistant"}, preview=True)
@@ -522,6 +383,14 @@ class DeskDoor(http.server.BaseHTTPRequestHandler):
                     "Open the address the desk printed when it started. It ends with a token this page needs.",
                 )
             return self.answer(200, desk_state(self.d, self.me))
+        if url.path == "/api/harness":
+            if not self.holds(self.headers.get("X-Desk-Token")):
+                return self.refuse(403, "Open the address the desk printed when it started.")
+            seat = (urllib.parse.parse_qs(url.query).get("seat") or [""])[0]
+            try:
+                return self.answer(200, {"ok": True, **desk_harness(self.d, seat)})
+            except DeskRefusal as e:
+                return self.answer(200, {"ok": False, "why": str(e)})
         if url.path not in ("/", "/levers"):
             return self.refuse(404, "There is nothing at that address.")
         if not self.holds(asked):
