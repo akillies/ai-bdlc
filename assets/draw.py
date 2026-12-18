@@ -152,7 +152,7 @@ def tiers():
         with open(os.path.join(CORE, name), encoding="utf-8") as f:
             tree = ast.parse(f.read())
         found = set()
-        for node in ast.walk(tree):
+        for node in tree.body:  # imports at the top of the module, as the kit's own test reads them
             if isinstance(node, ast.ImportFrom) and node.level == 1:
                 found.update([node.module] if node.module else [a.name for a in node.names])
         imports[name[:-3]] = found
