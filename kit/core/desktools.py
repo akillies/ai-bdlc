@@ -2,14 +2,14 @@
 """The desk's own actions, which change nothing in a business folder, and the tools a business connects.
 
 A tool here is an MCP server a seat may use. That the business depends on it, who answers for it, what
-it touches and which seats may use it are kept in the register of what the business depends on, through
-the `owns` command. How this machine starts or reaches the server is kept with the machine's settings.
-From the two the desk writes, for one seat, the files a harness needs. The hook map it writes allows
-nothing: every tool of every connected server is refused until a person writes a rule for it."""
+it touches, whether it reaches outside the business and which seats may use it are fields of its entry
+in the register of what the business depends on, written through the `owns` command. How this machine
+starts or reaches the server is kept with the machine's settings. From the two the desk writes, for one
+seat, the files a harness needs. The hook map it writes allows nothing: every tool of every connected
+server is refused until a person writes a rule for it."""
 
 import json
 import os
-import re
 import shlex
 
 from .base import KIT, load, seats
@@ -27,26 +27,16 @@ from .deskkeys import (
 )
 from .terminal import desk_complete, desk_connect, desk_connections, desk_models, place_refusal
 
-TOOL_NOTE = re.compile(r"MCP server\. Touches: (.*)\. Reaches outside the business: (yes|no)\. Seats: (.*)\.")
-
-
-def tool_note(f):
-    """What the register keeps about a tool, in one line a person can read and the desk can read back."""
-    return (
-        f"MCP server. Touches: {f['touches'].rstrip('.')}. Reaches outside the business: "
-        f"{'yes' if f.get('outside') else 'no'}. Seats: {', '.join(f.get('seats') or []) or 'none yet'}."
-    )
-
 
 def desk_tools(d):
-    """The tools the register lists, each with how this machine reaches it where that is known."""
+    """The tools the register lists, each with how this machine reaches it where that is known. A tool
+    is an entry of the kind `system` whose id begins `mcp-`."""
     path = os.path.join(d, "REGISTER.json")
     here = desk_settings(d).get("tools")
     here = here if isinstance(here, dict) else {}
     out = []
     for x in load(path)["entries"] if os.path.exists(path) else []:
-        read = TOOL_NOTE.fullmatch(x.get("note") or "")
-        if x.get("kind") != "system" or not x["id"].startswith("mcp-") or not read:
+        if x.get("kind") != "system" or not x["id"].startswith("mcp-"):
             continue
         name = x["id"][4:]
         how = here.get(name) if isinstance(here.get(name), dict) else {}
@@ -55,9 +45,9 @@ def desk_tools(d):
                 "name": name,
                 "title": x["name"],
                 "owner": x["owner"],
-                "touches": read.group(1),
-                "outside": read.group(2) == "yes",
-                "seats": [s for s in read.group(3).split(", ") if s != "none yet"],
+                "touches": x.get("touches", ""),
+                "outside": x.get("outside") is True,
+                "seats": list(x.get("seats") or []),
                 "command": how.get("command") or [],
                 "url": how.get("url") or "",
                 "env": how.get("env") or [],
@@ -67,7 +57,7 @@ def desk_tools(d):
 
 
 def tool_argv(f, me):
-    """The `owns` command that enters a tool in the register."""
+    """The `owns` command that enters a tool in the register, with what it touches and who may use it."""
     if ("command" in f) == ("url" in f):
         raise DeskRefusal("Say how the tool is reached. Give a command, or give a web address.")
     return [
@@ -77,9 +67,22 @@ def tool_argv(f, me):
         f"--id=mcp-{f['name']}",
         f"--name={f.get('title') or f['name']}",
         f"--owner={f.get('owner') or me}",
-        f"--note={tool_note(f)}",
+        f"--touches={f['touches']}",
+        f"--outside={'yes' if f.get('outside') else 'no'}",
+        *[f"--seat={s}" for s in f.get("seats") or []],
         f"--by={me}",
     ]
+
+
+def tool_change_argv(f, me):
+    """The `owns` command that changes what the register says of a tool, leaving the entry in place."""
+    if "seats" in f and "no_seats" in f:
+        raise DeskRefusal("Name the seats that may use it, or say that none may. One of the two.")
+    said = [f"--{k}={f[k]}" for k in ("owner", "touches", "outside") if k in f]
+    said += [f"--seat={s}" for s in f.get("seats") or []] + (["--seat="] if "no_seats" in f else [])
+    if not said:
+        raise DeskRefusal("Nothing was changed. Change at least one thing.")
+    return ["owns", "change", f"--id=mcp-{f['name']}", *said, f"--by={me}"]
 
 
 def tool_kept(d, f):

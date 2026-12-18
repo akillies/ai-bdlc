@@ -47,7 +47,7 @@
     "budget_alert": "A seat has used four fifths of its day's token budget; its accountable person is named",
     "erased": "The decider removed the text of an earlier entry; carries the entry, the fields and the reason. An entry with text removed and no such entry after it does not verify",
     "attestation": "A named person attested to a duty or practice",
-    "register_changed": "An entry in the ownership register was added or removed",
+    "register_changed": "An entry in the ownership register was added, changed or removed",
     "gate": "A seat asked to act; carries the request, its content hash and the decision",
     "review": "A person reviewed a seat's work or decided a waiting item",
     "release": "A held item was released after a demotion",

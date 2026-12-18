@@ -17,7 +17,7 @@ import threading
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_bdlc import OWNER, TOOL, Base, bdlc_load  # noqa: E402
+from test_bdlc import OWNER, SEAT, TOOL, Base, bdlc_load  # noqa: E402
 
 KEY = "sk-test-0123456789-never-shown"
 PLACE = "on-this-machine"
@@ -165,6 +165,15 @@ class Desk(Base):
         self.assertEqual(status, 200)
         self.assertIn("desk.js", page)
         self.assertNotIn(self.token, page)
+        for path in (
+            "/DESIGN.md",
+            "/PRODUCT.md",
+            "/desk/DESIGN.md",
+            "/index.html",
+            "/../bdlc.py",
+            "/desk.py",
+        ):
+            self.assertEqual(self.ask(path + "?t=" + self.token)[0], 404, path)  # three files and no more
         for path in ("/", "/?t=", "/?t=wrong", "/levers", "/levers?t=wrong"):
             self.assertEqual(self.ask(path, token=False)[0], 403, path)
         self.assertEqual(self.ask("/api/state", token=False)[0], 403)
@@ -562,7 +571,10 @@ class Desk(Base):
         self.assertIn(f"owns {self.d} add --kind=system --id=mcp-accounts", added["command"])
         entry = bdlc_load(os.path.join(self.d, "REGISTER.json"))["entries"][0]
         self.assertEqual((entry["id"], entry["kind"], entry["owner"]), ("mcp-accounts", "system", OWNER))
-        self.assertIn("Reaches outside the business: yes. Seats: leadership-seat.", entry["note"])
+        self.assertEqual(
+            (entry["touches"], entry["outside"], entry["seats"]), ("Reads and writes invoices.", True, [seat])
+        )
+        self.assertNotIn("note", entry)
         last = self.read_record()[-1]
         self.assertEqual(
             (last["type"], last["entry"], last["by"]), ("register_changed", "mcp-accounts", OWNER)
@@ -609,6 +621,21 @@ class Desk(Base):
             env=dict(os.environ, BDLC_DIR=self.d, BDLC_SEAT=seat, BDLC_HOOK_MAP=path, BDLC_TEST="1"),
         )
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        # What the register says of it is changed in place, and the entry stays.
+        self.assertFalse(self.act("tool_change", name="accounts")["ok"])
+        self.assertFalse(self.act("tool_change", name="accounts", seats=["no-such-seat"])["ok"])
+        self.assertFalse(self.act("tool_change", origin="assistant", name="accounts", no_seats=True)["ok"])
+        changed = self.act(
+            "tool_change", name="accounts", no_seats=True, outside="no", touches="Reads invoices."
+        )
+        self.assertTrue(changed["ok"], changed)
+        now = self.state()["tools"][0]
+        self.assertEqual((now["seats"], now["outside"], now["touches"]), ([], False, "Reads invoices."))
+        self.assertEqual(now["command"], ["accounts-mcp", "--read-only"])
+        self.assertNotIn(
+            "accounts", json.loads(json.loads(self.ask(f"/api/harness?seat={seat}")[1])["mcp"])["mcpServers"]
+        )
+        self.assertEqual(self.read_record()[-1]["action"], "change")
         self.assertTrue(self.act("tool_remove", name="accounts")["ok"])
         self.assertEqual(self.state()["tools"], [])
         self.assertEqual(bdlc_load(self.config)["folders"][os.path.realpath(self.d)]["tools"], {})
@@ -676,6 +703,9 @@ class Desk(Base):
         self.act("models", label=PLACE, models=["m1"])
         self.assertIn("1 seat has not said which place it runs in", self.state()["next"]["says"])
         self.act("runs_in", seat="leadership-seat", place=PLACE)
+        step = self.state()["next"]  # the boundaries changed when the place was named, and wait again
+        self.assertEqual((step["open"], step["says"]), ("brief", "1 thing is waiting for you in Brief."))
+        self.act("sign", doc="boundaries")
         self.act("stop", all=True)
         step = self.state()["next"]
         self.assertEqual((step["open"], step["button"]), ("stop", "Open Stop"))
@@ -685,6 +715,96 @@ class Desk(Base):
         self.assertEqual(step["open"], "check")
         self.assertIn("To reach level 1, this comes next: priority list has not been reviewed", step["says"])
         self.assertEqual(Model.seen, [])  # none of it asked a model anything
+
+    def test_a_document_waiting_for_approval_counts_as_something_that_needs_the_person(self):
+        self.start()
+        self.act("init", name="Test Co", size="one")
+        brief = self.state()["brief"]
+        self.assertEqual(
+            (brief["count"], brief["items"], brief["documents"]), (2, 0, ["compass", "boundaries"])
+        )
+        plain = dict(self.state()["boundaries"]["plain"])
+        self.assertEqual(plain["Closed to every agent"], ["evaluations/"])
+        self.assertEqual(
+            plain["Where each seat may write"], ["leadership-seat writes only in workspace/leadership-seat/"]
+        )
+        self.assertIn("Nobody has said yet", plain["How these limits are enforced outside the agent"][0])
+        self.act("compass", why="We keep the books straight.", who=["Trades firms"], offer=["Bookkeeping"])
+        self.act("compass", wont=["Catch-up jobs"], bets=["Advisory calls | fewer than ten by June"])
+        self.act("compass", money_measure="Cash collected", trust_measure="Corrections")
+        self.act("sign", doc="compass")
+        self.assertEqual(self.state()["brief"]["documents"], ["boundaries"])
+        self.act("sign", doc="boundaries", mechanism="Each seat runs under its own account")
+        st = self.state()
+        self.assertEqual((st["brief"]["count"], st["brief"]["documents"]), (0, []))
+        self.assertEqual(
+            dict(st["boundaries"]["plain"])["How these limits are enforced outside the agent"],
+            ["Each seat runs under its own account"],
+        )
+        # A list with work on it that nobody has reviewed this week waits for the weekly review.
+        item = {"id": "month-end", "title": "Close the month", "lane": "keep-the-lights-on", "tier": 2}
+        self.edit("PRIORITIES.json", lambda p: p["items"].append(item))
+        self.assertEqual(self.state()["brief"]["documents"], ["priorities"])
+        self.assertTrue(self.act("sign", doc="priorities", money=100, trust=1)["ok"])
+        self.assertEqual(self.state()["brief"]["count"], 0)
+        self.everything_said()
+        self.assertEqual(self.start(person="Ben Sato")[:4], "erro")  # someone not listed has no brief
+
+    def test_the_register_says_what_an_entry_touches_and_which_seats_may_use_it(self):
+        self.init()
+        add = ("owns", self.d, "add", "--kind", "system", "--id", "crm", "--name", "CRM", "--owner", OWNER)
+        self.run_tool(*add, "--seat", "no-such-seat", "--by", OWNER, ok=1)
+        self.run_tool(
+            *add, "--touches", "Client records", "--outside", "yes", "--seat", SEAT, "--by", OWNER, ok=0
+        )
+        path = os.path.join(self.d, "REGISTER.json")
+        entry = bdlc_load(path)["entries"][0]
+        self.assertEqual(
+            (entry["touches"], entry["outside"], entry["seats"]), ("Client records", True, [SEAT])
+        )
+        self.run_tool("validate", self.d, ok=0)
+        self.run_tool("owns", self.d, "change", "--id", "crm", "--seat", "no-such-seat", "--by", OWNER, ok=1)
+        self.run_tool("owns", self.d, "change", "--id", "nothing", "--outside", "no", "--by", OWNER, ok=1)
+        self.run_tool("owns", self.d, "change", "--id", "crm", "--owner", "Mallory", "--by", OWNER, ok=1)
+        self.run_tool("owns", self.d, "change", "--id", "crm", "--outside", "no", "--by", "Mallory", ok=1)
+        self.run_tool(
+            "owns", self.d, "change", "--id", "crm", "--outside", "no", "--seat", "", "--by", OWNER, ok=0
+        )
+        entry = bdlc_load(path)["entries"][0]
+        self.assertEqual((entry["touches"], entry["outside"], entry["seats"]), ("Client records", False, []))
+        with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
+            last = json.loads(f.read().strip().splitlines()[-1])
+        self.assertEqual(
+            (last["type"], last["action"], last["entry"], last["by"]),
+            ("register_changed", "change", "crm", OWNER),
+        )
+        # An entry written before these fields existed is read as before, and a seat typed in is checked.
+        self.run_tool(
+            "owns",
+            self.d,
+            "add",
+            "--kind",
+            "supplier",
+            "--id",
+            "old",
+            "--name",
+            "Old",
+            "--owner",
+            OWNER,
+            "--by",
+            OWNER,
+            ok=0,
+        )
+        self.assertEqual(set(bdlc_load(path)["entries"][1]), {"id", "kind", "name", "owner"})
+        self.assertIn("old", self.run_tool("owns", self.d, "list", ok=0).stdout)
+        self.run_tool("validate", self.d, ok=0)
+        self.edit("REGISTER.json", lambda r: r["entries"][0].update(seats=["ghost-seat"]))
+        self.assertIn(
+            "names the seat 'ghost-seat', which does not exist",
+            self.run_tool("validate", self.d, ok=1).stdout,
+        )
+        self.edit("REGISTER.json", lambda r: r["entries"][0].update(seats=[SEAT], outside="yes"))
+        self.run_tool("validate", self.d, ok=1)  # the schema holds the new fields to their form
 
     def test_hiding_the_helper_is_remembered_on_this_machine(self):
         self.start()

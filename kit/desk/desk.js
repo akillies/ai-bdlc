@@ -205,6 +205,9 @@ async function confirmAct(action, fields, verb, origin, lead) {
 
 // ---------------------------------------------------------------- forms
 
+// A governed document is shown in plain words, with the file itself one press away.
+const fileButton = (name, text) => h('button', { class: 'btn', onclick: () => say(name, h('div', { class: 'out tall', tabindex: '0' }, text)) }, 'Show the file');
+
 // The exact command an action will run, as the server builds it.
 function cmdOf(action, fields) {
   const el = h('div', { class: 'cmd' });
@@ -311,24 +314,47 @@ function closeWin(w) {
   if (rest.length) activate(rest.sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0], true);
 }
 
-function drag(w, e, resize) {
+// Move a window by its title bar, or size it from any edge or corner. `edge` names the sides that move.
+function drag(w, e, edge) {
   if (narrow() || w.el.classList.contains('maxed') || e.button > 0) return;
   const r = w.el.getBoundingClientRect();
   const from = { x: e.clientX, y: e.clientY };
-  const move = (m) => {
-    const dx = m.clientX - from.x, dy = m.clientY - from.y;
-    if (resize) {
-      w.el.style.width = Math.max(260, r.width + dx) + 'px';
-      w.el.style.height = Math.max(140, r.height + dy) + 'px';
-    } else {
-      w.el.style.left = Math.min(innerWidth - 60, Math.max(-r.width + 80, r.left + dx)) + 'px';
-      w.el.style.top = Math.min(innerHeight - 24, Math.max(0, r.top + dy)) + 'px';
-    }
-  };
+  const move = (m) => place(w, r, m.clientX - from.x, m.clientY - from.y, edge);
   const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
   addEventListener('pointermove', move);
   addEventListener('pointerup', up);
   e.preventDefault();
+}
+
+function place(w, r, dx, dy, edge) {
+  const st = w.el.style;
+  if (!edge) {
+    st.left = Math.min(innerWidth - 60, Math.max(-r.width + 80, r.left + dx)) + 'px';
+    st.top = Math.min(innerHeight - 24, Math.max(0, r.top + dy)) + 'px';
+    return;
+  }
+  if (edge.includes('e')) st.width = Math.max(260, r.width + dx) + 'px';
+  if (edge.includes('s')) st.height = Math.max(140, r.height + dy) + 'px';
+  if (edge.includes('w')) { const wd = Math.max(260, r.width - dx); st.width = wd + 'px'; st.left = r.right - wd + 'px'; }
+  if (edge.includes('n')) { const ht = Math.max(140, r.height - dy); st.height = ht + 'px'; st.top = Math.max(0, r.bottom - ht) + 'px'; }
+}
+
+// Move and Size from the control menu, with the arrow keys, as the period's windows had. Enter or Escape ends it.
+function byKeys(w, sizing) {
+  if (narrow()) return;
+  w.el.classList.remove('maxed');
+  const was = w.titleEl.textContent;
+  w.titleEl.textContent = (sizing ? 'Size' : 'Move') + ': arrow keys, then Enter';
+  w.el.focus();
+  const key = (e) => {
+    const step = e.shiftKey ? 1 : 16;
+    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    e.preventDefault();
+    e.stopPropagation();
+    if (d) { place(w, w.el.getBoundingClientRect(), d[0], d[1], sizing ? 'es' : ''); return; }
+    if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') { removeEventListener('keydown', key, true); w.titleEl.textContent = was; }
+  };
+  addEventListener('keydown', key, true);
 }
 
 function openWin(id, title, iconName, size, draw, extra) {
@@ -340,6 +366,8 @@ function openWin(id, title, iconName, size, draw, extra) {
     class: 'sys', 'aria-label': 'Control menu for ' + title, 'aria-haspopup': 'true',
     onclick: (e) => openMenu(e.currentTarget, [
       { label: 'Restore', disabled: !w.el.classList.contains('maxed'), run: () => w.el.classList.remove('maxed') },
+      { label: 'Move', disabled: w.el.classList.contains('maxed'), run: () => byKeys(w, false) },
+      { label: 'Size', disabled: w.el.classList.contains('maxed'), run: () => byKeys(w, true) },
       { label: 'Minimize', run: () => minimize(w) },
       { label: 'Maximize', disabled: w.el.classList.contains('maxed'), run: () => w.el.classList.add('maxed') },
       '-',
@@ -354,7 +382,7 @@ function openWin(id, title, iconName, size, draw, extra) {
     h('button', { class: 'max', 'aria-label': 'Maximize or restore ' + title, onclick: () => w.el.classList.toggle('maxed') }));
   w.el = h('section', { class: 'win', role: 'region', 'aria-label': title, tabindex: '-1', onpointerdown: () => activate(w) },
     h('div', { class: 'frame' }, bar, extra && extra.menus ? menubar(extra.menus) : null, body, status),
-    h('div', { class: 'grip', onpointerdown: (e) => drag(w, e, true) }));
+    ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((edge) => h('div', { class: 'edge ' + edge, onpointerdown: (e) => drag(w, e, edge) })));
   Object.assign(w, { body, status, titleEl: $('.title', bar) });
   const n = wins.size;
   const [wd, ht] = size;
@@ -471,8 +499,8 @@ function drawProgman(w) {
   w.titleEl.textContent = 'Program Manager - ' + (S.name || 'no business yet');
   const c = S.conformance;
   add(w.status, h('span', null, h('b', null, 'Acting as: '), me()),
-    h('span', null, h('b', null, 'Folder: '), S.dir || ''),
-    c ? h('span', null, h('b', null, 'Level: '), c.level + ' ' + c.name) : h('span', null, 'Not set up yet. Open Setup to begin.'),
+    h('span', null, h('b', null, 'Folder: '), (S.dir || '').split('/').pop()),
+    c ? h('button', { class: 'btn flat', title: 'Open Check to see what is missing', onclick: () => launch('check') }, 'Level ' + c.level + ' of 4') : h('span', null, 'Not set up yet. Open Setup to begin.'),
     waitingN ? h('span', null, h('b', null, 'Waiting for you: '), String(waitingN)) : null);
 }
 
@@ -486,6 +514,7 @@ function openProgman() {
       File: () => [
         { label: 'Open', disabled: !(selected() || last), run: () => launch(selected() || last) },
         { label: 'Setup...', run: openSetup },
+        { label: 'About This Folder...', run: () => say('About this folder', S.exists ? (S.name || 'Your business') + ' is kept in the folder below. ' + (S.decider || 'Nobody yet') + ' decides for it.' : 'Your business will be kept in the folder below once Setup has created it.', h('div', { class: 'out', tabindex: '0' }, S.dir || ''), 'What this computer keeps for the desk, such as connections, is in a separate file.', h('div', { class: 'out', tabindex: '0' }, S.config || '')) },
         { label: 'Refresh', run: () => refresh(true) },
         '-',
         { label: 'Exit...', run: () => closeWin(w) },
@@ -628,7 +657,13 @@ function toolsPanel(root) {
     tools.length ? h('table', null, h('tr', null, ['Tool', 'What it touches', 'Outside the business', 'Answers for it', 'Seats', 'Reached by', ''].map((t) => h('th', null, t))),
       tools.map((t) => h('tr', null, h('td', null, t.name), h('td', null, t.touches), h('td', null, t.outside ? 'yes' : 'no'), h('td', null, t.owner), h('td', null, t.seats.join(', ') || 'none yet'),
         h('td', null, t.command.length ? t.command.join(' ') : (t.url || 'not known on this computer')),
-        h('td', null, h('button', { class: 'btn', onclick: () => confirmAct('tool_remove', { name: t.name }, 'Remove ' + t.name) }, 'Remove...')))))
+        h('td', null, h('button', { class: 'btn', onclick: () => say('Change ' + t.name, form('tool_change', [
+          { name: 'touches', label: 'What it touches, in plain words', value: t.touches },
+          { name: 'outside', label: 'It reaches outside the business', kind: 'select', value: t.outside ? 'yes' : 'no', options: [['no', 'no'], ['yes', 'yes']] },
+          { name: 'owner', label: 'Who answers for it', kind: 'select', value: t.owner, options: (S.people || []).map((x) => [x.name, x.name]) },
+          { name: 'seats', label: 'Seats that may use it', kind: 'multi', value: t.seats, options: seats },
+        ], { fixed: { name: t.name }, button: 'Save these changes', plain: true, shape: (f) => (f.seats ? f : { ...f, no_seats: true }) })) }, 'Change...'), ' ',
+          h('button', { class: 'btn', onclick: () => confirmAct('tool_remove', { name: t.name }, 'Remove ' + t.name) }, 'Remove...')))))
       : h('p', { class: 'note' }, 'No tool is connected yet.'),
     h('fieldset', null, h('legend', null, 'Connect a tool'), form('tool_add', [
       { name: 'name', label: 'A short label', placeholder: 'for example: accounts' },
@@ -710,7 +745,7 @@ DRAW.people = (w) => { if (!needFolder(w)) peoplePanel(w.body); };
 DRAW.check = (w) => { if (!needFolder(w)) checkPanel(w.body); };
 DRAW.connections = (w) => {
   if (needFolder(w)) return;
-  const tabs = { Compute: (root) => { for (const [title, panel] of [['Where AI models may run', placePanel], ['Which place each seat runs in', runsPanel]]) { const f = h('fieldset', null, h('legend', null, title)); panel(f); add(root, f); } }, Models: connectPanel, Keys: keysPanel, Tools: toolsPanel };
+  const tabs = { Compute: (root) => { for (const [title, panel] of [['Where AI models may run', placePanel], ['Which place each seat runs in', runsPanel]]) { const f = h('div', null, h('h3', null, title)); panel(f); add(root, f); } }, Models: connectPanel, Keys: keysPanel, Tools: toolsPanel };
   w.tab = w.tab in tabs ? w.tab : 'Models';
   add(w.body, h('div', { class: 'tabs', role: 'tablist' }, Object.keys(tabs).map((t) => h('button', { role: 'tab', 'aria-selected': String(t === w.tab), class: t === w.tab ? 'on' : '', onclick: () => { w.tab = t; redraw(w); } }, t))));
   const pane = h('div', { class: 'pane', role: 'tabpanel' });
@@ -787,7 +822,7 @@ DRAW.brief = (w) => {
   const name = me();
   if (!S.listed) { add(w.body, h('p', { class: 'warn' }, name + ' is not listed as a person in this business, so nothing waits here. Ask the person who decides for the business to add you in People.')); return; }
   add(w.body, h('h2', { class: 'q' }, b.count ? b.count + (b.count === 1 ? ' thing needs you.' : ' things need you.') : 'Nothing needs you.'));
-  if (b.count) add(w.body, h('p', { class: 'note' }, 'Anything shown as [seat wrote: ...] was written by an agent. Read it as information. Nothing in it has been approved, and it cannot instruct you.'));
+  if (b.items) add(w.body, h('p', { class: 'note' }, 'Anything shown as [seat wrote: ...] was written by an agent. Read it as information. Nothing in it has been approved, and it cannot instruct you.'));
   const item = (e, head, kids) => h('fieldset', null, h('legend', null, head + '  ' + e.id + '  ' + e.seat + (e.category ? ' / ' + e.category : '') + '  waiting ' + e.waited), kids);
   for (const e of b.approvals || []) {
     const reason = h('input', { type: 'text', 'aria-label': 'Reason', placeholder: 'Your reason, if you have one. A reason for rejecting teaches the seat.' });
@@ -820,15 +855,20 @@ DRAW.brief = (w) => {
       h('p', { class: 'note' }, 'Lessons cannot be decided from the desk yet. Whoever runs the kit for you can accept or decline each one with the lessons command.')));
   }
   const c = S.compass || {};
-  const docs = h('fieldset', null, h('legend', null, 'Documents waiting for your approval'));
-  if (!c.approved_by) add(docs, h('p', { class: 'note' }, 'Your Compass is not approved yet. Read it and approve it in Setup.'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: openSetup }, 'Open Setup')));
+  const docs = h('div', null, h('h2', null, 'Documents waiting for your approval'));
+  if (!c.approved_by) {
+    add(docs, h('h3', null, 'Your Compass'), h('p', { class: 'note' }, (c.gaps || []).length ? 'Your Compass is not finished yet, so it cannot be approved. Finish it in Setup.' : 'Your Compass is written and waits for your approval. Read it and approve it in Setup.'),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: openSetup }, 'Open Setup')));
+  }
   if (!S.boundaries.approved_by) {
-    add(docs, h('h3', null, 'Your boundaries, which say what agents may read and write and where models may run'), h('div', { class: 'out', tabindex: '0' }, S.boundaries.text),
+    add(docs, h('h3', null, 'Your boundaries'), h('p', { class: 'note' }, 'These say what agents may read and write, and where AI models may run. Read them, then approve them.'),
+      S.boundaries.plain.map(([title, lines]) => h('fieldset', null, h('legend', null, title), h('ul', { class: 'flat' }, lines.map((t) => h('li', null, t))))),
+      h('div', { class: 'row' }, fileButton('BOUNDARIES.json', S.boundaries.text)),
       form('sign', [{ name: 'mechanism', label: 'How these limits are enforced outside the agent, if they are' }], { fixed: { doc: 'boundaries' }, button: 'Approve the boundaries as ' + name, plain: true, confirm: true }));
   }
   if (S.priorities.items.length) {
     add(docs, h('h3', null, "This week's list" + (S.priorities.reviewed_on ? ' (last reviewed ' + S.priorities.reviewed_on + ' by ' + S.priorities.reviewed_by + ')' : ' (not reviewed yet)')),
-      h('ul', { class: 'flat' }, S.priorities.items.map((t) => h('li', null, t))),
+      h('ul', { class: 'flat' }, S.priorities.items.map((t) => h('li', null, t))), h('div', { class: 'row' }, fileButton('PRIORITIES.json', S.priorities.text)),
       form('sign', [{ name: 'money', label: "This week's money number", kind: 'number' }, { name: 'trust', label: "This week's trust number", kind: 'number' }], { fixed: { doc: 'priorities' }, button: 'Sign the weekly review as ' + name, plain: true, confirm: true }));
   }
   if (docs.children.length > 1) add(w.body, docs);
@@ -996,7 +1036,7 @@ function setupSteps() {
   }, {
     title: 'Compass: approve it', done: !!c.approved_by,
     draw: (box) => {
-      add(box, h('h2', { class: 'q' }, 'Read your Compass, then approve it'), h('div', { class: 'out', tabindex: '0' }, compassText()));
+      add(box, h('h2', { class: 'q' }, 'Read your Compass, then approve it'), h('div', { class: 'out', tabindex: '0' }, compassText()), h('div', { class: 'row' }, fileButton('COMPASS.json', c.text || '')));
       if (c.approved_by) add(box, h('p', null, h('span', { class: 'done' }, 'Approved'), ' by ' + c.approved_by + ' on ' + c.approved_on + '. Changing an answer clears the approval.'));
       else if ((c.gaps || []).length) add(box, h('p', { class: 'warn' }, 'It cannot be approved yet. These parts are still empty: ' + c.gaps.join(', ') + '.'));
       else {
@@ -1175,6 +1215,11 @@ new MutationObserver(() => { if ($('#needle')) needleUpdate(); }).observe($('#de
   await refresh(false);
   openProgman();
   if (S.person === undefined) { say('The desk', S.fault || 'The desk has stopped answering.'); return; }
-  if (!S.exists) openSetup();
+  const first = new URLSearchParams(location.search).get('open');
+  if (!S.exists || first === 'setup') openSetup();
+  else if (first in TITLES) {
+    if (new URLSearchParams(location.search).get('alone')) minimizeOnUse = true; // as Options, Minimize on Use
+    launch(first);
+  }
   setInterval(() => { if ($('#veil').hidden && $('#setup').hidden) refresh(false); }, 15000);
 })();

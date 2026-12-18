@@ -20,7 +20,7 @@ import urllib.parse
 from .base import KIT, fail, people
 from .deskfields import DeskRefusal, desk_checked, desk_fields
 from .deskstate import desk_state, is_folder
-from .desktools import desk_harness, desk_local, tool_argv, tool_dropped, tool_kept
+from .desktools import desk_harness, desk_local, tool_argv, tool_change_argv, tool_dropped, tool_kept
 from .levers import levers_html, state
 from .terminal import PROTOCOLS, desk_complete, desk_connections, desk_prompt, desk_proposal, place_refusal
 
@@ -210,6 +210,13 @@ DESK_ACTIONS = {
         False,
         "Enter a tool in the register of what your business depends on, with the person who answers for it",
         tool_kept,
+    ),
+    "tool_change": (
+        {"name": ("place", True), "owner": _N, "touches": ("what", False), "outside": (("yes", "no"), False)}
+        | {"seats": ("ids", False), "no_seats": ("flag", False)},
+        tool_change_argv,
+        False,
+        "Change what the register says of a tool: who answers for it, what it touches, which seats may use it",
     ),
     "tool_remove": (
         {"name": ("place", True)},

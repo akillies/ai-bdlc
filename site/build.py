@@ -36,6 +36,7 @@ FOLDERS = (
 )
 SKIP = (
     "kit/tests",
+    "kit/desk",  # the desk's page files and its design notes, which are working files and not guides
     ".github/workflows",
     ".github/ISSUE_TEMPLATE",
     ".github/PULL_REQUEST_TEMPLATE.md",

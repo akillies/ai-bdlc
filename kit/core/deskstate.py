@@ -7,7 +7,7 @@ import os
 
 from .adoption import conformance, stage
 from .approvals import risk_line, waited
-from .base import clean, load, people, policy, seat_text, seats
+from .base import clean, load, people, policy, seat_text, seats, today, ts
 from .deskfields import line_packs
 from .deskkeys import desk_config_path, desk_settings
 from .desktools import desk_key_list, desk_store_note, desk_tools
@@ -76,6 +76,58 @@ def _waiting(d, rec, me):
     return out
 
 
+def _with_documents(d, brief, comp, bnd, pri):
+    """A document that waits for this person's approval is something that needs them, so it is counted
+    with the rest: an unapproved Compass, unapproved boundaries, and a list with work on it that has not
+    been reviewed within the week."""
+    last = pri.get("reviewed_on") or ""
+    stale = not last or (today() - ts(last).date()).days > policy(d)["review_max_age_days"]
+    brief["documents"] = [
+        name
+        for name, waits in (
+            ("compass", not comp["approval"].get("approved_by")),
+            ("boundaries", not bnd["approval"].get("approved_by")),
+            ("priorities", bool(pri.get("items")) and stale),
+        )
+        if waits
+    ]
+    brief["items"] = brief["count"]
+    brief["count"] += len(brief["documents"])
+    return brief
+
+
+def _boundaries_plain(bnd):
+    """The boundaries in plain words, for the person who approves them: a heading and its lines."""
+    rules = bnd.get("inference") if isinstance(bnd.get("inference"), dict) else {}
+    held = bnd.get("enforced_outside_agent") or {}
+    return [
+        ["Closed to every agent", bnd.get("closed") or ["Nothing is closed."]],
+        ["What agents read as the approved record", bnd.get("approved_record") or ["Nothing is listed."]],
+        [
+            "Where each seat may write",
+            [f"{seat} writes only in {where}" for seat, where in (bnd.get("workspaces") or {}).items()]
+            or ["No seat has a place to write yet."],
+        ],
+        ["Other parties these limits cover", bnd.get("other_parties") or ["None are listed."]],
+        [
+            "Where AI models may run",
+            [f"{k}: {v}" for k, v in (rules.get("places") or {}).items()]
+            + [
+                f"Data of the kind '{c}' may go to {', '.join(to) or 'no place'}"
+                for c, to in (rules.get("classes") or {}).items()
+            ]
+            or ["No place is named, so seats are held to none."],
+        ],
+        [
+            "How these limits are enforced outside the agent",
+            [
+                held.get("mechanism")
+                or "Nobody has said yet. Until someone does, an agent is trusted to keep them."
+            ],
+        ],
+    ]
+
+
 def _folder(d, me):
     rec, names = read_record(d), people(d)
     rm = load(os.path.join(d, "roles", "role-map.json"))
@@ -104,6 +156,7 @@ def _folder(d, me):
             "gaps": compass_gaps(comp),
             "approved_by": comp["approval"].get("approved_by", ""),
             "approved_on": comp["approval"].get("approved_on", ""),
+            "text": json.dumps(comp, indent=2),
         },
         "people": [{"name": p["name"], "title": p.get("title", "")} for p in rm["people"]],
         "roles": [
@@ -144,9 +197,11 @@ def _folder(d, me):
         ],
         "boundaries": {
             "approved_by": bnd["approval"].get("approved_by", ""),
+            "plain": _boundaries_plain(bnd),
             "text": json.dumps({k: v for k, v in bnd.items() if k != "approval"}, indent=2),
         },
         "priorities": {
+            "text": json.dumps(pri, indent=2),
             "items": [clean(i.get("title", i.get("id", "")), 200) for i in pri.get("items", [])],
             "reviewed_by": pri.get("reviewed_by", ""),
             "reviewed_on": pri.get("reviewed_on", ""),
@@ -157,7 +212,7 @@ def _folder(d, me):
             "stage": stage(d, rec),
             "missing": {str(n): missing.get(n, []) for n in (0, 1, 2, 3, 4)},
         },
-        "brief": _waiting(d, rec, me) if me in names else {"count": 0},
+        "brief": _with_documents(d, _waiting(d, rec, me), comp, bnd, pri) if me in names else {"count": 0},
         "record": {"count": len(rec), "kinds": kinds, "entries": rec[::-1][:200]},
     }
 

@@ -183,6 +183,18 @@ def register_flags(d):
     ]
 
 
+def reach_stated(d, a):
+    """What an entry says it touches, whether it reaches outside the business, and which seats may use
+    it, as far as the command states them. A seat named here must exist."""
+    out = {"touches": a.touches, "outside": {"yes": True, "no": False}.get(a.outside)}
+    if a.seats is not None:
+        out["seats"] = [s for s in a.seats if s]  # `--seat ""` alone states that no seat may use it
+        missing = [s for s in out["seats"] if not os.path.exists(seat_path(d, s))]
+        if missing:
+            fail("there is no seat called " + ", ".join(repr(s) for s in missing))
+    return {k: v for k, v in out.items() if v is not None}
+
+
 def cmd_register_list(a):
     """What the business depends on and who answers for each: clients, commitments,
     systems, suppliers and obligations, in one list."""
@@ -223,9 +235,17 @@ def cmd_register_list(a):
                 if v
             }
         )
+        doc["entries"][-1].update(reach_stated(d, a))
+    elif not any(x["id"] == a.id for x in doc["entries"]):
+        fail("no such entry")
+    elif a.action == "change":  # who answers for it, or what it reaches, without removing the entry
+        entry = next(x for x in doc["entries"] if x["id"] == a.id)
+        if a.owner and a.owner not in people(d):
+            fail("the owner must be a listed person")
+        stated = {"name": a.name, "owner": a.owner, "note": a.note} | reach_stated(d, a)
+        entry.update({k: v for k, v in stated.items() if v is not None})
+        a.kind = entry["kind"]
     else:
-        if not any(x["id"] == a.id for x in doc["entries"]):
-            fail("no such entry")
         doc["entries"] = [x for x in doc["entries"] if x["id"] != a.id]
     save(path, doc)
     print(
@@ -613,9 +633,14 @@ def register(cmd):
     for f in ("by", "outside-person", "reason"):
         p.add_argument("--" + f)
     p = cmd(
-        "owns", cmd_register_list, "what the business depends on and who answers for each: list, add, remove"
+        "owns",
+        cmd_register_list,
+        "what the business depends on and who answers for each: list, add, change, remove",
     )
-    p.add_argument("action", choices=["list", "add", "remove"])
+    p.add_argument("action", choices=["list", "add", "change", "remove"])
+    p.add_argument("--touches", help="what it touches, in plain words")
+    p.add_argument("--outside", choices=["yes", "no"], help="whether it reaches outside the business")
+    p.add_argument("--seat", dest="seats", action="append", help="a seat that may use it; once for each")
     p.add_argument("--kind", choices=list(REGISTER_KINDS))
     for f in ("id", "name", "owner", "line", "review-by", "note", "by"):
         p.add_argument("--" + f)

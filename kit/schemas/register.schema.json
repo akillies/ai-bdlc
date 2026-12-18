@@ -49,6 +49,22 @@
           },
           "note": {
             "type": "string"
+          },
+          "touches": {
+            "type": "string",
+            "description": "What it touches, in plain words."
+          },
+          "outside": {
+            "type": "boolean",
+            "description": "Whether it reaches outside the business."
+          },
+          "seats": {
+            "type": "array",
+            "description": "The seats that may use it. Each must exist.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         }
       }

@@ -354,6 +354,9 @@ def check_register(d, errs):
             errs.append(
                 f"REGISTER: {x['kind']} '{x['id']}' is owned by '{x['owner']}', who is not a listed person"
             )
+        for s in x.get("seats", []):
+            if not os.path.exists(os.path.join(d, "seats", s + ".json")):
+                errs.append(f"REGISTER: {x['kind']} '{x['id']}' names the seat '{s}', which does not exist")
 
 
 def check_skill_benchmarks(d, names, errs):
