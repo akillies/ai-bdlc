@@ -218,7 +218,12 @@ DESK_ACTIONS = {
         "Take a tool out of the register",
         tool_dropped,
     ),
-    "needle": ({"show": (("yes", "no"), True)}, None, False, "Show or hide the helper on the desktop"),
+    "needle": (
+        {"show": (("yes", "no"), False), "joked": ("flag", False)},
+        None,
+        False,
+        "Show or hide the helper on the desktop",
+    ),
 }
 
 
@@ -259,7 +264,7 @@ def desk_act(d, me, body, preview=False):
             f"The assistant may not suggest `{action}`. Approving and signing stay with you, and so do "
             "seats, keys, compute and levers. You do those yourself in Brief, in Setup or in the Control Panel."
         )
-    if (action == "init") == is_folder(d):
+    if action != "needle" and (action == "init") == is_folder(d):
         raise DeskRefusal(
             "This folder already holds a business."
             if action == "init"

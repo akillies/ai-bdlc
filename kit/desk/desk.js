@@ -423,6 +423,7 @@ async function refresh(all) {
     w.sig = sig;
   }
   if (!$('#setup').hidden && all) drawSetup();
+  needleUpdate();
 }
 
 const me = () => S.person || '';
@@ -489,7 +490,10 @@ function openProgman() {
         '-',
         { label: 'Exit...', run: () => closeWin(w) },
       ],
-      Options: () => [{ label: 'Minimize on Use', on: minimizeOnUse, run: () => { minimizeOnUse = !minimizeOnUse; } }],
+      Options: () => [
+        { label: 'Minimize on Use', on: minimizeOnUse, run: () => { minimizeOnUse = !minimizeOnUse; } },
+        { label: 'Show Needle', on: !S.needle || S.needle.show, run: async () => { await call('/api/act', { action: 'needle', fields: { show: !S.needle || S.needle.show ? 'no' : 'yes' } }); refresh(false); } },
+      ],
       Window: () => [
         { label: 'Cascade', run: () => arrange(false) },
         { label: 'Tile', run: () => arrange(true) },
@@ -498,6 +502,7 @@ function openProgman() {
       ],
       Help: () => [
         { label: 'Read Me', run: () => launch('readme') },
+        { label: 'Ask Needle', disabled: !!S.needle && !S.needle.show, run: () => needleOpen(null, true) },
         { label: 'Keys', run: () => say('Keys', 'Tab moves to the next control, and Shift with Tab moves back. Enter opens the selected icon or presses the outlined button. Escape closes a dialog, and it also leaves Setup.', 'F6 moves to the next window. F10 moves to the menu bar, where the arrow keys move and Enter chooses.') },
         { label: 'About...', run: () => say('About', 'This desk shows one business folder. It runs on this computer and nowhere else.', 'Every change you make here is made under the name ' + me() + ' and written to the decision record.') },
       ],
@@ -742,6 +747,7 @@ DRAW.readme = (w) => {
     'You are working as ' + me() + ', the name this desk was started with. Each button that changes something shows the exact instruction it will give the kit, then carries it out under your name. The kit checks the instruction against your rules and writes it to the record.',
     'Begin with Setup. It asks one question on each screen and tells you why the answer matters. After that, open Brief each morning. Whatever is waiting for you is listed there first, with what you need to decide it.',
     'The AI Terminal is an assistant that runs on a model your business chooses in Connections. It can explain a step and suggest the next one for you to run. Approving and signing stay with you. If a provider needs a key, you add it once in Connections and it is kept on this computer, apart from your business folder. Treat this desk like your own login, because anything that runs on this computer as you can act as you here and can use that key.',
+    'The small brass compass in the corner is Needle. Press it and it tells you the one next step. Once a model is connected you can also ask it a question there, and the answer arrives in the AI Terminal. If you would sooner work without it, hide it from the Options menu.',
   ].map((t) => h('p', null, t)));
 };
 
@@ -965,7 +971,7 @@ function setupSteps() {
   });
   for (const [key, q, help, why, lines] of COMPASS_Q) {
     steps.push({
-      title: 'Compass: ' + q, done: lines ? (c[key] || []).length > 0 : !!c[key],
+      title: 'Compass: ' + q, joke: key === 'why', done: lines ? (c[key] || []).length > 0 : !!c[key],
       draw: (box) => add(box, h('h2', { class: 'q' }, q), h('p', { class: 'note' }, help),
         form('compass', [{ name: key, label: 'Your answer', kind: 'area', lines, value: c[key], rows: 4 }], { button: 'Save this answer', why, then: nextStep })),
     });
@@ -1051,6 +1057,12 @@ function drawSetup() {
   $('.progress i', root).style.width = Math.round((100 * done) / total) + '%';
   const first = $('.body input:not([type=radio]):not([type=checkbox]),.body textarea', root) || $('.btn.default', root);
   if (first) first.focus();
+  // The one time Needle speaks first: on the first Compass screen, once on this computer.
+  if (S.exists && step.joke && S.needle && S.needle.show && !S.needle.joked && S.compass && !S.compass.why) {
+    S.needle.joked = true;
+    call('/api/act', { action: 'needle', fields: { joked: true } });
+    needleOpen('It looks like you are writing a Compass. Would you like a hand?');
+  }
 }
 
 function openSetup() {
@@ -1072,6 +1084,90 @@ function closeSetup() {
   if (pm) restore(pm);
 }
 $('#setup').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#veil').hidden) closeSetup(); });
+
+// ---------------------------------------------------------------- Needle
+
+// Needle is the helper on the desktop and the face of the conductor: a small brass compass with two eyes.
+// A click opens one next step, worked out by the server by rule, with no model. Where a model is
+// connected, the balloon also takes a question and hands it to the AI Terminal. Needle opens its balloon
+// by itself once only, on the first Compass screen.
+const NEEDLE_BODY = [[10, 0, 4, 3, K], [11, 1, 2, 1, YEL], [7, 2, 10, 20, K], [4, 4, 16, 16, K], [2, 7, 20, 10, K],
+  [8, 3, 8, 18, '#808000'], [5, 5, 14, 14, '#808000'], [3, 8, 18, 8, '#808000'], [8, 3, 6, 1, YEL], [5, 6, 1, 4, YEL],
+  [8, 5, 8, 14, W], [6, 7, 12, 10, W], [8, 8, 3, 3, K], [13, 8, 3, 3, K], [9, 8, 1, 1, W], [14, 8, 1, 1, W]];
+const NEEDLE_HAND = [[11, 9, 2, 5, RED], [11, 14, 2, 5, NAVY], [11, 13, 2, 2, K]];
+
+function needleParts() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  svg.setAttribute('aria-hidden', 'true');
+  const hand = document.createElementNS(NS, 'g');
+  hand.setAttribute('class', 'hand');
+  for (const [list, into] of [[NEEDLE_BODY, svg], [NEEDLE_HAND, hand]]) {
+    for (const [x, y, w, ht, fill] of list) {
+      const r = document.createElementNS(NS, 'rect');
+      for (const [k, v] of Object.entries({ x, y, width: w, height: ht, fill })) r.setAttribute(k, v);
+      into.append(r);
+    }
+  }
+  svg.append(hand);
+  return svg;
+}
+
+function needleClose() {
+  const b = $('#balloon');
+  if (b) b.remove();
+}
+
+function needleOpen(words, focusAsk) {
+  needleClose();
+  const next = S.next || { says: 'The desk has stopped answering.', open: '', button: '' };
+  const ready = conductorReady();
+  const go = (id) => { needleClose(); if (id !== 'setup' && !$('#setup').hidden) closeSetup(); launch(id); };
+  const ask = h('input', { type: 'text', id: 'needle-ask', autocomplete: 'off' });
+  const send = () => { const text = ask.value.trim(); if (!text) return; needleClose(); if (!$('#setup').hidden) closeSetup(); askConductor(text); };
+  ask.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+  const b = h('div', { id: 'balloon', role: 'dialog', 'aria-label': 'Needle' },
+    h('p', null, words || next.says),
+    h('div', { class: 'row' },
+      !words && next.open ? h('button', { class: 'btn default', onclick: () => go(next.open) }, next.button) : null,
+      h('button', { class: 'btn', onclick: () => { needleClose(); $('#needle').focus(); } }, words ? 'Not now' : 'Close')),
+    ready.length ? [h('label', { for: 'needle-ask' }, 'Ask me anything about setting up or running this'),
+      h('div', { class: 'row' }, ask, h('button', { class: 'btn', onclick: send }, 'Ask')),
+      h('p', { class: 'note' }, 'Answering: ' + choice.place + ', model ' + choice.model + '. Your question opens the AI Terminal.')]
+      : h('p', { class: 'note' }, 'No model is connected yet, so I can only point. Connect one in Connections and you can ask me questions here.'));
+  b.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); needleClose(); $('#needle').focus(); } });
+  document.body.append(b);
+  (focusAsk && ready.length ? ask : $('.btn', b)).focus();
+}
+
+function needleUpdate() {
+  let n = $('#needle');
+  const show = !S.needle || S.needle.show;
+  if (!show) { needleClose(); if (n) n.remove(); return; }
+  if (!n) {
+    n = h('button', { id: 'needle', title: 'Needle', onclick: () => ($('#balloon') ? needleClose() : needleOpen()) }, needleParts(), h('b', { class: 'badge', hidden: true }));
+    document.body.append(n);
+  }
+  const waitingN = (S.brief && S.brief.count) || 0;
+  n.setAttribute('aria-label', 'Needle, your helper.' + (waitingN ? ' ' + waitingN + ' waiting for you in Brief.' : '') + ' Press to hear the next step.');
+  const badge = $('.badge', n);
+  badge.hidden = !waitingN;
+  badge.textContent = String(waitingN);
+  // Needle moves aside when a window is maximized under it.
+  n.classList.toggle('aside', [...wins.values()].some((w) => !w.el.hidden && w.el.classList.contains('maxed')) && $('#setup').hidden);
+  // The needle points at the program Needle recommends.
+  const target = S.next && S.next.open && $('[data-app=' + S.next.open + ']');
+  const hand = $('.hand', n);
+  let deg = 0;
+  if (target && target.getClientRects().length) {
+    const a = target.getBoundingClientRect(), c = n.getBoundingClientRect();
+    deg = Math.atan2(a.left + a.width / 2 - (c.left + c.width / 2), c.top + c.height * 0.58 - (a.top + a.height / 2)) * 180 / Math.PI;
+  }
+  hand.style.transform = 'rotate(' + Math.round(deg) + 'deg)';
+}
+new MutationObserver(() => { if ($('#needle')) needleUpdate(); }).observe($('#desktop'), { attributes: true, subtree: true, attributeFilter: ['class', 'hidden'] });
 
 // ---------------------------------------------------------------- start
 

@@ -201,7 +201,8 @@ class Desk(Base):
             status, text = self.ask(path, token=False)
             self.assertEqual(status, 200)
             page += text
-        for outside in ("http://", "https://", "//cdn", "@import", "innerHTML", "eval("):
+        sinks = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(")  # text stays text
+        for outside in ("http://", "https://", "//cdn", "@import", *sinks):
             self.assertNotIn(
                 outside,
                 page.replace("http://www.w3.org/2000/svg", "")
@@ -648,6 +649,58 @@ class Desk(Base):
         self.assertEqual(Model.seen, [])
         self.assertTrue(self.act("disconnect", label="elsewhere")["ok"])
         self.assertNotIn("elsewhere", bdlc_load(self.config)["folders"][os.path.realpath(self.d)]["places"])
+
+    def test_the_helper_names_one_next_step_by_rule_and_needs_no_model(self):
+        self.start()
+        first = self.state()["next"]
+        self.assertEqual((first["open"], first["button"]), ("setup", "Open Setup"))
+        self.assertIn("not set up in this folder yet", first["says"])
+        self.act("init", name="<b>Test</b> Co", size="one")
+        st = self.state()
+        self.assertEqual(st["name"], "<b>Test</b> Co")  # sent as data; the page sets it as text
+        self.assertEqual(
+            st["next"]["says"], "6 parts of your Compass are still empty, starting with why we exist."
+        )
+        self.act("compass", why="We keep the books straight.", who=["Trades firms"], offer=["Bookkeeping"])
+        self.act("compass", wont=["Catch-up jobs"], bets=["Advisory calls | fewer than ten by June"])
+        self.assertIn("1 part of your Compass is still empty", self.state()["next"]["says"])
+        self.act("compass", money_measure="Cash collected", trust_measure="Corrections")
+        step = self.state()["next"]
+        self.assertEqual(step["says"], "Your Compass is written but nobody has approved it.")
+        self.assertEqual(step["open"], "setup")
+        self.act("sign", doc="compass")
+        self.assertEqual(self.state()["next"]["open"], "connections")
+        self.act("place", label=PLACE, what="A model running on this machine")
+        self.assertIn("not connected to a model yet", self.state()["next"]["says"])
+        self.act("connect", label=PLACE, base_url=self.model_url)
+        self.act("models", label=PLACE, models=["m1"])
+        self.assertIn("1 seat has not said which place it runs in", self.state()["next"]["says"])
+        self.act("runs_in", seat="leadership-seat", place=PLACE)
+        self.act("stop", all=True)
+        step = self.state()["next"]
+        self.assertEqual((step["open"], step["button"]), ("stop", "Open Stop"))
+        self.assertIn("The seat leadership-seat is stopped", step["says"])
+        self.act("resume", seat="leadership-seat")
+        step = self.state()["next"]
+        self.assertEqual(step["open"], "check")
+        self.assertIn("To reach level 1, this comes next: priority list has not been reviewed", step["says"])
+        self.assertEqual(Model.seen, [])  # none of it asked a model anything
+
+    def test_hiding_the_helper_is_remembered_on_this_machine(self):
+        self.start()
+        self.assertEqual(self.state()["needle"], {"show": True, "joked": False})
+        self.assertTrue(self.act("needle", show="no")["ok"])  # before there is a business, too
+        self.act("init", name="Test Co", size="one")
+        self.assertTrue(self.act("needle", joked=True)["ok"])
+        self.assertFalse(self.act("needle", origin="assistant", show="yes")["ok"])
+        self.assertFalse(self.act("needle", show="maybe")["ok"])
+        self.everything_said()
+        self.start()
+        self.assertEqual(self.state()["needle"], {"show": False, "joked": True})
+        self.assertFalse(os.path.exists(os.path.join(self.d, "desk.json")))
+        self.assertIn("needle", bdlc_load(self.config)["folders"][os.path.realpath(self.d)])
+        self.assertTrue(self.act("needle", show="yes")["ok"])
+        self.assertTrue(self.state()["needle"]["show"])
 
 
 if __name__ == "__main__":

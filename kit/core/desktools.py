@@ -186,7 +186,10 @@ def desk_local(d, action, f):
         text, ok = _key_action(d, action, f)
         return {"ok": ok, "output": text}
     if action == "needle":
-        refusal = desk_config_change(lambda mine: mine.__setitem__("needle", f["show"] == "yes"), d)
+        kept = ({"needle": f["show"] == "yes"} if "show" in f else {}) | (
+            {"needle_joked": True} if "joked" in f else {}
+        )
+        refusal = desk_config_change(lambda mine: mine.update(kept), d)
         return {"ok": not refusal, "output": refusal or "Kept."}
     if action != "disconnect" and place_refusal(d, f["label"], declared_only=True):
         raise DeskRefusal(place_refusal(d, f["label"], declared_only=True))

@@ -127,7 +127,10 @@ def _folder(d, me):
         "keys": desk_key_list(d),
         "key_store": desk_store_note(),
         "tools": desk_tools(d),
-        "needle": desk_settings(d).get("needle", True) is not False,
+        "needle": {
+            "show": desk_settings(d).get("needle", True) is not False,
+            "joked": desk_settings(d).get("needle_joked") is True,
+        },
         "seats": [
             {
                 "id": s["id"],
@@ -169,7 +172,8 @@ def desk_state(d, me):
         "config": desk_config_path(),
     }
     if not out["exists"]:
-        return out
+        out["needle"] = {"show": True, "joked": False}
+        return dict(out, next=desk_next(out))
     try:
         out.update(_folder(d, me))
     except (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError) as e:
@@ -181,4 +185,67 @@ def desk_state(d, me):
         out["fault"] = (
             "The kit could not read this folder's record. Ask whoever runs the kit for you to run verify."
         )
-    return out
+    return dict(out, next=desk_next(out))
+
+
+def _count(n, one, many):
+    return f"{n} {one if n == 1 else many}"
+
+
+def desk_next(st):
+    """One next step for the person, worked out by rule from the folder's state and with no model. The
+    order is the order Setup follows, then what waits in Brief, a stopped seat, and what Check reports."""
+
+    def step(program, says):
+        titles = {
+            "setup": "Setup",
+            "connections": "Connections",
+            "brief": "Brief",
+            "stop": "Stop",
+            "check": "Check",
+        }
+        return {"open": program, "button": f"Open {titles[program]}" if program else "", "says": says}
+
+    if not st.get("exists"):
+        return step(
+            "setup", "Your business is not set up in this folder yet. Setup asks one question at a time."
+        )
+    if st.get("fault"):
+        return step("check", "A file in your business folder needs attention before anything else.")
+    compass, seats = st["compass"], st["seats"]
+    if compass["gaps"]:
+        n = len(compass["gaps"])
+        left = _count(n, "part of your Compass is", "parts of your Compass are")
+        return step("setup", f"{left} still empty, starting with {compass['gaps'][0]}.")
+    if not compass["approved_by"]:
+        return step("setup", "Your Compass is written but nobody has approved it.")
+    if not st["places"]:
+        return step("connections", "You have not yet said where AI models may run for your business.")
+    usable = [
+        k
+        for k, v in st["connections"].items()
+        if v["models"] and k in st["places"] and k not in st["refused"]
+    ]
+    if not usable:
+        return step(
+            "connections",
+            "This computer is not connected to a model yet, so the AI Terminal has nobody to ask.",
+        )
+    unplaced = [s for s in seats if not s["runs_in"]]
+    if unplaced:
+        n = _count(len(unplaced), "seat has", "seats have")
+        return step(
+            "connections", f"{n} not said which place it runs in, and the gate refuses a seat until it does."
+        )
+    if st["brief"].get("count"):
+        n = _count(st["brief"]["count"], "thing is", "things are")
+        return step("brief", f"{n} waiting for you in Brief.")
+    stopped = [s["id"] for s in seats if s["stopped"]]
+    if stopped:
+        which = f"The seat {stopped[0]} is" if len(stopped) == 1 else f"{len(stopped)} seats are"
+        return step("stop", f"{which} stopped, and stays stopped until a person resumes it.")
+    missing = st["conformance"]["missing"]
+    level = next((n for n in ("1", "2", "3", "4") if missing[n]), None)
+    if level:
+        return step("check", f"To reach level {level}, this comes next: {missing[level][0]}.")
+    return step("", "Nothing needs you right now.")
