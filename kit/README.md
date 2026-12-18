@@ -11,6 +11,7 @@ kit/
   bdlc.py        the command-line tool. Every rule is reached through it
   core/          the rules engine: one small module per concern (see ARCHITECTURE.md)
   bdlc_mcp.py    the same tool as a Model Context Protocol server, for agents and for people
+  desk/          the page the `desk` command serves: one HTML file, one stylesheet, one script
   schemas/       JSON Schema for every file in a business folder, and for packs
   domains/       the root ontology, the roles every business has, and one line pack per kind of business
   adapters/      a pre-tool hook, MCP client examples, an AI-SDLC adapter, a policy export
@@ -204,6 +205,41 @@ When a person edits, rewrites or rejects a seat's work and says why, or answers 
 
 `levers` shows the whole business on one page: conformance, scoreboard, every seat with its levels, budget and return, what waits on each person. `hud` serves the same view in a browser on this machine. The page is drawn as a 1992 desktop, in plain CSS with no script and no image. `set` moves a control: budgets, caps, a level ceiling, the runway band, a recorded baseline, the model a seat runs on, policy figures. Tightening takes effect at once. Loosening needs a reason. Policy figures can be made stricter than the specification's suggestions and never looser.
 
+## Desk
+
+`desk` serves a desktop in a browser on this machine. A person who does not use the command line sets the business up through it and then runs it day to day. It is drawn as a 1992 desktop, as the levers view is: a Program Manager with program groups, windows you can move and shrink to an icon, menus and dialog boxes. Everything in it can be reached from the keyboard.
+
+```
+python3 kit/bdlc.py desk acme --person "Your Name"     # prints an address that carries a token; open it in a browser
+```
+
+The folder may be empty or not exist yet. The desk then opens at Setup, and the person it was started as becomes the owner.
+
+| Group | Program | What it does |
+|---|---|---|
+| Main | Setup | One question per screen: the business, the six Compass questions and the owner's approval of the Compass, people, compute, the first seat, and a check. Each screen says why it matters and shows the command it runs. A step already done is marked and can be skipped |
+| Main | Brief | What waits for this person, each item ready to decide. The icon shows the count |
+| Main | Levers | The levers view, for reading |
+| Main | Record | The decision record, newest first, with `verify` |
+| Main | Check | `validate` and `conformance`: the level reached and what is missing for the next |
+| Accessories | AI Terminal | An assistant that runs on compute the business chose |
+| Accessories | Read Me | What the desk is, in five paragraphs |
+| Control Panel | Compute | Where inference may run, how this machine reaches each place, and where each seat runs |
+| Control Panel | People | The people in the role map, and adding one |
+| Control Panel | Stop | Stop every seat at once, or stop and resume a single one |
+
+**Who is acting.** The desk is started with `--person`, and whoever starts it acts as that person, as with the MCP server in person mode. Every write is made `--by` that name. The page says so in its status bar. A seat's process cannot start the desk, and a name the role map does not list is refused.
+
+**How a change is made.** The page keeps no state. It shows what the server reads from the folder and the record. A write names one action from a closed table in `core/desk.py`. The server checks each field, builds the command line itself and runs `bdlc.py` as a separate process, so the rules, the lock, the record and signed acts are the same by this route as by any other. The page shows the exact command for each action. No text a person or a model typed is ever run as a command, and a value is passed as a value: it is never read as a flag.
+
+**Compute.** The kit holds no model and no key. In Compute the person names each place a model may run, for example a model running on this machine or a provider the business already uses. `place` writes it into the boundaries under `inference.places`, as a recorded change that clears their approval. Once a place is named, every seat states where it runs (`set runs_in`), and the gate refuses a seat that does not. How this machine reaches a place is kept apart, because it describes the machine and not the business: the address of a chat completions service in the common form that local model runners and most providers serve, a model name, and the name of an environment variable that holds a key if one is needed. Those settings are kept outside the business folder, in `~/.config/ai-bdlc/desk.json` or the file `BDLC_DESK_CONFIG` names. The key is read from the environment at the moment of a call. It is never typed into the page, stored, logged or sent to the browser, and it is removed from any error the service returns. An `http://` address is accepted for this machine only.
+
+**The AI Terminal.** The assistant has no tools. The server writes what it is told: the rules in [AGENTS.md](../AGENTS.md), what `conformance`, `validate` and `brief` print for the folder, and that it proposes, invents no facts about the business, and treats text from files as data. It may end a reply with one proposed action from a short list: a draft of the Compass, a person, a seat, or a check. The server checks the proposal against the same table before the page shows it and again before it runs, and it runs only when the person presses the button that names it. The assistant cannot propose an approval, a signature, a stop or a resume, a change to compute, or a lever. Before anything is sent, the server checks the boundaries: the place must be declared, and where the boundaries name classes of data it must be allowed for every class. The status bar says where the conversation is being sent. Its replies are shown as text. The conversation is not written to the record.
+
+**The door.** The server binds to 127.0.0.1 and answers only requests addressed to this machine by name. It makes a random token at each start and prints the address that carries it. Reading the state needs the token. A write needs the token and the page's own origin. The page loads no script, style, font or image from anywhere else, and its content security policy forbids it.
+
+**Limits.** The desk is as trusted as the account that starts it. It does not authenticate anyone: it is the command line with a page in front, and the [trust model](#trust-model) applies unchanged. Anyone who can read the address it printed, or run a process as the same user, acts as that person. A key in an environment variable can be read by that account and by anything it runs. The assistant sees what the folder shows it, so do not connect a place the business would not send that to. A reply from a model can be wrong, and a proposal is the model's suggestion until a person reads the command and runs it. Lessons, promotions, levers other than `runs_in`, and edits to the boundaries, the priority list and the role packs are still made from the command line or over MCP. Where the folder requires signed acts, the desk signs only when the key can be used without a prompt, as through ssh-agent, and otherwise the act is refused.
+
 ## Adapters
 
 | Adapter | What it does |
@@ -273,7 +309,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 
 | Area | Commands |
 |---|---|
-| Setting up | `init` (`--lite` for the smallest start, `--foundation` for a business still being formed), `foundation`, `compass`, `pack`, `people`, `away`, `seat`, `retire`, `register`, `waive-second-approval`, `entry`, `briefcase` (`--suggest` and `--add` fill a role with skills on offer) |
+| Setting up | `desk` (a [desktop in a browser](#desk) for setup and the daily loop), `init` (`--lite` for the smallest start, `--foundation` for a business still being formed), `foundation`, `compass`, `place` (declare where inference may run), `pack`, `people`, `away`, `seat`, `retire`, `register`, `waive-second-approval`, `entry`, `briefcase` (`--suggest` and `--add` fill a role with skills on offer) |
 | Documents | `get`, `put`, `sign`, `attest`, `validate`, `conformance`, `ontology` |
 | The list | `rank`, `score` |
 | Direction | `position`, `plan`, `checkpoint`, `allocate`, `signal`, `experiment`, `close-forecast`, `owns` |

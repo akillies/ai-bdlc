@@ -16,6 +16,9 @@ An addition to the reference kit. The specification is unchanged at 0.8, no requ
 - The limits are stated in the kit's README: an unencrypted key or an unlocked agent within the seat's reach gives no protection, a signature proves the key was used and nothing about what the person read, and without an anchor a record rewritten whole can lose its signing history.
 - Where a folder requires signed acts, `validate` reports a record with no anchor, and an anchor kept inside the business folder. The anchor stays a choice of the deployment: the kit sets no default, because a file the seats' account can write protects nothing, and a default outside the folder would not travel with it.
 - With the policy off, nothing is asked and nothing is added to the record.
+- `desk` serves a desktop in a browser on this machine, for a person who does not use the command line: Setup, one question per screen, then the brief, the levers, the record, a check, people, compute and the stop. It is started for one named person and acts as that person. The page keeps no state, and every write names an action from a closed table and runs a kit command as a separate process, so no rule is applied differently by this route. It binds to 127.0.0.1, needs a token made at each start, and loads nothing from elsewhere.
+- The desk has an assistant that runs on compute the business names for itself. The kit still holds no model and no key. The assistant has no tools, may propose one of a short list of setup steps for the person to run, and cannot propose an approval, a signature, a resume or a lever. Nothing is sent to a place the boundaries do not declare, and a key is read from an environment variable at the moment of a call and never stored or shown.
+- `place` declares a place inference may run, in the boundaries, as a recorded change that clears their approval. Before this the only way was to rewrite the boundaries with `put`. No requirement changes.
 
 ## 0.8.1 (2026-12-15)
 

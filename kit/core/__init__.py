@@ -12,6 +12,8 @@ from . import (
     approvals,
     base,
     checks,
+    desk,
+    deskfields,
     documents,
     engineering,
     entry,
@@ -34,12 +36,13 @@ from . import (
     signing,
     statement,
     stop,
+    terminal,
 )
 
 MODULES = (
     base, extend, schemas, seal, screen, record, rights, packs, ranking, gate, approvals, documents, roster,
     engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory, statement,
-    signing,
+    signing, terminal, deskfields, desk,
 )  # fmt: skip
 
 for _module in MODULES:

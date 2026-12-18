@@ -1,0 +1,178 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The desk is drawn in the manner of a 1992 desktop: grey, bevelled, one typeface, sixteen colours, no image.
+   The typeface is the period's where a machine has it, and otherwise one that has a true bold. */
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#008080;color:#000;overflow:hidden;
+font:bold 13px/1.35 "MS Sans Serif",Arial,Helvetica,sans-serif}
+[hidden]{display:none!important}
+#desktop{position:absolute;inset:0;overflow:hidden}
+.plain{margin:20px;padding:10px;background:#fff;border:1px solid #000}
+
+/* Windows */
+.win{position:absolute;display:flex;flex-direction:column;min-width:240px;min-height:120px;padding:3px;
+background:#c0c0c0;border:1px solid #000}
+.win.active{background:#c0c0c0}
+.frame{flex:1;min-height:0;display:flex;flex-direction:column;border:1px solid #000;background:#c0c0c0}
+.tb{display:flex;align-items:stretch;flex:none;height:20px;background:#fff;color:#000;border-bottom:1px solid #000}
+.win.active>.frame>.tb{background:#000080;color:#fff}
+.tb .title{flex:1;text-align:center;line-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+cursor:default;user-select:none;touch-action:none}
+.tb button{flex:none;width:20px;padding:0;margin:0;background:#c0c0c0;border:0;position:relative;border-radius:0}
+.tb .sys{border-right:1px solid #000}
+.tb .sys:after{content:"";position:absolute;left:3px;right:4px;top:8px;height:3px;background:#fff;
+border:1px solid #000;box-shadow:1px 1px #808080}
+.tb .min,.tb .max{border-left:1px solid #000;box-shadow:inset 1px 1px #fff,inset -1px -1px #808080}
+.tb .min:after,.tb .max:after{content:"";position:absolute;left:6px;border:4px solid transparent}
+.tb .min:after{border-top-color:#000;top:8px}
+.tb .max:after{border-bottom-color:#000;top:3px}
+.win.maxed .tb .max:after{border-bottom-color:transparent;border-top-color:#000;top:10px}
+.win.maxed .tb .max:before{content:"";position:absolute;left:6px;top:0;border:4px solid transparent;
+border-bottom-color:#000}
+.tb button:active{box-shadow:inset 1px 1px #808080}
+.win.maxed{left:0!important;top:0!important;width:100%!important;height:100%!important}
+.body{flex:1;min-height:0;overflow:auto;padding:10px;background:#c0c0c0}
+.body.white{background:#fff;font-weight:normal}
+.body.flush{padding:0;display:flex;flex-direction:column}
+.status{flex:none;display:flex;gap:2px 14px;flex-wrap:wrap;align-items:center;padding:2px 8px;background:#c0c0c0;
+border-top:1px solid #000;box-shadow:inset 0 1px #fff;font-weight:normal;min-height:22px}
+.grip{position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize;touch-action:none}
+
+/* Menus */
+.menubar{flex:none;display:flex;background:#fff;border-bottom:1px solid #000}
+.menubar button,.menu button{font:inherit;color:#000;background:#fff;border:0;border-radius:0;padding:2px 9px;
+text-align:left}
+.menubar button:focus-visible,.menubar button.open,.menu button:focus,.menu button:hover{background:#000080;
+color:#fff;outline:0}
+.menu{position:absolute;z-index:900;display:flex;flex-direction:column;min-width:170px;background:#fff;
+border:1px solid #000}
+.menu button{padding:3px 22px}
+.menu button:disabled{color:#808080;background:#fff}
+.menu button.on:before{content:"\2713";position:absolute;left:6px}
+.menu button{position:relative}
+.menu hr{width:100%;margin:2px 0;border:0;border-top:1px solid #000}
+
+/* Controls */
+.btn{font:inherit;color:#000;background:#c0c0c0;border:1px solid #000;border-radius:0;min-height:25px;
+padding:3px 14px;box-shadow:inset 1px 1px #fff,inset 2px 2px #fff,inset -1px -1px #808080,inset -2px -2px #808080}
+.btn.default{outline:1px solid #000}
+.btn:active{box-shadow:inset 1px 1px #808080,inset 2px 2px #808080;padding:4px 13px 2px 15px}
+.btn:focus-visible{outline:1px dotted #000;outline-offset:-5px}
+.btn.default:focus-visible{outline:1px solid #000;box-shadow:inset 1px 1px #fff,inset 2px 2px #fff,
+inset -1px -1px #808080,inset -2px -2px #808080,inset 0 0 0 4px #c0c0c0,inset 0 0 0 5px #000}
+.btn:disabled{color:#808080;text-shadow:1px 1px #fff}
+.btn.big{min-height:54px;padding:8px 26px;font-size:20px}
+.btn.halt{background:#800000;color:#fff;box-shadow:inset 1px 1px #ff0000,inset 2px 2px #ff0000,
+inset -1px -1px #000,inset -2px -2px #000}
+.btn.halt:focus-visible{outline:1px dotted #fff}
+input[type=text],input[type=number],textarea,select{font:13px/1.35 "MS Sans Serif",Arial,Helvetica,sans-serif;color:#000;background:#fff;width:100%;padding:3px 4px;border-radius:0;
+border:1px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #000}
+textarea{resize:vertical;min-height:58px}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #000;outline-offset:1px}
+input[type=checkbox],input[type=radio]{width:14px;height:14px;margin:0 6px 0 0;vertical-align:-2px;
+accent-color:#000}
+label{display:block;margin:8px 0 2px}
+label.inline{display:flex;align-items:flex-start;margin:6px 0;font-weight:normal}
+fieldset{margin:10px 0;padding:6px 10px 10px;border:1px solid #808080;box-shadow:1px 1px #fff,inset 1px 1px #fff;
+min-width:0}
+legend{padding:0 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.row.end{justify-content:flex-end}
+.note{font-weight:normal;margin:6px 0}
+.why{font-weight:normal;margin:8px 0;padding:4px 6px;background:#fff;border:1px solid #000}
+.cmd{margin:8px 0 0;padding:3px 5px;background:#fff;color:#000;border:1px solid;
+border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #000;font:12px/1.35 "Fixedsys","Courier New",
+monospace;word-break:break-all;white-space:pre-wrap;min-height:22px}
+.cmd:before{content:"The desk will run: ";font-weight:bold}
+pre,.out{margin:6px 0;padding:6px;background:#fff;border:1px solid;border-color:#808080 #fff #fff #808080;
+box-shadow:inset 1px 1px #000;font:12px/1.35 "Fixedsys","Courier New",monospace;white-space:pre-wrap;
+word-break:break-word;max-height:300px;overflow:auto}
+h2,h3{margin:0 0 6px;font-size:13px}
+h2.q{font-size:16px;margin-bottom:8px}
+p{margin:6px 0}
+ul.flat{margin:4px 0;padding-left:18px;font-weight:normal}
+.done{display:inline-block;padding:0 6px;background:#000080;color:#fff}
+.warn{padding:4px 6px;background:#ffff00;color:#000;border:1px solid #000;font-weight:normal;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-weight:normal;background:#fff}
+th{background:#c0c0c0;border:1px solid #000;box-shadow:inset 1px 1px #fff,inset -1px -1px #808080;padding:3px 6px;
+text-align:left;font-weight:bold;position:sticky;top:0}
+td{border:1px solid #808080;padding:3px 6px;vertical-align:top}
+tr.sel td{background:#000080;color:#fff}
+tr[tabindex]:focus-visible{outline:1px dotted #000;outline-offset:-2px}
+
+/* Program Manager */
+.body.workspace{display:grid;grid-template-columns:1.25fr 1fr;gap:10px;padding:10px;
+background:#fff;align-content:start}
+.group{display:flex;flex-direction:column;border:1px solid #000;background:#c0c0c0;padding:2px;min-width:0}
+.group:first-child{grid-row:span 2}
+.group .gt{display:flex;height:19px;background:#fff;border:1px solid #000;line-height:17px}
+.group:focus-within .gt{background:#000080;color:#fff}
+.group .gt span{flex:1;text-align:center}
+.group .gt i{width:18px;background:#c0c0c0;border-right:1px solid #000;position:relative}
+.group .gt i:after{content:"";position:absolute;left:3px;right:4px;top:7px;height:3px;background:#fff;
+border:1px solid #000}
+.icons{flex:1;display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px 2px;padding:8px 4px;background:#fff;
+border:1px solid #000;border-top:0;min-height:86px}
+.icon{position:relative;display:flex;flex-direction:column;align-items:center;width:88px;padding:4px 2px;
+background:none;border:0;border-radius:0;font:13px/1.25 "MS Sans Serif",Arial,Helvetica,
+sans-serif;color:#000;cursor:default}
+.icon svg{width:32px;height:32px;margin-bottom:3px}
+.icon span{padding:0 3px;text-align:center}
+.icon:focus span,.icon.sel span{background:#000080;color:#fff}
+.icon:focus-visible{outline:1px dotted #000}
+.badge{position:absolute;top:0;left:50px;min-width:17px;height:16px;padding:0 3px;background:#800000;color:#fff;
+border:1px solid #000;font:bold 11px/14px Arial,Helvetica,sans-serif;text-align:center}
+#tray{position:absolute;left:6px;bottom:6px;display:flex;flex-wrap:wrap;gap:4px;z-index:5}
+#tray .icon{color:#fff}
+#tray .icon:focus-visible{outline:1px dotted #fff}
+
+/* Dialogs */
+#veil{position:fixed;inset:0;z-index:800;display:flex;align-items:center;justify-content:center;padding:10px}
+.dlg{position:static;width:min(560px,100%);max-height:100%}
+.dlg .body{overflow:auto}
+
+/* Record, in the manner of a file manager */
+.split{flex:1;min-height:0;display:grid;grid-template-columns:190px 1fr;grid-template-rows:1fr 150px}
+.tree{grid-row:1/3;overflow:auto;background:#fff;border-right:1px solid #000;padding:4px}
+.tree button{display:block;width:100%;text-align:left;font:13px/1.5 "MS Sans Serif",Arial,Helvetica,
+sans-serif;background:none;border:0;border-radius:0;color:#000;padding:0 4px 0 22px;position:relative}
+.tree button:before{content:"";position:absolute;left:4px;top:5px;width:12px;height:9px;background:#ffff00;
+border:1px solid #000}
+.tree button.sel,.tree button:focus-visible{background:#000080;color:#fff;outline:0}
+.list{overflow:auto;background:#fff}
+.detail{overflow:auto;background:#fff;border-top:1px solid #000}
+.detail pre{margin:0;border:0;box-shadow:none;max-height:none}
+
+/* The terminal */
+.term{flex:1;min-height:0;overflow:auto;padding:6px 8px;background:#fff;color:#000;white-space:pre-wrap;
+word-break:break-word;font:13px/1.4 "Fixedsys","Courier New",monospace;font-weight:normal}
+.term .who{font-weight:bold}
+.term .sys{color:#000080}
+.prompt{flex:none;display:flex;gap:6px;padding:6px;border-top:1px solid #000;background:#c0c0c0}
+.prompt textarea{font:13px/1.4 "Fixedsys","Courier New",monospace;min-height:44px;height:44px}
+iframe{flex:1;width:100%;border:0;background:#008080}
+
+/* Setup, in the manner of an installer */
+#setup{position:fixed;inset:0;z-index:500;display:flex;flex-direction:column;color:#fff;overflow:auto;
+background:#0000a8 repeating-conic-gradient(#0000a8 0 25%,#000080 0 50%) 0 0/4px 4px}
+#setup h1{margin:18px 26px 0;font-size:30px;font-style:italic;letter-spacing:1px}
+#setup .mid{flex:1;display:flex;align-items:center;justify-content:center;padding:14px}
+#setup .win{position:static;width:min(680px,100%);color:#000}
+#setup .foot{flex:none;padding:8px 26px 0}
+.progress{height:22px;padding:2px;background:#fff;border:1px solid #000;max-width:520px}
+.progress i{display:block;height:16px;background:repeating-linear-gradient(90deg,#000080 0 10px,#fff 10px 12px)}
+#setup .keys{display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:10px;padding:3px 26px;background:#c0c0c0;color:#000;font-weight:normal}
+
+@media(max-width:760px){
+body{overflow:auto}
+#desktop{position:static;overflow:visible;padding:6px 6px 90px}
+.win{position:static!important;width:auto!important;height:auto!important;margin:0 0 10px;min-height:0}
+.win .body{max-height:none}
+.grip{display:none}
+.body.workspace{grid-template-columns:1fr}
+.split{grid-template-columns:1fr;grid-template-rows:auto 240px 150px}
+.tree{grid-row:auto;border-right:0;border-bottom:1px solid #000;max-height:120px}
+#tray{position:fixed}
+#setup h1{font-size:22px;margin:10px 12px 0}
+#setup .foot{padding:8px 12px 0}
+}

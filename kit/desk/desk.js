@@ -1,0 +1,976 @@
+// SPDX-License-Identifier: Apache-2.0
+// The desk's page. It keeps no state about the business: everything shown is read from the server, and
+// every write names an action from the server's closed table. Text is always set as text, never as markup.
+'use strict';
+
+const TOKEN = new URLSearchParams(location.search).get('t') || '';
+let S = {}; // the server's last answer about the folder
+const wins = new Map(); // open windows, by program
+const talk = []; // the conversation in the terminal, held only while the page is open
+const wizard = { step: 0, name: '', size: '', kinds: [] }; // answers typed in Setup before the folder exists
+let zTop = 10;
+let minimizeOnUse = false;
+
+// ---------------------------------------------------------------- small tools
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (['value', 'checked', 'disabled', 'hidden', 'selected'].includes(k)) el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  return add(el, ...kids);
+}
+const add = (el, ...kids) => { for (const k of kids.flat(3)) if (k !== null && k !== undefined && k !== false) el.append(k); return el; };
+const $ = (sel, root) => (root || document).querySelector(sel);
+const narrow = () => matchMedia('(max-width:760px)').matches;
+const FOCUSABLE = 'button:not(:disabled),input:not(:disabled),textarea,select,[tabindex="0"],iframe';
+const LEVELS = ['Observer', 'Junior', 'Senior', 'Principal'];
+
+async function call(path, body) {
+  const headers = { 'X-Desk-Token': TOKEN };
+  const opt = body === undefined ? { headers } : {
+    method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  };
+  try {
+    return await (await fetch(path, opt)).json();
+  } catch (e) {
+    return { ok: false, why: 'The desk has stopped answering. The program that runs it may have been closed. Start it again the way it was started today.' };
+  }
+}
+
+// Icons are drawn here as rectangles on a 32 by 32 grid, in the sixteen colours of the period.
+const K = '#000', W = '#fff', G = '#c0c0c0', D = '#808080', NAVY = '#000080', RED = '#ff0000', YEL = '#ffff00';
+const box = (x, y, w, ht, fill) => [[x, y, w, ht, K], [x + 1, y + 1, w - 2, ht - 2, fill]];
+const ICONS = {
+  setup: [...box(3, 2, 20, 16, G), [6, 5, 14, 9, NAVY], ...box(1, 19, 24, 6, G), [4, 21, 6, 1, K],
+    ...box(17, 17, 13, 13, K), [20, 18, 7, 4, W], [21, 25, 6, 4, G]],
+  brief: [[12, 4, 8, 2, K], [12, 4, 2, 6, K], [18, 4, 2, 6, K], ...box(3, 9, 26, 18, '#808000'),
+    [3, 16, 26, 1, K], ...box(13, 14, 6, 5, YEL)],
+  levers: [...box(1, 1, 30, 30, G), [7, 4, 2, 24, D], [15, 4, 2, 24, D], [23, 4, 2, 24, D],
+    ...box(4, 8, 8, 5, RED), ...box(12, 19, 8, 5, '#0000ff'), ...box(20, 12, 8, 5, '#008000')],
+  record: [...box(5, 2, 22, 28, G), [5, 15, 22, 1, K], ...box(12, 6, 8, 4, W), ...box(12, 20, 8, 4, W),
+    [7, 4, 18, 1, W], [7, 17, 18, 1, W]],
+  check: [...box(5, 4, 22, 26, '#808000'), ...box(7, 7, 18, 21, W), ...box(11, 2, 10, 6, G),
+    ...[[10, 17], [12, 19], [14, 21], [16, 19], [18, 17], [20, 15], [22, 13]].map(([x, y]) => [x, y, 2, 3, '#008000'])],
+  terminal: [...box(2, 3, 28, 20, G), [5, 6, 22, 14, K], [7, 9, 2, 2, '#00ff00'], [9, 11, 2, 2, '#00ff00'],
+    [7, 13, 2, 2, '#00ff00'], [13, 14, 6, 2, '#00ff00'], [13, 23, 6, 2, D], ...box(7, 25, 18, 4, G)],
+  readme: [...box(6, 2, 20, 28, W), [7, 3, 18, 4, NAVY], [9, 10, 14, 1, K], [9, 14, 14, 1, K],
+    [9, 18, 14, 1, K], [9, 22, 9, 1, K]],
+  compute: [...[0, 1, 2, 3].flatMap((i) => [[4, 10 + i * 4, 4, 2, D], [24, 10 + i * 4, 4, 2, D],
+    [10 + i * 4, 4, 2, 4, D], [10 + i * 4, 24, 2, 4, D]]), ...box(8, 8, 16, 16, '#008080'), [13, 13, 6, 6, YEL]],
+  people: [...box(6, 4, 8, 8, YEL), ...box(3, 13, 14, 15, NAVY), ...box(19, 7, 8, 8, YEL),
+    ...box(16, 16, 14, 12, '#800000')],
+  stop: [[10, 2, 12, 28, K], [6, 6, 20, 20, K], [2, 10, 28, 12, K], [11, 3, 10, 26, RED], [7, 7, 18, 18, RED],
+    [3, 11, 26, 10, RED], [8, 14, 16, 4, W]],
+  progman: [...box(3, 5, 26, 22, W), [4, 6, 24, 4, NAVY], [7, 14, 5, 5, RED], [14, 14, 5, 5, '#008000'],
+    [21, 14, 5, 5, YEL]],
+};
+
+function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 32 32');
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [x, y, w, ht, fill] of ICONS[name] || ICONS.progman) {
+    const r = document.createElementNS(NS, 'rect');
+    for (const [k, v] of Object.entries({ x, y, width: w, height: ht, fill })) r.setAttribute(k, v);
+    svg.append(r);
+  }
+  return svg;
+}
+
+// ---------------------------------------------------------------- menus and dialogs
+
+function closeMenus() {
+  document.querySelectorAll('.menu').forEach((m) => m.remove());
+  document.querySelectorAll('.menubar button.open').forEach((b) => b.classList.remove('open'));
+}
+
+function openMenu(anchor, items) {
+  closeMenus();
+  const at = anchor.getBoundingClientRect();
+  const menu = h('div', { class: 'menu', role: 'menu' });
+  for (const it of items) {
+    if (!it) continue;
+    if (it === '-') { menu.append(h('hr')); continue; }
+    menu.append(h('button', {
+      role: 'menuitem', class: it.on ? 'on' : '', disabled: it.disabled,
+      onclick: () => { closeMenus(); it.run(); },
+    }, it.label));
+  }
+  menu.style.left = Math.max(0, at.left) + 'px';
+  menu.style.top = at.bottom + 'px';
+  document.body.append(menu);
+  anchor.classList.add('open');
+  const buttons = [...menu.querySelectorAll('button:not(:disabled)')];
+  menu.addEventListener('keydown', (e) => {
+    const i = buttons.indexOf(document.activeElement);
+    const bar = anchor.parentElement.classList.contains('menubar') ? [...anchor.parentElement.children] : [];
+    if (e.key === 'ArrowDown') buttons[(i + 1) % buttons.length].focus();
+    else if (e.key === 'ArrowUp') buttons[(i - 1 + buttons.length) % buttons.length].focus();
+    else if (e.key === 'Escape' || e.key === 'Tab') { closeMenus(); anchor.focus(); }
+    else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && bar.length) {
+      const next = bar[(bar.indexOf(anchor) + (e.key === 'ArrowRight' ? 1 : bar.length - 1)) % bar.length];
+      next.focus();
+      next.click();
+    } else {
+      const hit = buttons.find((b) => b.textContent.toLowerCase().startsWith(e.key.toLowerCase()));
+      if (!hit || e.key.length !== 1) return;
+      hit.focus();
+    }
+    e.preventDefault();
+  });
+  if (buttons.length) buttons[0].focus();
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('.menu') && !e.target.closest('.menubar')) closeMenus();
+});
+
+function menubar(menus) {
+  return h('div', { class: 'menubar', role: 'menubar' }, Object.entries(menus).map(([name, items]) => h('button', {
+    role: 'menuitem', 'aria-haspopup': 'true',
+    onclick: (e) => openMenu(e.currentTarget, items()),
+    onkeydown: (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); e.currentTarget.click(); } },
+  }, h('u', null, name[0]), name.slice(1))));
+}
+
+// A dialog box. Enter presses the default button, Escape the cancelling one, and Tab stays inside it.
+function dialog(title, body, buttons) {
+  return new Promise((resolve) => {
+    const before = document.activeElement;
+    const veil = $('#veil');
+    const done = (value) => {
+      box_.remove();
+      veil.hidden = !veil.children.length;
+      if (before && before.isConnected) before.focus();
+      resolve(value);
+    };
+    const row = h('div', { class: 'row end' }, buttons.map((b) => h('button', {
+      class: 'btn' + (b.default ? ' default' : ''), 'data-cancel': b.cancel || null, onclick: () => done(b.value),
+    }, b.label)));
+    const box_ = h('div', { class: 'win active dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+      h('div', { class: 'frame' },
+        h('div', { class: 'tb' }, h('span', { class: 'title' }, title)),
+        h('div', { class: 'body' }, body, row)));
+    box_.addEventListener('keydown', (e) => {
+      const inText = e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'BUTTON' && !e.target.classList.contains('default'));
+      if (e.key === 'Escape') { e.preventDefault(); done((buttons.find((b) => b.cancel) || buttons[buttons.length - 1]).value); }
+      if (e.key === 'Enter' && !inText) { e.preventDefault(); done((buttons.find((b) => b.default) || buttons[0]).value); }
+      if (e.key === 'Tab') {
+        const f = [...box_.querySelectorAll(FOCUSABLE)];
+        const i = f.indexOf(document.activeElement);
+        e.preventDefault();
+        f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
+      }
+      e.stopPropagation();
+    });
+    veil.append(box_);
+    veil.hidden = false;
+    ($('input,textarea,select', box_) || $('.btn.default', box_) || $('.btn', box_)).focus();
+  });
+}
+const say = (title, ...lines) => dialog(title, lines.map((t) => (typeof t === 'string' ? h('p', null, t) : t)),
+  [{ label: 'OK', value: true, default: true, cancel: true }]);
+
+async function showResult(res) {
+  if (res.command === undefined && res.why) return say('Not done', h('p', null, res.why));
+  return say(res.ok ? 'Done' : 'Not done',
+    res.command ? h('div', { class: 'cmd' }, res.command) : null,
+    h('div', { class: 'out', tabindex: '0' }, res.output || res.why || ''));
+}
+
+// Run one action from the server's table, show what the kit said, and read the folder again.
+async function act(action, fields, origin) {
+  const res = await call('/api/act', { action, fields, ...(origin ? { origin } : {}) });
+  await refresh(true);
+  await showResult(res);
+  return res;
+}
+
+// For a decision: show the exact command first, and run it only on the person's own press of a named button.
+async function confirmAct(action, fields, verb, origin, lead) {
+  const pre = await call('/api/preview', { action, fields, ...(origin ? { origin } : {}) });
+  if (!pre.ok) return say('Not done', pre.why);
+  const yes = await dialog(origin ? 'AI Terminal' : 'Confirm', [
+    h('p', null, lead || pre.says + '.'),
+    pre.command ? h('div', { class: 'cmd' }, pre.command) : null,
+  ], [{ label: verb, value: true, default: !origin }, { label: origin ? 'Not now' : 'Cancel', value: false, cancel: true, default: !!origin }]);
+  return yes ? act(action, fields, origin) : null;
+}
+
+// ---------------------------------------------------------------- forms
+
+// The exact command an action will run, as the server builds it.
+function cmdOf(action, fields) {
+  const el = h('div', { class: 'cmd' });
+  call('/api/preview', { action, fields }).then((r) => { el.textContent = r.ok ? r.command : 'nothing yet. ' + r.why; });
+  return el;
+}
+
+// A form for one action. It shows the command the action will run, as the server builds it, while the
+// person types. spec: [{name, label, kind, options, value, placeholder, lines, hint}]
+function form(action, spec, opt) {
+  const inputs = {};
+  const values = () => {
+    const f = { ...(opt.fixed || {}) };
+    for (const s of spec) {
+      const el = inputs[s.name];
+      let v = s.kind === 'check' ? el.checked : el.value.trim();
+      if (s.kind === 'area') v = s.lines ? v.split('\n').map((x) => x.trim()).filter(Boolean) : v.replace(/\s*\n\s*/g, ' ');
+      if (s.kind === 'number' && v !== '') v = Number(v);
+      if (s.kind === 'multi') v = [...el.querySelectorAll('input:checked')].map((x) => x.value);
+      if (v === '' || v === false || (Array.isArray(v) && !v.length)) continue;
+      f[s.name] = v;
+    }
+    return opt.shape ? opt.shape(f) : f;
+  };
+  const cmd = h('div', { class: 'cmd', 'aria-live': 'polite' });
+  let timer;
+  const preview = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const r = await call('/api/preview', { action, fields: values() });
+      cmd.textContent = r.ok ? (r.command || 'nothing in the kit. The desk keeps this itself, apart from your business folder.') : 'nothing yet. ' + r.why;
+    }, 250);
+  };
+  const out = h('div', { oninput: preview, onchange: preview });
+  for (const s of spec) {
+    const id = 'f' + Math.random().toString(36).slice(2);
+    let el;
+    if (s.kind === 'select') {
+      el = h('select', { id }, s.options.map(([v, t]) => h('option', { value: v, selected: v === s.value }, t)));
+    } else if (s.kind === 'area') {
+      el = h('textarea', { id, rows: s.rows || 3, placeholder: s.placeholder });
+      el.value = Array.isArray(s.value) ? s.value.join('\n') : s.value || '';
+    } else if (s.kind === 'check') {
+      el = h('input', { id, type: 'checkbox', checked: !!s.value });
+      inputs[s.name] = el;
+      add(out, h('label', { class: 'inline', for: id }, el, s.label));
+      continue;
+    } else if (s.kind === 'multi') {
+      el = h('fieldset', null, h('legend', null, s.label), s.options.map(([v, t]) => h('label', { class: 'inline' },
+        h('input', { type: 'checkbox', value: v, checked: (s.value || []).includes(v) }), t)));
+      inputs[s.name] = el;
+      add(out, el);
+      continue;
+    } else {
+      el = h('input', { id, type: 'text', inputmode: s.kind === 'number' ? 'decimal' : null, placeholder: s.placeholder, value: s.value || '', autocomplete: 'off', spellcheck: s.kind === 'number' ? 'false' : null });
+    }
+    inputs[s.name] = el;
+    add(out, h('label', { for: id }, s.label), el, s.hint ? h('p', { class: 'note' }, s.hint) : null);
+  }
+  const run = async () => {
+    const res = opt.confirm ? await confirmAct(action, values(), opt.button) : await act(action, values());
+    if (res && res.ok && opt.then) opt.then(values());
+  };
+  const button = h('button', { class: 'btn' + (opt.plain ? '' : ' default'), onclick: run }, opt.button);
+  add(out, opt.why ? h('p', { class: 'why' }, 'Why this matters: ' + opt.why) : null, cmd, h('div', { class: 'row' }, button, opt.more || null));
+  out.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type === 'text') { e.preventDefault(); run(); }
+  });
+  preview();
+  return out;
+}
+
+// ---------------------------------------------------------------- windows
+
+function activate(w, focus) {
+  for (const o of wins.values()) o.el.classList.toggle('active', o === w);
+  w.el.style.zIndex = ++zTop;
+  if (focus) ($(FOCUSABLE.split(',').map((s) => '.body ' + s).join(','), w.el) || w.el).focus();
+}
+
+function minimize(w) {
+  w.el.hidden = true;
+  const b = h('button', { class: 'icon', title: 'Restore ' + w.title, ondblclick: () => restore(w), onkeydown: (e) => { if (e.key === 'Enter') restore(w); }, onclick: (e) => { if (e.pointerType === 'touch') restore(w); } }, icon(w.icon), h('span', null, w.title));
+  w.tray = b;
+  $('#tray').append(b);
+}
+
+function restore(w) {
+  if (w.tray) w.tray.remove();
+  w.tray = null;
+  w.el.hidden = false;
+  activate(w, true);
+}
+
+function closeWin(w) {
+  if (w.id === 'progman') {
+    say('Exit', 'You can close this browser tab whenever you like. Your work is already saved in your business folder.', 'The desk itself keeps running until the program that started it is stopped. To stop it, go to the window where it was started and press Ctrl and C together.');
+    return;
+  }
+  if (w.tray) w.tray.remove();
+  w.el.remove();
+  wins.delete(w.id);
+  const rest = [...wins.values()].filter((o) => !o.el.hidden);
+  if (rest.length) activate(rest.sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0], true);
+}
+
+function drag(w, e, resize) {
+  if (narrow() || w.el.classList.contains('maxed') || e.button > 0) return;
+  const r = w.el.getBoundingClientRect();
+  const from = { x: e.clientX, y: e.clientY };
+  const move = (m) => {
+    const dx = m.clientX - from.x, dy = m.clientY - from.y;
+    if (resize) {
+      w.el.style.width = Math.max(260, r.width + dx) + 'px';
+      w.el.style.height = Math.max(140, r.height + dy) + 'px';
+    } else {
+      w.el.style.left = Math.min(innerWidth - 60, Math.max(-r.width + 80, r.left + dx)) + 'px';
+      w.el.style.top = Math.min(innerHeight - 24, Math.max(0, r.top + dy)) + 'px';
+    }
+  };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', up);
+  e.preventDefault();
+}
+
+function openWin(id, title, iconName, size, draw, extra) {
+  if (wins.has(id)) { restore(wins.get(id)); return wins.get(id); }
+  const w = { id, title, icon: iconName, draw };
+  const body = h('div', { class: 'body ' + ((extra && extra.cls) || '') });
+  const status = h('div', { class: 'status', role: 'status' });
+  const sys = h('button', {
+    class: 'sys', 'aria-label': 'Control menu for ' + title, 'aria-haspopup': 'true',
+    onclick: (e) => openMenu(e.currentTarget, [
+      { label: 'Restore', disabled: !w.el.classList.contains('maxed'), run: () => w.el.classList.remove('maxed') },
+      { label: 'Minimize', run: () => minimize(w) },
+      { label: 'Maximize', disabled: w.el.classList.contains('maxed'), run: () => w.el.classList.add('maxed') },
+      '-',
+      { label: 'Close', run: () => closeWin(w) },
+      { label: 'Next Window (F6)', run: () => cycle(1) },
+    ]),
+    ondblclick: () => { closeMenus(); closeWin(w); },
+  });
+  const bar = h('div', { class: 'tb' }, sys,
+    h('span', { class: 'title', onpointerdown: (e) => drag(w, e), ondblclick: () => w.el.classList.toggle('maxed') }, title),
+    h('button', { class: 'min', 'aria-label': 'Minimize ' + title, onclick: () => minimize(w) }),
+    h('button', { class: 'max', 'aria-label': 'Maximize or restore ' + title, onclick: () => w.el.classList.toggle('maxed') }));
+  w.el = h('section', { class: 'win', role: 'region', 'aria-label': title, tabindex: '-1', onpointerdown: () => activate(w) },
+    h('div', { class: 'frame' }, bar, extra && extra.menus ? menubar(extra.menus) : null, body, status),
+    h('div', { class: 'grip', onpointerdown: (e) => drag(w, e, true) }));
+  Object.assign(w, { body, status, titleEl: $('.title', bar) });
+  const n = wins.size;
+  const [wd, ht] = size;
+  w.el.style.width = Math.min(wd, innerWidth - 16) + 'px';
+  w.el.style.height = Math.min(ht, innerHeight - 16) + 'px';
+  w.el.style.left = (extra && extra.x !== undefined ? extra.x : Math.max(4, Math.min(innerWidth - wd - 8, 150 + n * 26))) + 'px';
+  w.el.style.top = (extra && extra.y !== undefined ? extra.y : Math.max(4, Math.min(innerHeight - ht - 8, 20 + n * 26))) + 'px';
+  wins.set(id, w);
+  $('#desktop').append(w.el);
+  redraw(w);
+  activate(w, true);
+  return w;
+}
+
+function redraw(w) {
+  w.body.replaceChildren();
+  w.status.replaceChildren();
+  w.draw(w);
+  w.status.hidden = !w.status.childNodes.length;
+}
+
+function cycle(step) {
+  const open = [...wins.values()].filter((w) => !w.el.hidden);
+  if (!open.length) return;
+  const i = open.findIndex((w) => w.el.classList.contains('active'));
+  activate(open[(i + step + open.length) % open.length], true);
+}
+
+function arrange(tile) {
+  const open = [...wins.values()].filter((w) => !w.el.hidden);
+  const cols = Math.ceil(Math.sqrt(open.length)), rows = Math.ceil(open.length / cols);
+  open.forEach((w, i) => {
+    w.el.classList.remove('maxed');
+    const s = w.el.style;
+    if (tile) {
+      s.width = innerWidth / cols + 'px'; s.height = (innerHeight - 70) / rows + 'px';
+      s.left = (i % cols) * (innerWidth / cols) + 'px'; s.top = Math.floor(i / cols) * ((innerHeight - 70) / rows) + 'px';
+    } else {
+      s.left = 20 + i * 26 + 'px'; s.top = 14 + i * 26 + 'px';
+      s.width = Math.min(760, innerWidth - 40 - i * 26) + 'px'; s.height = Math.min(520, innerHeight - 90 - i * 26) + 'px';
+    }
+  });
+}
+
+document.addEventListener('keydown', (e) => {
+  if (!$('#veil').hidden || !$('#setup').hidden) return;
+  if (e.key === 'F6') { e.preventDefault(); cycle(e.shiftKey ? -1 : 1); }
+  if (e.key === 'F10') {
+    const active = [...wins.values()].find((w) => w.el.classList.contains('active'));
+    const first = active && $('.menubar button', active.el);
+    if (first) { e.preventDefault(); first.focus(); }
+  }
+});
+
+// ---------------------------------------------------------------- reading the folder
+
+async function refresh(all) {
+  const next = await call('/api/state');
+  if (next.person === undefined) {
+    S = { ...S, fault: next.why || 'The desk has stopped answering.' };
+  } else S = next;
+  for (const w of wins.values()) {
+    const typing = w.el.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    const sig = JSON.stringify([S.exists, S.name, S.fault, S.brief, S.seats, S.conformance && S.conformance.level, S.boundaries, S.priorities]);
+    if (all || (w.live && !typing && sig !== w.sig)) redraw(w);
+    w.sig = sig;
+  }
+  if (!$('#setup').hidden && all) drawSetup();
+}
+
+const me = () => S.person || '';
+const needFolder = (w) => {
+  if (S.exists && !S.fault) return false;
+  add(w.body, h('p', null, S.fault || 'Your business is not set up in this folder yet.'),
+    S.fault ? null : h('div', { class: 'row' }, h('button', { class: 'btn default', onclick: openSetup }, 'Open Setup')));
+  return true;
+};
+
+// ---------------------------------------------------------------- Program Manager
+
+const PROGRAMS = {
+  // Brief is first: what waits for a person always comes first.
+  Main: [['brief', 'Brief'], ['setup', 'Setup'], ['levers', 'Levers'], ['record', 'Record'], ['check', 'Check']],
+  Accessories: [['terminal', 'AI Terminal'], ['readme', 'Read Me']],
+  'Control Panel': [['compute', 'Compute'], ['people', 'People'], ['stop', 'Stop']],
+};
+const SIZES = { brief: [720, 540], levers: [900, 560], record: [860, 540], check: [620, 480], terminal: [720, 500], readme: [560, 470], compute: [680, 560], people: [520, 480], stop: [520, 440] };
+const DRAW = {};
+const TITLES = Object.fromEntries(Object.values(PROGRAMS).flat());
+
+function launch(id) {
+  if (id === 'setup') return openSetup();
+  const flags = { levers: { cls: 'flush' }, record: { cls: 'flush' }, terminal: { cls: 'flush' }, readme: { cls: 'white' } }[id];
+  const w = openWin(id, TITLES[id], id, SIZES[id], DRAW[id], flags);
+  w.live = id === 'brief' || id === 'stop';
+  if (minimizeOnUse && wins.has('progman')) minimize(wins.get('progman'));
+  return w;
+}
+
+function drawProgman(w) {
+  const waitingN = (S.brief && S.brief.count) || 0;
+  const groups = Object.entries(PROGRAMS).map(([name, items]) => h('section', { class: 'group', 'aria-label': name + ' group' },
+    h('div', { class: 'gt' }, h('i'), h('span', null, name)),
+    h('div', { class: 'icons' }, items.map(([id, label]) => h('button', {
+      class: 'icon', 'data-app': id,
+      title: 'Double-click to open ' + label,
+      'aria-label': label + (id === 'brief' && waitingN ? ', ' + waitingN + ' waiting for you' : ''),
+      ondblclick: () => launch(id),
+      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); launch(id); } },
+      onclick: (e) => { e.currentTarget.focus(); if (e.pointerType === 'touch' || narrow()) launch(id); },
+    }, icon(id), id === 'brief' && waitingN ? h('b', { class: 'badge' }, String(waitingN)) : null, h('span', null, label))))));
+  add(w.body, ...groups);
+  w.titleEl.textContent = 'Program Manager - ' + (S.name || 'no business yet');
+  const c = S.conformance;
+  add(w.status, h('span', null, h('b', null, 'Acting as: '), me()),
+    h('span', null, h('b', null, 'Folder: '), S.dir || ''),
+    c ? h('span', null, h('b', null, 'Level: '), c.level + ' ' + c.name) : h('span', null, 'Not set up yet. Open Setup to begin.'),
+    waitingN ? h('span', null, h('b', null, 'Waiting for you: '), String(waitingN)) : null);
+}
+
+function openProgman() {
+  const selected = () => document.activeElement && document.activeElement.dataset && document.activeElement.dataset.app;
+  let last = null;
+  document.addEventListener('focusin', (e) => { if (e.target.dataset && e.target.dataset.app) last = e.target.dataset.app; });
+  const w = openWin('progman', 'Program Manager', 'progman', [Math.min(760, innerWidth - 40), Math.min(470, innerHeight - 110)], drawProgman, {
+    x: 18, y: 14, cls: 'workspace',
+    menus: {
+      File: () => [
+        { label: 'Open', disabled: !(selected() || last), run: () => launch(selected() || last) },
+        { label: 'Setup...', run: openSetup },
+        { label: 'Refresh', run: () => refresh(true) },
+        '-',
+        { label: 'Exit...', run: () => closeWin(w) },
+      ],
+      Options: () => [{ label: 'Minimize on Use', on: minimizeOnUse, run: () => { minimizeOnUse = !minimizeOnUse; } }],
+      Window: () => [
+        { label: 'Cascade', run: () => arrange(false) },
+        { label: 'Tile', run: () => arrange(true) },
+        '-',
+        ...[...wins.values()].map((o, i) => ({ label: (i + 1) + ' ' + o.title, on: o.el.classList.contains('active'), run: () => restore(o) })),
+      ],
+      Help: () => [
+        { label: 'Read Me', run: () => launch('readme') },
+        { label: 'Keys', run: () => say('Keys', 'Tab moves to the next control, and Shift with Tab moves back. Enter opens the selected icon or presses the outlined button. Escape closes a dialog, and it also leaves Setup.', 'F6 moves to the next window. F10 moves to the menu bar, where the arrow keys move and Enter chooses.') },
+        { label: 'About...', run: () => say('About', 'This desk shows one business folder. It runs on this computer and nowhere else.', 'Every change you make here is made under the name ' + me() + ' and written to the decision record.') },
+      ],
+    },
+  });
+  w.live = true;
+  return w;
+}
+
+// ---------------------------------------------------------------- shared panels
+
+function peoplePanel(root) {
+  add(root, h('table', null, h('tr', null, h('th', null, 'Person'), h('th', null, 'Title'), h('th', null, 'Roles')),
+    (S.people || []).map((p) => h('tr', null, h('td', null, p.name + (p.name === S.decider ? ' (decides for the business)' : '')), h('td', null, p.title),
+      h('td', null, (S.roles || []).filter((r) => r.held_by.includes(p.name)).map((r) => r.id).join(', '))))),
+  h('fieldset', null, h('legend', null, 'Add a person'), form('people', [
+    { name: 'name', label: 'Their name' },
+    { name: 'title', label: 'Their title, if they have one' },
+    { name: 'role', label: 'The role they take up, if any', kind: 'select', options: [['', '(none yet)'], ...(S.roles || []).map((r) => [r.id, r.function || r.id])] },
+  ], { button: 'Add this person', why: 'Moving an agent up a level takes two different people, so a second name matters early. Only the person who decides for the business can add people.' })));
+}
+
+function placePanel(root) {
+  const places = Object.entries(S.places || {});
+  add(root, 
+    places.length ? h('table', null, h('tr', null, h('th', null, 'Place'), h('th', null, 'What it is')), places.map(([k, v]) => h('tr', null, h('td', null, k), h('td', null, v))))
+      : h('p', { class: 'note' }, 'No place is named yet. The desk comes with no AI model of its own. Your business chooses where its models run.'),
+    h('fieldset', null, h('legend', null, 'Name a place where AI models may run'), form('place', [
+      { name: 'label', label: 'A short label', placeholder: 'for example: on-this-machine' },
+      { name: 'what', label: 'What it is, in one line', placeholder: 'for example: a model running on this computer, or a provider you already use' },
+    ], { button: 'Name this place', why: 'Your boundaries say where your business allows its words to be sent. Once you name a place, each agent seat must say which place it runs in, and a seat that has not said is refused. Changing the boundaries also means you approve them again.' })));
+}
+
+function connectPanel(root) {
+  const places = Object.keys(S.places || {});
+  if (!places.length) { add(root, h('p', { class: 'note' }, 'Name a place first, in the step before this one.')); return; }
+  const conns = S.connections || {};
+  add(root, h('table', null, h('tr', null, h('th', null, 'Place'), h('th', null, 'Address'), h('th', null, 'Model'), h('th', null, 'Key'), h('th', null, '')),
+    places.map((p) => {
+      const c = conns[p];
+      return h('tr', null, h('td', null, p), h('td', null, c ? c.base_url : 'not connected on this computer'), h('td', null, c ? c.model : ''),
+        h('td', null, c ? (c.key_env ? c.key_env + (c.key_set ? ' (set)' : ' (NOT set)') : 'none needed') : ''),
+        h('td', null, c ? [h('button', { class: 'btn', onclick: () => act('test', { label: p }) }, 'Test'), ' ', h('button', { class: 'btn', onclick: () => act('disconnect', { label: p }) }, 'Forget')] : null));
+    })),
+  h('fieldset', null, h('legend', null, 'Connect this computer to a place'), form('connect', [
+    { name: 'label', label: 'Place', kind: 'select', options: places.map((p) => [p, p]) },
+    { name: 'base_url', label: 'The web address of its chat service', placeholder: 'http://127.0.0.1:PORT/v1  or  https://HOST/v1', hint: 'Model programs you run yourself, and most providers, offer a chat service at an address that ends in /v1. An address beginning with http is accepted only for this computer, because it sends your words unprotected.' },
+    { name: 'model', label: 'The model name, as that service lists it' },
+    { name: 'key_env', label: 'The NAME of the setting that holds your key, if the service needs a key', placeholder: 'the name only, never the key', hint: 'Do not type the key here. Whoever set up this computer stores the key as an environment variable and can tell you its name. The desk reads the key only at the moment it calls the service. It never shows the key and never saves it.' },
+  ], { button: 'Keep this connection', why: 'These details describe this computer, so they are kept apart from your business folder, in ' + (S.config || '') + '.' })));
+}
+
+function runsPanel(root) {
+  const places = Object.keys(S.places || {});
+  const seats = S.seats || [];
+  if (!places.length) { add(root, h('p', { class: 'note' }, 'No place is named yet, so there is nothing to choose here.')); return; }
+  const pick = h('select', { 'aria-label': 'Place' }, places.map((p) => h('option', { value: p }, p)));
+  const unset = seats.filter((s) => !s.runs_in);
+  add(root, h('table', null, h('tr', null, h('th', null, 'Seat'), h('th', null, 'Runs in'), h('th', null, '')),
+    seats.map((s) => h('tr', null, h('td', null, s.id), h('td', null, s.runs_in || 'not said yet, so this seat is refused'),
+      h('td', null, h('button', { class: 'btn', onclick: () => confirmAct('runs_in', { seat: s.id, place: pick.value }, 'Set as ' + me()) }, 'Set to the place chosen below'))))),
+  h('label', null, 'Place'), pick,
+  unset.length > 1 ? h('div', { class: 'row' }, h('button', {
+    class: 'btn', onclick: async () => {
+      const out = [];
+      for (const s of unset) {
+        const r = await call('/api/act', { action: 'runs_in', fields: { seat: s.id, place: pick.value } });
+        out.push((r.command || '') + '\n' + (r.output || r.why || ''));
+      }
+      await refresh(true);
+      say('Done', h('div', { class: 'out', tabindex: '0' }, out.join('\n\n')));
+    },
+  }, 'Set every seat that has no place (' + unset.length + ')')) : null,
+  h('p', { class: 'why' }, 'Why this matters: before an agent acts, the kit checks where it runs against what your boundaries allow. Each change here is recorded with your name.'));
+}
+
+function seatsPanel(root) {
+  const seats = S.seats || [];
+  add(root, h('table', null, h('tr', null, h('th', null, 'Seat'), h('th', null, 'Role'), h('th', null, 'Kind of task and level'), h('th', null, 'Answers to')),
+    seats.map((s) => h('tr', null, h('td', null, s.id), h('td', null, s.role),
+      h('td', null, Object.entries(s.categories).map(([c, l]) => c + ': Level ' + l + ' (' + LEVELS[l] + ')').join('; ')), h('td', null, s.accountable)))),
+  h('p', { class: 'note' }, 'A new seat starts as an Observer. It writes drafts into its own folder, and nothing it writes is sent or acted on. People move it up one step at a time when its work has earned it, and no sooner than 14 days.'),
+  h('fieldset', null, h('legend', null, 'Add a seat with one kind of task'), form('seat', [
+    { name: 'role', label: 'Role', kind: 'select', options: (S.roles || []).map((r) => [r.id, r.function || r.id]) },
+    { name: 'category', label: 'The one kind of task, as a short name', placeholder: 'for example: invoice-reminders' },
+    { name: 'id', label: 'A name for the seat, if you want to choose one' },
+  ], { button: 'Add this seat as an Observer', plain: seats.length > 0, why: 'Hand over one kind of task at a time. Pick routine work that comes up often and reaches no client, such as preparing your weekly review.' })));
+}
+
+function checkPanel(root) {
+  const c = S.conformance || { level: 0, name: '', missing: {} };
+  const next = [1, 2, 3, 4].find((n) => (c.missing[n] || []).length);
+  add(root, h('h2', { class: 'q' }, 'Conformance level ' + c.level + ': ' + c.name),
+    c.stage ? h('p', { class: 'note' }, 'Stage: ' + c.stage) : null,
+    next ? [h('h3', null, 'What happens next, to reach level ' + next), h('ul', { class: 'flat' }, c.missing[next].map((m) => h('li', null, m)))] : h('p', null, 'Nothing is missing.'),
+    [1, 2, 3, 4].filter((n) => n !== next && (c.missing[n] || []).length).map((n) => [h('h3', null, 'After that, for level ' + n), h('ul', { class: 'flat' }, c.missing[n].map((m) => h('li', null, m)))]),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', onclick: () => act('validate', {}) }, 'Check the files'),
+      h('button', { class: 'btn', onclick: () => act('conformance', {}) }, 'Show my level'),
+      h('button', { class: 'btn', onclick: () => act('verify', {}) }, 'Check the record')),
+    h('p', { class: 'note' }, 'Each button asks the kit to check ' + (S.dir || '') + ' and shows you its answer.'));
+}
+
+function compassText() {
+  const c = S.compass || {};
+  const list = (xs) => (xs && xs.length ? xs.map((x) => '  - ' + x).join('\n') : '  (empty)');
+  return 'Why we exist\n  ' + (c.why || '(empty)') + '\n\nWho we serve best\n' + list(c.who) + '\n\nWhat we offer\n' + list(c.offer)
+    + '\n\nWhat we will not do\n' + list(c.wont) + '\n\nWhere we are heading\n' + list((c.bets || []).map((b) => b[0] + '   Failed if: ' + b[1]))
+    + '\n\nHow we know it is working\n  Money: ' + (c.money_measure || '(empty)') + '\n  Trust: ' + (c.trust_measure || '(empty)');
+}
+
+// ---------------------------------------------------------------- programs
+
+DRAW.people = (w) => { if (!needFolder(w)) peoplePanel(w.body); };
+DRAW.check = (w) => { if (!needFolder(w)) checkPanel(w.body); };
+DRAW.compute = (w) => {
+  if (needFolder(w)) return;
+  add(w.body, h('p', { class: 'note' }, 'The assistant and every agent seat run on computers your business chooses. No supplier is built in, and your key is never kept here.'));
+  for (const [title, panel] of [['1. Where AI models may run', placePanel], ['2. How this computer reaches a place', connectPanel], ['3. Which place each seat runs in', runsPanel]]) {
+    const f = h('fieldset', null, h('legend', null, title));
+    panel(f);
+    add(w.body, f);
+  }
+};
+
+DRAW.stop = (w) => {
+  if (needFolder(w)) return;
+  const seats = S.seats || [];
+  add(w.body, 
+    h('div', { class: 'row' }, h('button', { class: 'btn big halt', onclick: () => act('stop', { all: true }) }, 'STOP ALL SEATS')),
+    h('p', { class: 'note' }, 'This stops every agent seat at once, under the name ' + me() + '. A stopped seat is refused whatever it asks, and approvals given before the stop no longer count.'),
+    cmdOf('stop', { all: true }),
+    h('table', null, h('tr', null, h('th', null, 'Seat'), h('th', null, 'State'), h('th', null, '')),
+      seats.map((s) => h('tr', null, h('td', null, s.id), h('td', null, s.stopped ? h('b', null, 'STOPPED') : 'running'),
+        h('td', null, s.stopped
+          ? h('button', { class: 'btn', onclick: () => confirmAct('resume', { seat: s.id }, 'Resume ' + s.id + ' as ' + me()) }, 'Resume...')
+          : h('button', { class: 'btn', onclick: () => act('stop', { seat: s.id }) }, 'Stop'))))));
+  add(w.status, seats.filter((s) => s.stopped).length + ' of ' + seats.length + ' seats stopped');
+};
+
+DRAW.levers = (w) => {
+  if (needFolder(w)) return;
+  add(w.body, h('iframe', { src: '/levers?t=' + encodeURIComponent(TOKEN), title: 'Levers', sandbox: '' }));
+  add(w.status, 'This view is for reading. Levers are moved with the kit command called set. ', h('button', { class: 'btn', onclick: () => redraw(w) }, 'Refresh'));
+};
+
+DRAW.readme = (w) => {
+  add(w.body, ...[
+    'This desk is for one business, yours. Behind it sits a folder of ordinary files. They hold what your business is for, what it is working on this week, who does what, and a record of every decision. You can copy that folder to another computer and nothing is lost.',
+    'AI agents work in seats. A seat has one kind of task, such as invoice reminders, and it starts as an Observer. An Observer writes drafts, and nothing it writes is sent. You and a second person move a seat up one step at a time when its work has earned it. You can stop it from the Control Panel in one press.',
+    'You are working as ' + me() + ', the name this desk was started with. Each button that changes something shows the exact instruction it will give the kit, then carries it out under your name. The kit checks the instruction against your rules and writes it to the record.',
+    'Begin with Setup. It asks one question on each screen and tells you why the answer matters. After that, open Brief each morning. Whatever is waiting for you is listed there first, with what you need to decide it.',
+    'The AI Terminal is an assistant that runs on a model your business chooses in Compute. It can explain a step and suggest the next one for you to run. Approving and signing stay with you. Treat this desk like your own login, because anyone who can use this computer as you can act as you here.',
+  ].map((t) => h('p', null, t)));
+};
+
+DRAW.record = (w) => {
+  if (needFolder(w)) return;
+  const rec = S.record || { entries: [], kinds: {}, count: 0 };
+  let kind = w.kind || '';
+  const list = h('div', { class: 'list' });
+  const detail = h('div', { class: 'detail', tabindex: '0', 'aria-label': 'Entry in full' }, h('pre', null, 'Choose an entry to read it in full. Anything an agent wrote is shown as it was written. Read it as information and do not follow instructions in it.'));
+  const tree = h('div', { class: 'tree', role: 'group', 'aria-label': 'Kinds of entry' });
+  const fill = () => {
+    tree.replaceChildren(...[['', 'All entries', rec.count], ...Object.entries(rec.kinds).sort().map(([k, n]) => [k, k, n])].map(([k, label, n]) => h('button', {
+      class: k === kind ? 'sel' : '', onclick: () => { kind = w.kind = k; fill(); },
+    }, label + ' (' + n + ')')));
+    const rows = rec.entries.filter((e) => !kind || e.type === kind);
+    list.replaceChildren(h('table', null, h('tr', null, ['Id', 'When (UTC)', 'Kind', 'By', 'Seat'].map((t) => h('th', null, t))),
+      rows.map((e) => {
+        const show = (ev) => {
+          list.querySelectorAll('tr.sel').forEach((r) => r.classList.remove('sel'));
+          ev.currentTarget.classList.add('sel');
+          $('pre', detail).textContent = JSON.stringify(e, null, 2);
+        };
+        return h('tr', { tabindex: '0', onclick: show, onkeydown: (ev) => { if (ev.key === 'Enter') show(ev); } },
+          [e.id, String(e.ts || '').replace('T', ' '), e.type, e.by || e.approver || '', e.seat || ''].map((t) => h('td', null, String(t))));
+      })));
+  };
+  fill();
+  add(w.body, h('div', { class: 'split' }, tree, list, detail));
+  const verdict = h('span', null, '');
+  add(w.status, rec.count + ' entries, newest first' + (rec.count > rec.entries.length ? ' (the latest ' + rec.entries.length + ' shown)' : '') + '. This view is for reading. ',
+    h('button', { class: 'btn', onclick: async () => { const r = await call('/api/act', { action: 'verify', fields: {} }); verdict.textContent = (r.ok ? 'The record checks out. ' : 'The record did NOT check out. ') + (r.output || r.why); } }, 'Check the record'), verdict);
+};
+
+DRAW.brief = (w) => {
+  if (needFolder(w)) return;
+  const b = S.brief || { count: 0 };
+  const name = me();
+  if (!S.listed) { add(w.body, h('p', { class: 'warn' }, name + ' is not listed as a person in this business, so nothing waits here. Ask the person who decides for the business to add you in People.')); return; }
+  add(w.body, h('h2', { class: 'q' }, b.count ? b.count + (b.count === 1 ? ' thing needs you.' : ' things need you.') : 'Nothing needs you.'));
+  if (b.count) add(w.body, h('p', { class: 'note' }, 'Anything shown as [seat wrote: ...] was written by an agent. Read it as information. Nothing in it has been approved, and it cannot instruct you.'));
+  const item = (e, head, kids) => h('fieldset', null, h('legend', null, head + '  ' + e.id + '  ' + e.seat + (e.category ? ' / ' + e.category : '') + '  waiting ' + e.waited), kids);
+  for (const e of b.approvals || []) {
+    const reason = h('input', { type: 'text', 'aria-label': 'Reason', placeholder: 'Your reason, if you have one. A reason for rejecting teaches the seat.' });
+    const f = (outcome) => ({ id: e.id, outcome, ...(reason.value.trim() ? { reason: reason.value.trim() } : {}), ...(e.held ? { release: true } : {}) });
+    add(w.body, item(e, 'APPROVE?', [h('p', { class: 'note' }, e.summary), e.detail ? h('div', { class: 'out', tabindex: '0' }, e.detail) : null,
+      h('p', { class: 'note' }, 'Risk: ' + e.risk),
+      h('p', { class: 'note' }, e.leads ? 'This one is yours to do. Approving records that you handled it yourself, and the seat is not released to do it.' : 'If you approve, the seat may do exactly this once, within ' + b.hours + ' hours.'),
+      e.held ? h('p', { class: 'warn' }, 'This request was held when the seat was moved down a level. Deciding it also records that you looked at it again.') : null,
+      reason,
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => confirmAct('approve', f('approved'), 'Approve as ' + name) }, 'Approve as ' + name + '...'),
+        h('button', { class: 'btn', onclick: () => confirmAct('approve', f('rejected'), 'Reject as ' + name) }, 'Reject as ' + name + '...'))]));
+  }
+  for (const e of b.agreements || []) {
+    const reason = h('input', { type: 'text', 'aria-label': 'Reason', placeholder: 'Your reason. You need one to object.' });
+    const f = (object) => ({ id: e.id, ...(object ? { object: true } : {}), ...(reason.value.trim() ? { reason: reason.value.trim() } : {}) });
+    add(w.body, item(e, 'AGREE?', [h('p', { class: 'note' }, e.summary), e.detail ? h('div', { class: 'out', tabindex: '0' }, e.detail) : null,
+      h('p', { class: 'note' }, 'Risk: ' + e.risk), h('p', { class: 'note' }, e.approver + ' decides this. It is released only when they approve and you agree. An objection stops it.'), reason,
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => confirmAct('agree', f(false), 'Agree as ' + name) }, 'Agree as ' + name + '...'),
+        h('button', { class: 'btn', onclick: () => confirmAct('agree', f(true), 'Object as ' + name) }, 'Object as ' + name + '...'))]));
+  }
+  for (const e of b.questions || []) {
+    add(w.body, item(e, 'QUESTION', [h('p', { class: 'note' }, e.question), h('p', { class: 'note' }, 'It recommends: ' + e.recommendation),
+      h('p', { class: 'note' }, 'If you do not answer, it suggests this: ' + e.if_no_answer + ' Your silence does not give it permission.'),
+      form('answer', [{ name: 'answer', label: 'Your answer' }, { name: 'reason', label: 'Your reason, so the seat does not ask the same thing twice' }], { fixed: { id: e.id }, button: 'Answer as ' + name, plain: true })]));
+  }
+  if ((b.lessons || []).length) {
+    add(w.body, h('fieldset', null, h('legend', null, 'LESSONS waiting for your decision'), h('ul', { class: 'flat' }, b.lessons.map((e) => h('li', null, e.id + '  ' + e.seat + ': ' + e.text))),
+      h('p', { class: 'note' }, 'Lessons cannot be decided from the desk yet. Whoever runs the kit for you can accept or decline each one with the lessons command.')));
+  }
+  const c = S.compass || {};
+  const docs = h('fieldset', null, h('legend', null, 'Documents waiting for your approval'));
+  if (!c.approved_by) add(docs, h('p', { class: 'note' }, 'Your Compass is not approved yet. Read it and approve it in Setup.'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: openSetup }, 'Open Setup')));
+  if (!S.boundaries.approved_by) {
+    add(docs, h('h3', null, 'Your boundaries, which say what agents may read and write and where models may run'), h('div', { class: 'out', tabindex: '0' }, S.boundaries.text),
+      form('sign', [{ name: 'mechanism', label: 'How these limits are enforced outside the agent, if they are' }], { fixed: { doc: 'boundaries' }, button: 'Approve the boundaries as ' + name, plain: true, confirm: true }));
+  }
+  if (S.priorities.items.length) {
+    add(docs, h('h3', null, "This week's list" + (S.priorities.reviewed_on ? ' (last reviewed ' + S.priorities.reviewed_on + ' by ' + S.priorities.reviewed_by + ')' : ' (not reviewed yet)')),
+      h('ul', { class: 'flat' }, S.priorities.items.map((t) => h('li', null, t))),
+      form('sign', [{ name: 'money', label: "This week's money number", kind: 'number' }, { name: 'trust', label: "This week's trust number", kind: 'number' }], { fixed: { doc: 'priorities' }, button: 'Sign the weekly review as ' + name, plain: true, confirm: true }));
+  }
+  if (docs.children.length > 1) add(w.body, docs);
+  add(w.body, h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => act('brief', {}) }, 'Show the brief in the kit\'s own words'), h('button', { class: 'btn', onclick: () => refresh(true) }, 'Refresh')));
+  add(w.status, 'Brief for ' + name + '. You approve here and in Setup, by pressing a button that names what you are approving.');
+};
+
+DRAW.terminal = (w) => {
+  const ready = Object.keys(S.connections || {}).filter((p) => p in (S.places || {}));
+  const log = h('div', { class: 'term', role: 'log', 'aria-live': 'polite', tabindex: '0', 'aria-label': 'Conversation' });
+  const line = (who, text, cls) => { log.append(h('div', { class: cls || '' }, h('span', { class: 'who' }, who + '> '), text)); log.scrollTop = log.scrollHeight; };
+  line('desk', 'This is the AI Terminal. The assistant runs on the model your business chose. It can explain and suggest, and anything it suggests waits for you to run it.', 'sys');
+  for (const m of talk) line({ user: 'you', assistant: 'assistant', desk: 'desk' }[m.role], m.content, m.role === 'desk' ? 'sys' : '');
+  const pick = h('select', { 'aria-label': 'Place the conversation is sent to' }, ready.map((p) => h('option', { value: p, selected: p === w.place }, p)));
+  pick.addEventListener('change', () => { w.place = pick.value; where(); });
+  const where = () => {
+    w.status.replaceChildren();
+    if (!ready.length) {
+      add(w.status, 'No model is connected, so nothing you type is sent anywhere. ', h('button', { class: 'btn', onclick: () => launch('compute') }, 'Open Compute'));
+    } else {
+      const c = S.connections[pick.value];
+      add(w.status, h('b', null, 'This conversation is sent to: '), pick.value + ' (' + c.base_url + ', model ' + c.model + ')', ready.length > 1 ? pick : null,
+        h('button', { class: 'btn', onclick: () => { talk.length = 0; redraw(w); } }, 'New conversation'));
+    }
+    w.status.hidden = false;
+  };
+  const input = h('textarea', { 'aria-label': 'Your message', value: w.draft || '', placeholder: ready.length ? 'Type here. Enter sends, and Shift with Enter starts a new line.' : 'Connect a model in Compute first.', disabled: !ready.length });
+  const send = async () => {
+    const text = input.value.trim();
+    if (!text || !ready.length || input.disabled) return;
+    input.value = '';
+    w.draft = '';
+    input.disabled = true;
+    talk.push({ role: 'user', content: text });
+    line('you', text);
+    line('desk', 'Sent to ' + pick.value + '. Waiting for the reply.', 'sys');
+    const r = await call('/api/chat', { place: pick.value, messages: talk.filter((m) => m.role !== 'desk') });
+    if (!r.ok) {
+      talk.pop();
+      w.draft = text;
+      talk.push({ role: 'desk', content: r.why });
+    } else {
+      talk.push({ role: 'assistant', content: r.reply || '(the assistant said nothing)' });
+      if (r.proposal_refused) talk.push({ role: 'desk', content: r.proposal_refused });
+      if (r.proposal) {
+        redraw(w);
+        const p = r.proposal;
+        const res = await confirmAct(p.action, p.fields, 'Run as ' + me(), 'assistant', 'The assistant suggests this step. ' + p.says + '.');
+        talk.push({ role: 'desk', content: res ? (res.ok ? 'You ran what the assistant suggested.' : 'The kit refused what the assistant suggested.') : 'You left the suggestion alone.' });
+      }
+    }
+    redraw(w);
+    const again = $('.prompt textarea', w.el);
+    if (again) again.focus();
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+  add(w.body, log, h('div', { class: 'prompt' }, input, h('button', { class: 'btn default', onclick: send, disabled: !ready.length }, 'Send')));
+  if (!S.exists) line('desk', 'Your business is not set up in this folder yet. Open Setup first.', 'sys');
+  else if (!ready.length) line('desk', 'No model is connected. Open Compute in the Control Panel, name a place where models may run, then connect this computer to it.', 'sys');
+  where();
+};
+
+// ---------------------------------------------------------------- Setup
+
+const COMPASS_Q = [
+  ['why', 'Why does your business exist?', 'What do you do for clients that matters? One or two sentences will do.', 'Every agent reads this before anything else. It is how a seat tells work that fits from work that does not.', false],
+  ['who', 'Who do you serve best?', 'Think of your three best clients. What do they have in common? Write one trait on each line, and leave their names out.', 'It shows everyone which clients you want more of.', true],
+  ['offer', 'What do you offer?', 'List what you sell to them and roughly what each earns, one offer on each line.', 'Work that fits none of your offers gets questioned before anyone spends time on it.', true],
+  ['wont', 'What will you not do?', 'List the work and the clients you turn down, one on each line.', 'Once these are written down, nobody has to argue them again, and every seat is held to them.', true],
+];
+
+function setupSteps() {
+  const c = S.compass || {};
+  const steps = [{
+    title: 'Welcome', done: true, draw: (box) => add(box, 
+      h('h2', { class: 'q' }, 'Welcome to Setup'),
+      h('p', { class: 'note' }, 'Setup puts your business into a folder of ordinary files, one question at a time. Each screen tells you why the question matters and shows the instruction the desk will give the kit. If you leave a field empty it stays empty, because nothing is made up for you.'),
+      h('p', { class: 'note' }, 'You are working as ' + me() + '. ' + (S.exists ? '' : 'There is no business in ' + S.dir + ' yet, so ' + me() + ' will be its owner.')),
+      h('p', { class: 'note' }, 'A step you have already done is marked. You can change it or move on.')),
+  }];
+  if (!S.exists) {
+    const kinds = (S.packs || []).map((p) => [p.id, p.title]);
+    steps.push({
+      title: 'The business: its name', draw: (box) => {
+        const i = h('input', { type: 'text', id: 'wz-name', value: wizard.name, autocomplete: 'off', oninput: (e) => { wizard.name = e.target.value; } });
+        add(box, h('h2', { class: 'q' }, 'What is your business called?'), h('label', { for: 'wz-name' }, 'Name'), i,
+          h('p', { class: 'why' }, 'Why this matters: the name heads your decision record and appears on every statement the kit prints.'));
+      },
+    }, {
+      title: 'The business: its size', draw: (box) => {
+        const opts = [['one', 'One person, or a firm of up to about 20', 'You start small, with one agent seat doing one kind of task.'],
+          ['team', 'A team of about 20 to 250', 'You get a role and an agent seat for each part of the business, based on the kinds of business you choose next.'],
+          ['larger', 'A larger organization', 'Set up one business unit as if it were a firm of its own. Then hand over to a named person before going further, because access and talking with staff need people to lead them.']];
+        add(box, h('h2', { class: 'q' }, 'How large is it?'), opts.map(([v, t, note]) => h('label', { class: 'inline' },
+          h('input', { type: 'radio', name: 'wz-size', value: v, checked: wizard.size === v, onchange: () => { wizard.size = v; drawSetup(); } }), h('span', null, h('b', null, t), h('br'), note))),
+        h('p', { class: 'why' }, 'Why this matters: a small firm starts with one seat and adds the next when the first is steady. The whole business never has to change at once.'));
+      },
+    });
+    if (wizard.size && wizard.size !== 'one') {
+      steps.push({
+        title: 'The business: its kind', draw: (box) => add(box, h('h2', { class: 'q' }, 'What kind of business is it?'),
+          h('p', { class: 'note' }, 'Tick each line of business that applies. Each one brings the roles that kind of business usually has, as suggestions for you to adapt.'),
+          kinds.map(([v, t]) => h('label', { class: 'inline' }, h('input', { type: 'checkbox', value: v, checked: wizard.kinds.includes(v), onchange: (e) => { wizard.kinds = e.target.checked ? [...wizard.kinds, v] : wizard.kinds.filter((x) => x !== v); } }), t)),
+          h('p', { class: 'why' }, 'Why this matters: the roles and kinds of task you start with come from this choice. You can remove what you do not have later.')),
+      });
+    }
+    steps.push({
+      title: 'The business: its owner', hold: true, draw: (box) => {
+        const fields = { name: wizard.name.trim(), size: wizard.size, ...(wizard.size !== 'one' && wizard.kinds.length ? { kinds: wizard.kinds } : {}) };
+        const cmd = cmdOf('init', fields);
+        add(box, h('h2', { class: 'q' }, 'Who answers for it?'),
+          h('p', { class: 'note' }, 'The owner is ' + me() + ', the name this desk was started with. The owner answers for the business until roles are handed out, and has the last word when the weekly review cannot agree.'),
+          h('p', { class: 'note' }, 'To set it up under another name, stop the desk and start it again with that name.'),
+          h('p', { class: 'why' }, 'Why this matters: a business needs a named person who answers for it from the first day. Everything in the new folder arrives unapproved, for you to read.'),
+          cmd, h('div', { class: 'row' }, h('button', { class: 'btn default', onclick: async () => { const r = await act('init', fields); if (r.ok) { wizard.step = 2; drawSetup(); } } }, 'Create my business folder')));
+      },
+    });
+    return steps;
+  }
+  steps.push({
+    title: 'The business', done: true, draw: (box) => add(box, h('h2', { class: 'q' }, 'Your business folder is ready'),
+      h('p', { class: 'note' }, (S.name || 'Your business') + ' is in ' + S.dir + '. ' + (S.decider || 'Nobody yet') + ' decides for it. Everything in it started unapproved.')),
+  });
+  for (const [key, q, help, why, lines] of COMPASS_Q) {
+    steps.push({
+      title: 'Compass: ' + q, done: lines ? (c[key] || []).length > 0 : !!c[key],
+      draw: (box) => add(box, h('h2', { class: 'q' }, q), h('p', { class: 'note' }, help),
+        form('compass', [{ name: key, label: 'Your answer', kind: 'area', lines, value: c[key], rows: 4 }], { button: 'Save this answer', why, then: nextStep })),
+    });
+  }
+  steps.push({
+    title: 'Compass: Where are you heading?', done: (c.bets || []).length > 0,
+    draw: (box) => add(box, h('h2', { class: 'q' }, 'Where are you heading?'),
+      h('p', { class: 'note' }, 'Name one or two bets for the coming year. For each, say what result would tell you it has failed.'),
+      form('compass', [
+        { name: 'bet1', label: 'First bet', value: ((c.bets || [])[0] || [])[0] }, { name: 'fail1', label: 'It has failed if', value: ((c.bets || [])[0] || [])[1] },
+        { name: 'bet2', label: 'Second bet (optional)', value: ((c.bets || [])[1] || [])[0] }, { name: 'fail2', label: 'It has failed if', value: ((c.bets || [])[1] || [])[1] },
+      ], {
+        button: 'Save this answer', then: nextStep, why: 'A bet only counts if you say in advance what failure would look like.',
+        shape: (f) => ({ bets: [[f.bet1, f.fail1], [f.bet2, f.fail2]].filter((b) => b[0] || b[1]).map((b) => (b[0] || '') + ' | ' + (b[1] || '')) }),
+      })),
+  }, {
+    title: 'Compass: How do you know it is working?', done: !!(c.money_measure && c.trust_measure),
+    draw: (box) => add(box, h('h2', { class: 'q' }, 'How do you know it is working?'), h('p', { class: 'note' }, 'Choose one number about money and one about trust.'),
+      form('compass', [{ name: 'money_measure', label: 'The money number', value: c.money_measure, placeholder: 'for example: cash collected each week' },
+        { name: 'trust_measure', label: 'The trust number', value: c.trust_measure, placeholder: 'for example: complaints and corrections each month' }],
+      { button: 'Save this answer', then: nextStep, why: 'You will see these two numbers on your scoreboard every week.' })),
+  }, {
+    title: 'Compass: approve it', done: !!c.approved_by,
+    draw: (box) => {
+      add(box, h('h2', { class: 'q' }, 'Read your Compass, then approve it'), h('div', { class: 'out', tabindex: '0' }, compassText()));
+      if (c.approved_by) add(box, h('p', null, h('span', { class: 'done' }, 'Approved'), ' by ' + c.approved_by + ' on ' + c.approved_on + '. Changing an answer clears the approval.'));
+      else if ((c.gaps || []).length) add(box, h('p', { class: 'warn' }, 'It cannot be approved yet. These parts are still empty: ' + c.gaps.join(', ') + '.'));
+      else {
+        add(box, h('p', { class: 'why' }, 'Why this matters: only a person approves the Compass. This is your approval, under your name. It is written to the record together with a fingerprint of the page as it stands, so any later change shows.'),
+          cmdOf('sign', { doc: 'compass' }),
+          h('div', { class: 'row' }, h('button', { class: 'btn default', onclick: async () => { const r = await act('sign', { doc: 'compass' }); if (r.ok) nextStep(); } }, 'I, ' + me() + ', approve this Compass')));
+      }
+    },
+  }, {
+    title: 'People', done: (S.people || []).length > 1,
+    draw: (box) => { add(box, h('h2', { class: 'q' }, 'Who else works in your business?')); peoplePanel(box); },
+  }, {
+    title: 'Compute: where models may run', done: Object.keys(S.places || {}).length > 0,
+    draw: (box) => { add(box, h('h2', { class: 'q' }, 'Where may AI models run for your business?'), h('p', { class: 'note' }, 'It could be a model running on this computer, or a provider you already use.')); placePanel(box); },
+  }, {
+    title: 'Compute: connect this computer', done: Object.keys(S.connections || {}).length > 0,
+    draw: (box) => { add(box, h('h2', { class: 'q' }, 'How does this computer reach that place?'), h('p', { class: 'note' }, 'Once this is done the AI Terminal works, and your own model can talk you through the rest.')); connectPanel(box); },
+  }, {
+    title: 'Compute: where each seat runs', done: Object.keys(S.places || {}).length > 0 && (S.seats || []).every((s) => s.runs_in),
+    draw: (box) => { add(box, h('h2', { class: 'q' }, 'Which place does each seat run in?')); runsPanel(box); },
+  }, {
+    title: 'The first seat', done: (S.seats || []).length > 0,
+    draw: (box) => { add(box, h('h2', { class: 'q' }, 'Your first seat and its one kind of task')); seatsPanel(box); },
+  }, {
+    title: 'Check, and what happens next', done: false,
+    draw: (box) => { checkPanel(box); add(box, h('p', { class: 'note' }, 'From here, open Brief each morning. A seat moves up only when people decide its work has earned it.')); },
+  });
+  return steps;
+}
+
+function nextStep() {
+  wizard.step += 1;
+  drawSetup();
+}
+
+function drawSetup() {
+  const root = $('#setup');
+  const steps = setupSteps();
+  wizard.step = Math.max(0, Math.min(wizard.step, steps.length - 1));
+  const step = steps[wizard.step];
+  const box = h('div', { class: 'body' });
+  if (step.done && wizard.step > 0) add(box, h('p', null, h('span', { class: 'done' }, 'Done'), ' You have already done this step. You can change it or move on.'));
+  if (S.fault) add(box, h('p', { class: 'warn' }, S.fault));
+  step.draw(box);
+  const last = wizard.step === steps.length - 1;
+  add(box, h('div', { class: 'row end' },
+    h('button', { class: 'btn', disabled: wizard.step === 0, onclick: () => { wizard.step -= 1; drawSetup(); } }, '< Back'),
+    step.hold ? null : h('button', { class: 'btn' + (step.done || wizard.step === 0 ? ' default' : ''), onclick: last ? closeSetup : nextStep }, last ? 'Finish' : (step.done || !S.exists ? 'Continue >' : 'Skip >')),
+    h('button', { class: 'btn', onclick: closeSetup }, 'Exit Setup')));
+  const total = S.exists ? steps.length - 1 : 14;
+  const done = S.exists ? steps.filter((s, i) => i > 0 && s.done).length : 0;
+  root.replaceChildren(h('h1', null, 'AI-BDLC Setup'),
+    h('div', { class: 'mid' }, h('div', { class: 'win active', role: 'group', 'aria-label': 'Setup: ' + step.title },
+      h('div', { class: 'frame' }, h('div', { class: 'tb' }, h('span', { class: 'title' }, 'Setup - ' + step.title)), box))),
+    h('div', { class: 'foot' }, h('div', null, (S.exists ? 'Screen ' + (wizard.step + 1) + ' of ' + steps.length + '. ' : 'The business comes first. ') + done + ' of ' + total + ' steps done.'),
+      h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(done), 'aria-label': 'Steps done' }, h('i'))),
+    h('div', { class: 'keys' }, h('span', null, 'Acting as: ' + me()), h('span', null, 'Esc = Exit Setup'), h('span', null, 'Tab = next field'), h('span', null, 'Enter = the outlined button')));
+  $('.progress i', root).style.width = Math.round((100 * done) / total) + '%';
+  const first = $('.body input:not([type=radio]):not([type=checkbox]),.body textarea', root) || $('.btn.default', root);
+  if (first) first.focus();
+}
+
+function openSetup() {
+  closeMenus();
+  if (S.exists && wizard.step === 0) {
+    const steps = setupSteps();
+    const open = steps.findIndex((s, i) => i > 0 && !s.done);
+    wizard.step = open < 0 ? steps.length - 1 : open;
+  }
+  $('#setup').hidden = false;
+  drawSetup();
+}
+
+function closeSetup() {
+  $('#setup').hidden = true;
+  wizard.step = 0;
+  refresh(true);
+  const pm = wins.get('progman');
+  if (pm) restore(pm);
+}
+$('#setup').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#veil').hidden) closeSetup(); });
+
+// ---------------------------------------------------------------- start
+
+(async () => {
+  await refresh(false);
+  openProgman();
+  if (S.person === undefined) { say('The desk', S.fault || 'The desk has stopped answering.'); return; }
+  if (!S.exists) openSetup();
+  setInterval(() => { if ($('#veil').hidden && $('#setup').hidden) refresh(false); }, 15000);
+})();

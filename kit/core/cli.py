@@ -8,6 +8,7 @@ from . import (
     adoption,
     approvals,
     checks,
+    desk,
     documents,
     engineering,
     entry,
@@ -55,6 +56,7 @@ MODULES = (
     record,
     statement,
     signing,
+    desk,
 )
 
 
@@ -87,7 +89,7 @@ def main():
     extend.register(cmd)
     a = ap.parse_args()
     try:
-        if a.cmd in ("hud", "init", "anchor"):
+        if a.cmd in ("hud", "desk", "init", "anchor"):
             a.fn(a)
             return
         if not any(os.path.exists(os.path.join(a.dir, f)) for f in ("bdlc.json", "COMPASS.json")):

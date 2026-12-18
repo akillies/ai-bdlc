@@ -25,7 +25,7 @@ The kit has one way in for each kind of caller and one place where rules live. E
 
 **Figure 1.** The parts of the kit and what calls what.
 
-The MCP server and the adapters run the command line as a separate process. They hold no rules of their own, and a seat reaching the kit through them is refused wherever the command line would refuse it.
+The MCP server, the adapters and the desk (`bdlc.py desk`, a page served on this machine) run the command line as a separate process. They hold no rules of their own, and a seat reaching the kit through them is refused wherever the command line would refuse it.
 
 ## 2. Modules of the core
 
@@ -69,6 +69,9 @@ The MCP server and the adapters run the command line as a separate process. They
 | `week` | The week of a briefcase: draft, close and open; a role's week rolled up by work; the monthly check | §11.1 |
 | `engineering` | The handover to and from engineering | §13, [bridge](../spec/ai-sdlc-bridge.md) |
 | `signing` | Signed acts, where a folder requires them: the public keys people sign with, the signature each act and each entry carries, made and checked by `ssh-keygen`, and `verify` | §9 |
+| `terminal` | The desk's assistant: this machine's connections to the places the boundaries declare, kept outside the folder; what the assistant is told; the one action it may propose | §10.1 |
+| `deskfields` | What the desk accepts from its page: each field of an action, checked before a command is built | |
+| `desk` | A desktop served on this machine for setup and the daily loop: the closed table of actions, each run as a command line in its own process, and the state the page shows | |
 | `cli` | Assembles the command line from each module and each layer | |
 
 The package re-exports every public name, so a layer that receives `core` reaches `core.load` or `core.append` without knowing which module holds it. A module and a function never share a name, and a name defined in two modules stops the package loading.

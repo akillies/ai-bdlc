@@ -202,6 +202,38 @@ def cmd_compass(a):
         os.unlink(f.name)
 
 
+def cmd_place(a):
+    """Declare a place inference may run, in the boundaries (spec §10.1). The boundaries change as any
+    governed document does: checked, the earlier version kept, the approval cleared, the change recorded."""
+    d = a.dir
+    person(d, a.by, "declare where inference may run")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,47}", a.name):
+        fail("--name is a short label in lower case letters, digits, dots, dashes or underscores")
+    what = a.what.strip()
+    if not what or len(what) > 200 or not what.isprintable():
+        fail("--what is one line of up to 200 characters saying what the place is")
+    b = load(os.path.join(d, "BOUNDARIES.json"))
+    rules = b.setdefault("inference", {"places": {}, "classes": {}})
+    if not isinstance(rules, dict) or not isinstance(rules.get("places"), dict):
+        fail("the boundaries do not state where inference may run in a form that can be read. Run `validate`")
+    first = not rules["places"]
+    rules["places"][a.name] = what
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        json.dump(b, f)
+    a.doc, a.file = "boundaries", f.name
+    try:
+        cmd_put(a)
+    finally:
+        os.unlink(f.name)
+    if first:
+        print(
+            "The boundaries now name where inference may run, so every seat states its place: "
+            "`set runs_in --seat SEAT --value " + a.name + "`. A seat that does not is refused at the gate."
+        )
+
+
 def compass_gaps(c):
     gaps = []
     if not c["why_we_exist"].get("text"):
@@ -430,6 +462,11 @@ def register(cmd):
     )
     p.add_argument("--money-measure")
     p.add_argument("--trust-measure")
+    p.add_argument("--reason")
+    p = cmd("place", cmd_place, "declare a place inference may run, in the boundaries")
+    p.add_argument("--name", required=True, help="a short label, for example on-this-machine")
+    p.add_argument("--what", required=True, help="one line saying what the place is")
+    p.add_argument("--by", required=True)
     p.add_argument("--reason")
     p = cmd("get", cmd_get, "print a governed document")
     p.add_argument("doc")
