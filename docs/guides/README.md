@@ -9,6 +9,7 @@ Practical guidance that goes with the specification. The requirements that bind 
 | Guide | For |
 |---|---|
 | [first-hour.md](first-hour.md) | From nothing to a governed folder in about an hour, worked with a new national non-profit |
+| [desk.md](desk.md) | The same first hour for a person who does not use a command line, through the desk in a browser |
 | [agents-mcp.md](agents-mcp.md) | Connecting an agent as a seat through the MCP server: a request allowed, held and refused, with the record each leaves |
 | [pathway.md](pathway.md) | The stages from a business that lives in its owner's head to one that runs from what it has written down |
 | [tribal-knowledge.md](tribal-knowledge.md) | Getting what people know out of their heads and onto the record, with their consent |

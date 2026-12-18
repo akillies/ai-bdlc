@@ -102,6 +102,22 @@ Constraint: proposals (sales), at 139% of capacity. The next unit of effort goes
 
 No assistant or model is needed to try it. To put an agent in the seat, connect it to the MCP server ([kit/README.md](kit/README.md)). With no computer at all, the [templates](templates/README.md) run the first steps on paper.
 
+### Without a command line
+
+The same kit serves a desktop in a browser on your own machine, for the person who runs the business and does not use a terminal. Setup asks one question on each screen and shows the command it will run.
+
+```
+python3 kit/bdlc.py desk society --person "Ada Okafor"
+```
+
+<img src="assets/desk/setup.png" alt="The Setup screen asks why the business exists, shows the answer typed by the owner and the command the desk will run. A small compass in the corner offers a hand." width="880">
+
+Brief lists what waits for you. Connections is where the business names the compute it already has, a model on its own machine or a provider it already uses, and the assistant runs there. The assistant can suggest a step, and it runs only when you press the button.
+
+<img src="assets/desk/terminal.png" alt="The AI Terminal shows an assistant suggesting a draft of the first Compass answer. A dialog shows the exact command and two buttons: Run as Ada Okafor, and Not now." width="880">
+
+The business in these pictures is fictional, and the assistant's reply comes from a test model. The [desk guide](docs/guides/desk.md) walks through a first sitting.
+
 ## What it describes
 
 A business as a handful of connected parts: a one-page Compass that says why it exists and what it will refuse; one priority list across every function; a record of who decided what; a set of real cases that agent work must pass before it is trusted; a role map agents attach to; and a catalogue of what each agent may ask to do. "Business development" here means developing the business itself, across strategy, sales, delivery, operations, finance and people.

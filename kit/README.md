@@ -215,6 +215,10 @@ python3 kit/bdlc.py desk acme --person "Your Name"     # prints an address that 
 
 The folder may be empty or not exist yet. The desk then opens at Setup, and the person it was started as becomes the owner.
 
+<img src="../assets/desk/program-manager.png" alt="The desk: a Program Manager window with the groups Main, Accessories and Control Panel, and a small compass in the corner whose balloon names the next step." width="880">
+
+A first sitting is walked through, with pictures, in the [desk guide](../docs/guides/desk.md).
+
 | Group | Program | What it does |
 |---|---|---|
 | Main | Setup | One question per screen: the business, the six Compass questions and the owner's approval of the Compass, people, compute, the first seat, and a check. Each screen says why it matters and shows the command it runs. A step already done is marked and can be skipped |

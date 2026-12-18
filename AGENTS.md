@@ -25,6 +25,10 @@ You may be a chat assistant with no shell, talking to an owner who is not techni
 
 If they keep a plan for the year, add [templates/position.md](templates/position.md) and [templates/plan.md](templates/plan.md), and work the target back into monthly numbers with them by hand as [spec/direction.md](spec/direction.md) §5 shows.
 
+## If the owner will work on screen
+
+The kit serves a desktop in a browser for a person who does not use a command line ([docs/guides/desk.md](docs/guides/desk.md)). If you can run commands on the owner's machine and they ask for it, start it for them under their name: `python3 kit/bdlc.py desk <folder> --person "<owner>"`. Give them the address it prints and stop there. The owner answers the Compass questions and approves on that screen. You do not open the address, and you do not act through the desk as any person.
+
 ## By size of business
 
 | Size | Start with | Then |

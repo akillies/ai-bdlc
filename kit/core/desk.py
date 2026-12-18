@@ -38,6 +38,7 @@ DESK_CSP = (
 )
 LEVERS_CSP = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'"
 DESK_MAX_BODY = 262144
+DESK_TYPED = {}  # a folder as the person typed it when they started the desk, for the commands the page shows
 
 
 def _opt(f, *names):
@@ -282,7 +283,7 @@ def desk_act(d, me, body, preview=False):
     if build is None:
         return {"ok": True, "command": None, "says": says} if preview else desk_local(d, action, f)
     argv = build(f, me)
-    shown = shlex.join(["python3", "kit/bdlc.py", argv[0], d, *argv[1:]])
+    shown = shlex.join(["python3", "kit/bdlc.py", argv[0], DESK_TYPED.get(d, d), *argv[1:]])
     if preview:
         return {"ok": True, "command": shown, "says": says, "action": action, "fields": f}
     code, out = run_kit(d, argv)
@@ -490,6 +491,7 @@ def cmd_desk(a):
         fail(f"'{a.dir}' is a file. Give a folder, or a name for a new one")
     if is_folder(d) and me not in people(d):
         fail(f"'{me}' is not a listed person in this business. Listed: {', '.join(people(d)) or 'nobody'}")
+    DESK_TYPED[d] = a.dir
     token = secrets.token_urlsafe(24)
     server = desk_server(d, me, a.port, token)
     print(f"http://127.0.0.1:{server.server_address[1]}/?t={token}", flush=True)

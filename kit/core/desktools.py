@@ -28,6 +28,10 @@ from .deskkeys import (
 from .terminal import desk_complete, desk_connect, desk_connections, desk_models, place_refusal
 
 
+def _count(n):
+    return f"{n} model" if n == 1 else f"{n} models"
+
+
 def desk_tools(d):
     """The tools the register lists, each with how this machine reaches it where that is known. A tool
     is an entry of the kind `system` whose id begins `mcp-`."""
@@ -218,13 +222,13 @@ def desk_local(d, action, f):
         refusal = desk_connect(d, f["label"], {"models": f.get("models") or []})
         return {
             "ok": not refusal,
-            "output": refusal or f"'{f['label']}' now offers {len(f.get('models') or [])} models.",
+            "output": refusal or f"'{f['label']}' now offers {_count(len(f.get('models') or []))}.",
         }
     if action == "find_models":
         ok, found = desk_models(conn)
         if not ok:
             return {"ok": False, "output": "The place did not give a list of models. " + found}
-        return {"ok": True, "models": found[:500], "output": f"The place lists {len(found)} models."}
+        return {"ok": True, "models": found[:500], "output": f"The place lists {_count(len(found))}."}
     model = f.get("model") or next(iter(conn.get("models") or []), "")
     if not model:
         raise DeskRefusal("Choose at least one model for this place first, so there is one to test.")

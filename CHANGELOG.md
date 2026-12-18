@@ -23,6 +23,7 @@ An addition to the reference kit. The specification is unchanged at 0.8, no requ
 - A small helper sits on the desktop, a brass compass called Needle. A press gives one next step worked out by rule from the folder's state, with no model. Where a model is connected it also takes a question and hands it to the AI Terminal. It can be hidden, and the choice is remembered on the machine.
 - An entry in the register may say what it touches, whether it reaches outside the business and which seats may use it (`owns --touches`, `--outside`, `--seat`). `owns change` alters an entry and leaves it in place. `validate` reports a seat named there that does not exist. Entries written before this are read as before. No requirement changes.
 - `place` declares a place inference may run, in the boundaries, as a recorded change that clears their approval. Before this the only way was to rewrite the boundaries with `put`. No requirement changes.
+- A guide to a first sitting at the desk, with pictures, and the desk shown in the README. The commands the desk shows name the folder as it was typed when the desk was started. An open balloon no longer covers the buttons of Setup.
 
 ## 0.8.1 (2026-12-15)
 
