@@ -2,9 +2,9 @@
 
 Changes to the specification. Changes to normative requirements are listed first in each entry.
 
-## Unreleased
+## 0.8.2 (2026-12-18)
 
-An addition to the reference kit. The specification is unchanged at 0.8, no requirement changes, and no folder needs `migrate`.
+Additions to the reference kit: signed acts, and a desk for a person who does not use the command line. The specification is unchanged at 0.8, no requirement changes, and no folder needs `migrate`. Both additions do nothing until a person turns them on.
 
 - Signed acts, off by default. With `"signed_acts": true` in `policy.json`, an act by a person is accepted only with a signature made by a key registered for that person, and each entry the act writes keeps the signed statement and the signature (`signed`, `signature`). The signatures are OpenSSH's, made and checked by `ssh-keygen -Y sign` and `-Y verify`. The kit stays standard library only, holds no cryptography of its own and never opens a private key. The key is named by `BDLC_SIGNING_KEY` and is kept outside the folder.
 - `keys` registers a person's public key, lists the keys in force and ends the requirement. Keys are record entries (`key_registered`). The first key in a folder is the decider's own and is taken on trust at its first use. A person's first key is registered by the holder of that first key, and a later one by the person, signed with a key they already have, or by the holder of the first key.
@@ -24,6 +24,10 @@ An addition to the reference kit. The specification is unchanged at 0.8, no requ
 - An entry in the register may say what it touches, whether it reaches outside the business and which seats may use it (`owns --touches`, `--outside`, `--seat`). `owns change` alters an entry and leaves it in place. `validate` reports a seat named there that does not exist. Entries written before this are read as before. No requirement changes.
 - `place` declares a place inference may run, in the boundaries, as a recorded change that clears their approval. Before this the only way was to rewrite the boundaries with `put`. No requirement changes.
 - A guide to a first sitting at the desk, with pictures, and the desk shown in the README. The commands the desk shows name the folder as it was typed when the desk was started. An open balloon no longer covers the buttons of Setup.
+- Two further proposals, RFC-0038 on profiles and RFC-0039 on bands for decision rights, both in draft.
+- The script that draws the figures reads a module's imports as the kit's test does, and Figure 2 shows the new modules.
+
+The kit's MCP server reports version 0.8.2. Tests: 211.
 
 ## 0.8.1 (2026-12-15)
 
