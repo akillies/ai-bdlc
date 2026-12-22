@@ -60,6 +60,17 @@ The desk is drawn in the manner of a desktop from 1992. Each rule below is a dec
 - **Setup screen.** Full window in navy, one dialog in the centre, a progress bar at the bottom left and the keys along the bottom edge.
 - **Balloon.** Needle's speech: one sentence, one button that opens a program, and a field for a question where a model is connected.
 
+## Needle
+
+The helper is a character, and the one place the desk allows charm. It is drawn on a grid of 32 by 32 from rows of rectangles, in the palette, and shown at 64 pixels. The rules for it:
+
+- **Round and simple.** A round brass case, a ring on top and two small feet. One shape reads at a glance.
+- **Large eyes.** Two tall solid black eyes, each about a third of the height of the face, with a large white highlight at the upper left and a small one below. The eyes carry the expression.
+- **A clear face.** A short smile and a spot of red on each cheek. Nothing else is drawn on the face, and the marker rides the rim so that it never crosses the eyes.
+- **It looks where it points.** The red marker turns toward the program Needle recommends, and the eyes shift one square the same way.
+- **Small motion.** It blinks about every six seconds and dips two pixels when pressed. Where the system asks for reduced motion, it does neither and the marker does not swing.
+- **Original.** It copies no existing character.
+
 ## What the desk does not use
 
-Cards, pills, badges with rounded ends, gradients, glass, shadows, icon fonts, emoji, animation other than the swing of the needle, and any colour outside the palette.
+Cards, pills, badges with rounded ends, gradients, glass, shadows, icon fonts, emoji, animation other than Needle's own (the swing of its marker, a blink and a small dip when pressed), and any colour outside the palette.

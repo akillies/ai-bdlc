@@ -1131,27 +1131,51 @@ $('#setup').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#v
 // A click opens one next step, worked out by the server by rule, with no model. Where a model is
 // connected, the balloon also takes a question and hands it to the AI Terminal. Needle opens its balloon
 // by itself once only, on the first Compass screen.
-const NEEDLE_BODY = [[10, 0, 4, 3, K], [11, 1, 2, 1, YEL], [7, 2, 10, 20, K], [4, 4, 16, 16, K], [2, 7, 20, 10, K],
-  [8, 3, 8, 18, '#808000'], [5, 5, 14, 14, '#808000'], [3, 8, 18, 8, '#808000'], [8, 3, 6, 1, YEL], [5, 6, 1, 4, YEL],
-  [8, 5, 8, 14, W], [6, 7, 12, 10, W], [8, 8, 3, 3, K], [13, 8, 3, 3, K], [9, 8, 1, 1, W], [14, 8, 1, 1, W]];
-const NEEDLE_HAND = [[11, 9, 2, 5, RED], [11, 14, 2, 5, NAVY], [11, 13, 2, 2, K]];
+// Needle is drawn on a grid of 32 by 32 from rows of rectangles, in the sixteen colours: a round brass case
+// with a ring on top and two small feet, a white face, two large eyes that look where the needle points,
+// and a small smile. The needle turns behind the eyes.
+function needleDisc(cx, cy, rx, ry, fill, keep) {
+  const rows = [];
+  for (let y = Math.ceil(cy - ry - 0.5); y + 0.5 < cy + ry; y++) {
+    const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - ((y + 0.5 - cy) / ry) ** 2)));
+    if (half > 0 && (!keep || keep(y))) rows.push([cx - half, y, 2 * half, 1, fill]);
+  }
+  return rows;
+}
+const BRASS = '#808000';
+const NEEDLE_CASE = [
+  [14, 0, 4, 1, K], [13, 1, 1, 3, K], [18, 1, 1, 3, K], [14, 1, 4, 1, YEL], [14, 2, 1, 2, YEL], [17, 2, 1, 2, YEL],
+  [8, 29, 6, 3, K], [18, 29, 6, 3, K], [9, 29, 4, 2, BRASS], [19, 29, 4, 2, BRASS],
+  ...needleDisc(16, 17, 13, 13, K), ...needleDisc(16, 17, 12, 12, BRASS),
+  ...needleDisc(15, 16, 11, 11, YEL, (y) => y < 15).map(([x, y]) => [x, y, 2, 1, YEL]),
+  ...needleDisc(16, 17, 10, 10, K), ...needleDisc(16, 17, 9, 9, W),
+  ...needleDisc(17, 18, 9, 9, '#c0c0c0', (y) => y > 21).map(([x, y, w]) => [x + w - 3, y, 2, 1, '#c0c0c0']),
+];
+// The needle is a red marker that rides the rim, so the face stays clear.
+const NEEDLE_HAND = [[15, 0, 2, 1, K], [14, 1, 4, 1, K], [13, 2, 6, 1, K], [12, 3, 8, 3, K], [15, 1, 2, 1, RED], [14, 2, 4, 1, RED], [13, 3, 6, 2, RED]];
+// Tall, solid eyes with a large highlight and a small one.
+const NEEDLE_EYES = [[10, 11, 2, 1, K], [9, 12, 4, 6, K], [10, 18, 2, 1, K], [20, 11, 2, 1, K], [19, 12, 4, 6, K], [20, 18, 2, 1, K],
+  [10, 12, 2, 2, W], [20, 12, 2, 2, W], [11, 16, 1, 1, W], [21, 16, 1, 1, W]];
+const NEEDLE_FACE = [[7, 20, 2, 1, RED], [23, 20, 2, 1, RED], [13, 21, 1, 1, K], [14, 22, 4, 1, K], [18, 21, 1, 1, K]];
 
 function needleParts() {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('viewBox', '0 0 32 32');
   svg.setAttribute('shape-rendering', 'crispEdges');
   svg.setAttribute('aria-hidden', 'true');
-  const hand = document.createElementNS(NS, 'g');
-  hand.setAttribute('class', 'hand');
-  for (const [list, into] of [[NEEDLE_BODY, svg], [NEEDLE_HAND, hand]]) {
+  const group = (name, into) => { const g = document.createElementNS(NS, 'g'); g.setAttribute('class', name); into.append(g); return g; };
+  const draw = (list, into) => {
     for (const [x, y, w, ht, fill] of list) {
       const r = document.createElementNS(NS, 'rect');
       for (const [k, v] of Object.entries({ x, y, width: w, height: ht, fill })) r.setAttribute(k, v);
       into.append(r);
     }
-  }
-  svg.append(hand);
+  };
+  draw(NEEDLE_HAND, group('hand', svg));
+  draw(NEEDLE_CASE, svg);
+  draw(NEEDLE_EYES, group('look', group('eyes', svg)));
+  draw(NEEDLE_FACE, svg);
   return svg;
 }
 
@@ -1203,9 +1227,12 @@ function needleUpdate() {
   let deg = 0;
   if (target && target.getClientRects().length) {
     const a = target.getBoundingClientRect(), c = n.getBoundingClientRect();
-    deg = Math.atan2(a.left + a.width / 2 - (c.left + c.width / 2), c.top + c.height * 0.58 - (a.top + a.height / 2)) * 180 / Math.PI;
+    deg = Math.atan2(a.left + a.width / 2 - (c.left + c.width / 2), c.top + c.height * 0.53 - (a.top + a.height / 2)) * 180 / Math.PI;
   }
   hand.style.transform = 'rotate(' + Math.round(deg) + 'deg)';
+  // The eyes look the way the needle points, by one square of the grid.
+  const rad = deg * Math.PI / 180;
+  $('.look', n).setAttribute('transform', target ? 'translate(' + Math.round(Math.sin(rad)) + ' ' + Math.round(-Math.cos(rad)) + ')' : '');
 }
 new MutationObserver(() => { if ($('#needle')) needleUpdate(); }).observe($('#desktop'), { attributes: true, subtree: true, attributeFilter: ['class', 'hidden'] });
 

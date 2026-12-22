@@ -2,6 +2,10 @@
 
 Changes to the specification. Changes to normative requirements are listed first in each entry.
 
+## Unreleased
+
+- Needle, the desk's helper, is redrawn larger and rounder, with large eyes that look where its marker points, a blink and a smile.
+
 ## 0.8.2 (2026-12-18)
 
 Additions to the reference kit: signed acts, and a desk for a person who does not use the command line. The specification is unchanged at 0.8, no requirement changes, and no folder needs `migrate`. Both additions do nothing until a person turns them on.

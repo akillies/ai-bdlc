@@ -166,21 +166,26 @@ border:1px solid #000;font:bold 12px/14px Arial,Helvetica,sans-serif;text-align:
 #tray .icon:focus-visible{outline:1px dotted #fff}
 
 /* Needle, the helper, and its balloon */
-#needle{position:fixed;right:16px;bottom:16px;z-index:700;width:52px;height:52px;padding:4px;background:none;
+#needle{position:fixed;right:16px;bottom:16px;z-index:700;width:72px;height:72px;padding:4px;background:none;
 border:0;border-radius:0;cursor:default}
-#needle svg{width:48px;height:48px;display:block}
-#needle .hand{transform-origin:12px 14px;transition:transform .5s}
+#needle svg{width:64px;height:64px;display:block;overflow:visible}
+#needle:active svg{transform:translateY(2px)}
+#needle .hand{transform-origin:16px 17px;transition:transform .5s}
+#needle .eyes{transform-origin:16px 15px;animation:blink 6s steps(1) infinite}
+@keyframes blink{0%,96%{transform:scaleY(1)}97%,99%{transform:scaleY(.15)}100%{transform:scaleY(1)}}
 #needle .badge{left:auto;right:0;top:0}
 #needle:focus-visible{outline:1px dotted #fff;outline-offset:1px}
-#needle.aside{right:2px;bottom:46%;width:36px;height:36px}
+#needle.aside{right:2px;bottom:46%;width:40px;height:40px}
 #needle.aside svg{width:32px;height:32px}
-#balloon{position:fixed;right:22px;bottom:82px;z-index:700;width:min(330px,calc(100% - 30px));padding:8px 8px;
+#balloon{position:fixed;right:22px;bottom:100px;z-index:700;width:min(330px,calc(100% - 30px));padding:8px 8px;
 background:#ffff00;color:#000;border:1px solid #000;font-weight:normal}
 #balloon:after{content:"";position:absolute;right:16px;bottom:-7px;width:12px;height:12px;background:#ffff00;
 border-right:1px solid #000;border-bottom:1px solid #000;transform:rotate(45deg)}
 #balloon label,#balloon .btn{font-weight:bold}
 #balloon .row{flex-wrap:nowrap}
-@media(prefers-reduced-motion:reduce){#needle .hand{transition:none}}
+/* In Setup, Needle stands above the bar of keys. */
+@media(min-width:900px){body:has(#setup:not([hidden])) #needle{bottom:32px}body:has(#setup:not([hidden])) #balloon{bottom:116px}}
+@media(prefers-reduced-motion:reduce){#needle .hand{transition:none}#needle .eyes{animation:none}#needle:active svg{transform:none}}
 
 /* Dialogs */
 #veil{position:fixed;inset:0;z-index:800;display:flex;align-items:center;justify-content:center;padding:8px}
@@ -236,8 +241,8 @@ body{overflow:auto}
 #tray{position:fixed}
 #setup h1{font-size:15px;margin:8px 16px 0}
 .term{min-height:240px}
-#needle{right:4px;bottom:4px;width:36px;height:36px}
-#needle svg{width:32px;height:32px}
-#balloon{right:8px;bottom:48px}
+#needle{right:4px;bottom:4px;width:48px;height:48px}
+#needle svg{width:40px;height:40px}
+#balloon{right:8px;bottom:60px}
 #setup .foot{padding:8px 16px 0}
 }
