@@ -8,7 +8,7 @@ There are three ways to add to the kit. None of them needs a change to the core.
 
 | To add | Make | Where | Example |
 |---|---|---|---|
-| Roles, kinds of task, vocabulary for a line of business | A pack: one JSON file | `kit/domains/`, or any path given to `--domain` | `domains/field-service.json` |
+| Roles, kinds of task, vocabulary for a line of business | A pack: one JSON file, written by hand or by `pack FOLDER export` from a running business | `kit/domains/`, or any path given to `--domain` | `domains/field-service.json` |
 | A connection to another system | An adapter: a small program that calls the kit's commands | `kit/adapters/<name>/` | `adapters/ai-sdlc/` |
 | New files, rules, commands, or inputs to the score | A layer: one Python module | `kit/layers/<name>.py` | `layers/direction.py` |
 

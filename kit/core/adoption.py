@@ -11,7 +11,16 @@ from .checks import validate
 from .documents import ATTESTATIONS, DEMAND, FOUNDING
 from .inventory import skills_due
 from .metering import compute
-from .record import append, of, read_record, record_types, recorded_limits, unchanged_since, verify_chain
+from .record import (
+    append,
+    from_elsewhere,
+    of,
+    read_record,
+    record_types,
+    recorded_limits,
+    unchanged_since,
+    verify_chain,
+)
 
 
 def conformance(d):
@@ -49,13 +58,14 @@ GOVERNED = frozenset((
     "bdlc.json", "COMPASS.json", "PRIORITIES.json", "BOUNDARIES.json", "REGISTER.json", "ONTOLOGY.json",
     "policy.json", "lines.json", "POSITION.json", "PLAN.json", "SIGNALS.json", "EXPERIMENTS.json",
     "VOICE.json", "MAP.md", "WORKING-KNOWLEDGE.md", "roles", "seats", "actions", "evaluations", "record",
-    "history", "workspace", "carry-forward", "entry", "to-engineering", "from-engineering",
+    "history", "workspace", "carry-forward", "entry", "to-engineering", "from-engineering", "packs",
 ))  # fmt: skip
 
 
 # Files a tool leaves that are no one's knowledge, and what each governed folder holds.
 TOOLING = frozenset((".git", ".gitignore", ".gitattributes", ".DS_Store", ".claude", ".mcp.json"))
 SHAPES = {"roles": ".json", "seats": ".json", "actions": ".json", "evaluations": ".json", "entry": ".md"}
+SHAPES["packs"] = ".json"
 SHAPES["record"] = ("decisions.jsonl", ".lock")
 
 
@@ -114,8 +124,12 @@ def founding(d, comp, rm, names, rec):
         )
     real = False
     for p in sorted(glob.glob(os.path.join(d, "evaluations", "*.json"))):
-        cases = load(p).get("cases", [])
-        real = real or any(isinstance(c, dict) and c.get("origin") in ("real", "redacted") for c in cases)
+        kept = load(p)
+        away = {id(c) for c in from_elsewhere(d, kept)}  # another business's cases are not this one's
+        real = real or any(
+            isinstance(c, dict) and c.get("origin") in ("real", "redacted") and id(c) not in away
+            for c in kept.get("cases", [])
+        )
     if not real:
         out.append(
             "no kind of task has a case from real work yet (a case marked real or redacted): name one piece "

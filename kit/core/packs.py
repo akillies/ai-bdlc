@@ -3,6 +3,7 @@
 
 import glob
 import os
+import re
 
 from .base import (
     DEFAULT_POLICY,
@@ -12,7 +13,6 @@ from .base import (
     fail,
     load,
     now,
-    person,
     reopened,
     save,
     seat_path,
@@ -20,7 +20,7 @@ from .base import (
     today,
 )
 from .extend import API, KIND, LAYERS
-from .record import append, read_record, record_path, recorded_levels
+from .record import append, business_id, read_record, record_path, recorded_levels
 from .schemas import validate_file
 
 
@@ -34,6 +34,7 @@ def cmd_init(a):
         fail(f"{d} is not empty")
     if a.lite and a.domain:
         fail("choose one: --lite starts with one role and one seat, --domain loads a whole line of business")
+    chosen = [(ref, load_pack(ref)) for ref in a.domain or []]  # read first: a bad pack leaves no folder
     started = today().isoformat()
     blank = {"approved_by": "", "approved_on": ""}
     for sub in (
@@ -129,8 +130,17 @@ def cmd_init(a):
     if a.domain:
         if not a.owner:
             fail("--owner is required with --domain: every seat needs a named accountable person")
-        for ref in ([] if a.no_common else ["common"]) + a.domain:
-            apply_pack(d, load_pack(ref), a.owner, "init")
+        if not a.no_common:
+            # A pack that brings a role of its own under a name `common` also uses is the one asked for.
+            own = {r["id"] for _, pack in chosen for r in pack["roles"]}
+            common = load_pack("common")
+            chosen.insert(
+                0, ("common", dict(common, roles=[r for r in common["roles"] if r["id"] not in own]))
+            )
+        for ref, pack in chosen:
+            apply_pack(d, pack, a.owner, "init")
+            if not shipped(ref):
+                keep_pack(d, pack)
     elif a.lite:
         if not a.owner:
             fail("--owner is required: every seat needs a named accountable person")
@@ -173,19 +183,57 @@ def cmd_init(a):
     print(f"Then: `bdlc.py conformance {d}` shows where you stand.")
 
 
-def load_pack(ref):
+def shipped(ref):
+    """Whether a pack is named as one of the kit's own, and not given as a file."""
+    return not os.path.exists(ref) and os.path.exists(os.path.join(KIT, "domains", ref + ".json"))
+
+
+def kept_packs(d):
+    """The packs this business loaded from a file of its own, by name. A copy of each is kept in the
+    folder under packs/, so the pack can be named later wherever the file it came from has gone."""
+    found = {}
+    for p in sorted(glob.glob(os.path.join(d, "packs", "*.json"))) if d else []:
+        try:
+            pack = load(p)
+        except ValueError:
+            continue
+        if isinstance(pack, dict) and isinstance(pack.get("pack"), str):
+            found.setdefault(pack["pack"], p)
+    return found
+
+
+def keep_pack(d, pack):
+    """Keep a copy of a pack given as a file, as it was when it was loaded."""
+    kept = kept_packs(d)
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", pack["pack"]).strip(".-") or "pack"
+    path, n = os.path.join(d, "packs", slug + ".json"), 1
+    while os.path.exists(path) and path != kept.get(pack["pack"]):
+        n += 1
+        path = os.path.join(d, "packs", f"{slug}-{n}.json")
+    save(kept.get(pack["pack"], path), pack)
+
+
+def load_pack(ref, d=None):
     """A pack is one JSON file: roles, routines, task categories and kinds for one
-    layer of a business. Name a pack shipped with the kit, or give the path to
-    your own file. Packs stack: `common` first, then one line pack per line of
-    business."""
+    layer of a business. Name a pack shipped with the kit, give the path to
+    your own file, or name a pack this business loaded from a file before. Packs
+    stack: `common` first, then one line pack per line of business."""
     path = ref if os.path.exists(ref) else os.path.join(KIT, "domains", ref + ".json")
+    if not os.path.exists(path):
+        path = kept_packs(d).get(ref, path)
     if not os.path.exists(path):
         have = sorted(
             os.path.basename(x)[:-5]
             for x in glob.glob(os.path.join(KIT, "domains", "*.json"))
             if "core" not in x
         )
-        fail(f"no such pack '{ref}'. Shipped packs: " + ", ".join(have) + ". Or give the path to a pack file")
+        mine = sorted(kept_packs(d))
+        fail(
+            f"no such pack '{ref}'. Shipped packs: "
+            + ", ".join(have)
+            + (". Packs this business loaded from a file: " + ", ".join(mine) if mine else "")
+            + ". Or give the path to a pack file"
+        )
     errs = []
     pack = validate_file(path, "pack", errs)
     if errs:
@@ -250,6 +298,92 @@ def new_category(c, info, stamp):
     }
 
 
+def new_set(c, info, owner, here):
+    """An evaluation set for a kind of task as a pack describes it: the standard, the fixed checks and
+    what must never fail. It has no cases. Those come from this business's own work."""
+    return {
+        "category": c,
+        "business": here,
+        "owner": owner,
+        "version": "0.1",
+        "standard": info.get("standard", ""),
+        "fixed_rule_checks": [{"check": x, "source_of_truth": ""} for x in info["fixed_rule_checks"]],
+        "must_never_fail": [
+            {"error": x, "why": ""} if isinstance(x, str) else {"error": x["error"], "why": x.get("why", "")}
+            for x in info["must_never_fail"]
+        ],
+        "cases": [],
+        "pass_mark": info.get("pass_mark", 0.9),
+        "outside_coverage": list(info.get("outside_coverage", [])),
+        **({"case_kinds": info["case_kinds"]} if info.get("case_kinds") else {}),
+    }
+
+
+def routine_entry(x):
+    return {
+        "id": x["id"],
+        "category": x["category"],
+        "token_budget": x["token_budget"],
+        "playbook": x.get("playbook", ""),
+        "uses": x.get("uses", []),
+        "on_failure": x.get("on_failure", ""),
+        **({"follows": x["follows"]} if x.get("follows") else {}),
+        "when": {k: x[k] for k in ("cadence", "day", "event") if k in x},
+    }
+
+
+def new_role_pack(r, owner, here):
+    """A role pack for a role as a pack describes it. It arrives unapproved and with no guidance:
+    guidance is what this business's own people teach."""
+    return {
+        "role": r["id"],
+        "business": here,
+        "accountable_person": owner,
+        "purpose": r["purpose"],
+        "decisions": {
+            "owns": r["owns"],
+            "proposes": r.get("proposes", []),
+            "hands_up": r.get("hands_up", []),
+        },
+        "routines": [routine_entry(x) for x in r["routines"]],
+        "skills": r.get("skills", []),
+        "guidance": [],
+        "reads": [],
+        "keeps_true": r.get("keeps_true", []),
+        "handoffs": {"receives": r.get("receives", []), "passes": r.get("passes", [])},
+        "measure": r["measure"],
+        "counter_measure": r["counter_measure"],
+        "approval": {"approved_by": "", "approved_on": ""},
+    }
+
+
+def add_line(d, pack):
+    """Declare the line of business a line pack describes, where the business does not have it yet."""
+    name = pack["pack"]
+    lp = os.path.join(d, "lines.json")
+    lines = (
+        load(lp)
+        if os.path.exists(lp)
+        else {
+            "note": "One entry per line of business. Each line states its own "
+            "binding constraint and its own money and trust measures.",
+            "lines": [],
+        }
+    )
+    if name not in {x["id"] for x in lines["lines"]}:
+        lines["lines"].append(
+            {
+                "id": name,
+                "pack": name,
+                "title": pack.get("title", name),
+                "industry": pack.get("industry", {}),
+                **pack.get("line", {}),
+                "capacity_share": None,
+            }
+        )
+        save(lp, lines)
+
+
 def apply_pack(d, pack, owner, by):
     """Lay one pack onto a business folder. Nothing that exists is overwritten: a
     pack only adds what is missing, so it can be applied to a new folder or to a
@@ -266,28 +400,7 @@ def apply_pack(d, pack, owner, by):
         onto["packs"].append(name)
     save(os.path.join(d, "ONTOLOGY.json"), onto)
     if pack.get("layer") == "line":
-        lp = os.path.join(d, "lines.json")
-        lines = (
-            load(lp)
-            if os.path.exists(lp)
-            else {
-                "note": "One entry per line of business. Each line states its own "
-                "binding constraint and its own money and trust measures.",
-                "lines": [],
-            }
-        )
-        if name not in {x["id"] for x in lines["lines"]}:
-            lines["lines"].append(
-                {
-                    "id": name,
-                    "pack": name,
-                    "title": pack.get("title", name),
-                    "industry": pack.get("industry", {}),
-                    **pack.get("line", {}),
-                    "capacity_share": None,
-                }
-            )
-            save(lp, lines)
+        add_line(d, pack)
     rm_path = os.path.join(d, "roles", "role-map.json")
     rm = load(rm_path)
     if owner not in {p["name"] for p in rm["people"]}:
@@ -296,27 +409,14 @@ def apply_pack(d, pack, owner, by):
     info = dict(pack.get("categories", {}))
     bnd = load(os.path.join(d, "BOUNDARIES.json"))
     added = {"roles": [], "categories": []}
+    left = []  # roles the business already has, which a pack never overwrites
+    here = business_id(d)
     levels = recorded_levels(read_record(d))
 
     def ensure_eval(c):
         path = os.path.join(d, "evaluations", c + ".json")
         if not os.path.exists(path):
-            save(
-                path,
-                {
-                    "category": c,
-                    "owner": owner,
-                    "version": "0.1",
-                    "standard": "",
-                    "fixed_rule_checks": [
-                        {"check": x, "source_of_truth": ""} for x in info[c]["fixed_rule_checks"]
-                    ],
-                    "must_never_fail": [{"error": x, "why": ""} for x in info[c]["must_never_fail"]],
-                    "cases": [],
-                    "pass_mark": 0.9,
-                    "outside_coverage": [],
-                },
-            )
+            save(path, new_set(c, info[c], owner, here))
 
     def ensure_seat(role_id, function, routines):
         sid = role_id + "-seat"
@@ -348,7 +448,14 @@ def apply_pack(d, pack, owner, by):
         ap = os.path.join(d, "actions", sid + ".json")
         acts = load(ap) if os.path.exists(ap) else {"note": ACTIONS_NOTE, "actions": []}
         names = {x["name"] for x in acts["actions"]}
-        acts["actions"] += [x for x in seat_actions(new, info) if x["name"] not in names]
+        # A pack may carry entries of its own for a role. Each arrives with its reach and stakes as the
+        # pack states them and outside coverage, because coverage is what this business's own set tested.
+        for x in [
+            dict(x, in_coverage=False) for x in pack.get("actions", {}).get(role_id, [])
+        ] + seat_actions(new, info):
+            if x["name"] not in names and x["category"] in new:
+                acts["actions"].append(x)
+                names.add(x["name"])
         save(ap, acts)
         fresh = {c: 0 for c in new if (sid, c) not in levels}
         if fresh:
@@ -364,17 +471,6 @@ def apply_pack(d, pack, owner, by):
         added["categories"] += new
         return sid
 
-    def routine_entry(x):
-        return {
-            "id": x["id"],
-            "category": x["category"],
-            "token_budget": x["token_budget"],
-            "playbook": "",
-            "uses": x.get("uses", []),
-            "on_failure": "",
-            "when": {k: x[k] for k in ("cadence", "day", "event") if k in x},
-        }
-
     for r in pack.get("roles", []):
         rp = os.path.join(d, "roles", r["id"] + ".json")
         if r["id"] not in {x["id"] for x in rm["roles"]}:
@@ -384,31 +480,16 @@ def apply_pack(d, pack, owner, by):
                     "function": r["function"],
                     "held_by": [owner, r["id"] + "-seat"],
                     "reports_to": owner,
-                    "line": name if pack.get("layer") == "line" else None,
+                    "line": name if pack.get("layer") == "line" and r.get("layer") != "common" else None,
                     "occupation": {"onet_soc": r.get("onet", "")},
                     "process": {"apqc_pcf": r.get("pcf", "")},
                 }
             )
             added["roles"].append(r["id"])
+        else:
+            left.append(r["id"])
         if not os.path.exists(rp):
-            save(
-                rp,
-                {
-                    "role": r["id"],
-                    "accountable_person": owner,
-                    "purpose": r["purpose"],
-                    "decisions": {"owns": r["owns"], "proposes": [], "hands_up": []},
-                    "routines": [routine_entry(x) for x in r["routines"]],
-                    "skills": r.get("skills", []),
-                    "guidance": [],
-                    "reads": [],
-                    "keeps_true": [],
-                    "handoffs": {"receives": r.get("receives", []), "passes": r.get("passes", [])},
-                    "measure": r["measure"],
-                    "counter_measure": r["counter_measure"],
-                    "approval": {"approved_by": "", "approved_on": ""},
-                },
-            )
+            save(rp, new_role_pack(r, owner, here))
         ensure_seat(r["id"], r["function"], r["routines"])
     for e in pack.get("extends", []):  # a line pack may give an existing role further routines
         rp = os.path.join(d, "roles", e["role"] + ".json")
@@ -429,22 +510,7 @@ def apply_pack(d, pack, owner, by):
     save(rm_path, rm)
     save(os.path.join(d, "BOUNDARIES.json"), bnd)
     append(d, "pack_applied", pack=name, by=by, added=added)
-    return added
-
-
-def cmd_pack(a):
-    """Add a pack to a running business, or check a pack file you have written."""
-    if a.action == "check":
-        load_pack(a.domain)
-        print("that pack is valid")
-        return
-    d = a.dir
-    person(d, a.by, "add a pack")
-    added = apply_pack(d, load_pack(a.domain), a.by, a.by)
-    print(
-        f"added roles {added['roles'] or 'none'} and task categories {added['categories'] or 'none'}. "
-        f"Nothing existing was changed. Everything new is unapproved and at Level 0."
-    )
+    return dict(added, left=left)
 
 
 def register(cmd):
@@ -472,7 +538,3 @@ def register(cmd):
         "later with `pack` and `seat`",
     )
     p.add_argument("--owner", help="the named person accountable until roles are assigned")
-    p = cmd("pack", cmd_pack, "add a pack to a running business, or check a pack file")
-    p.add_argument("action", choices=["add", "check"])
-    p.add_argument("--domain", required=True)
-    p.add_argument("--by")

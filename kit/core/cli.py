@@ -12,6 +12,7 @@ from . import (
     documents,
     engineering,
     entry,
+    export,
     extend,
     gate,
     inventory,
@@ -35,6 +36,7 @@ from .extend import LAYER_COMMANDS, core
 
 MODULES = (
     packs,
+    export,
     documents,
     roster,
     engineering,

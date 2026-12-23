@@ -80,6 +80,38 @@ def parse_lines(f):
     return out
 
 
+def business_id(d):
+    """What tells one business folder from another: the start of the hash of the first entry in its
+    record. Every folder that was started with `init` has one, it never changes, and a copy of the
+    whole folder keeps it. Empty where there is no record to read."""
+    p = record_path(d)
+    if not os.path.lexists(p):
+        return ""
+    with opened(p, os.O_RDONLY) as f:
+        for line in f:
+            if line.strip():
+                try:
+                    return str(json.loads(line).get("hash") or "")[:16]
+                except (ValueError, AttributeError):
+                    return ""
+    return ""
+
+
+def from_elsewhere(d, doc):
+    """The cases of an evaluation set that state they were collected in another business. A case with
+    no origin of its own has the set's. A set or a case that states no origin, as every one written by
+    an earlier kit, is taken as this business's own."""
+    here = business_id(d)
+    if not here or not isinstance(doc, dict):
+        return []
+    of_set = doc.get("business")
+    return [
+        c
+        for c in doc.get("cases") or []
+        if isinstance(c, dict) and (c.get("business") or of_set or here) != here
+    ]
+
+
 _RECORD_TYPES = None
 
 

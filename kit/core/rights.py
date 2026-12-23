@@ -157,7 +157,7 @@ def cmd_rights(a):
     d = a.dir
     if a.propose:
         person(d, a.by, "change the decision rights")
-        added, decider = take_up(d, load_pack(a.propose), a.by)
+        added, decider = take_up(d, load_pack(a.propose, d), a.by)
         if not added:
             print("That pack offers no row this business lacks. Nothing was changed.")
             return
@@ -214,7 +214,8 @@ def register(cmd):
     p.add_argument(
         "--propose",
         metavar="PACK",
-        help="add the rows a pack offers, by name or by path, for a person to complete and sign",
+        help="add the rows a pack offers, for a person to complete and sign. Name a shipped pack or one this "
+        "business loaded from a file, or give the path to a pack file",
     )
     p.add_argument("--by", help="the listed person taking up the rows, with --propose")
 

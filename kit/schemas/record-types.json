@@ -22,6 +22,7 @@
   "types": {
     "init": "The folder was created",
     "pack_applied": "A pack added roles, kinds of task or vocabulary",
+    "pack_exported": "A person wrote the folder's reusable structure out as a pack, with no person, lesson, case or record entry in it",
     "ontology": "The folder's ontology was changed",
     "migrated": "The folder was brought to a newer specification version",
     "agreement": "A person named as one who must agree to a kind of decision agreed to one exact request, or objected to it",

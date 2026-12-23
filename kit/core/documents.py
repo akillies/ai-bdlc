@@ -7,9 +7,9 @@ import os
 import re
 import sys
 
-from .base import KIT, clean, fail, load, local_date, now, person, save, today
+from .base import KIT, clean, fail, load, local_date, now, people, person, save, today
 from .checks import validate
-from .record import append, file_hash, read_record, superseded
+from .record import append, business_id, file_hash, from_elsewhere, read_record, superseded
 from .schemas import check
 
 
@@ -92,6 +92,8 @@ def cmd_put(a):
                 )
     if errs:
         fail("not saved:\n  " + "\n  ".join(errs))
+    if schema in ("evaluation-set", "role-pack"):
+        belongs_here(d, new, rel, schema)
     if rel == os.path.join("roles", "role-map.json") and os.path.exists(path):
         old = load(path)
         before, after = ({p["name"] for p in x["people"]} for x in (old, new))
@@ -126,6 +128,50 @@ def cmd_put(a):
         )
         return
     print(f"{e['id']}: saved {rel}." + (" It now waits for approval: `sign`." if approved else ""))
+
+
+def belongs_here(d, new, rel, schema):
+    """An evaluation set and a role pack hold what one business learned from its own work: its cases,
+    its lessons and the person who answers for the role. One brought from another business folder is
+    refused, and what is saved here is marked as this business's."""
+    here = business_id(d)
+    stated = new.get("business")
+    if schema == "evaluation-set":
+        away = from_elsewhere(d, new)
+        if (here and stated and stated != here) or away:
+            fail(
+                f"not saved: {rel} comes from another business"
+                + (f" ({len(away)} of its cases were collected there)" if away else "")
+                + ". Cases collected in one business are not real cases of another, so they are not "
+                "counted here. To reuse the standard, run `pack FOLDER export` in the folder it came from "
+                "and load the pack here with `pack FOLDER add`. Then collect the cases from work done here"
+            )
+        if new.get("owner") and new["owner"] not in people(d):
+            fail(
+                f"not saved: {rel} names '{clean(new['owner'], 80)}' as its owner, who is not a listed "
+                "person here. Name a listed person. If the set was copied from another business, its cases "
+                "are not real cases of this one: carry the standard with `pack FOLDER export` and collect "
+                "the cases here"
+            )
+        for c in new.get("cases", []) if here else []:
+            c.setdefault("business", here)
+    else:
+        if here and stated and stated != here:
+            fail(
+                f"not saved: {rel} comes from another business. It carries that business's accountable "
+                "person and the lessons its people taught. To reuse the role, its routines, skills and "
+                "playbooks, run `pack FOLDER export` in the folder it came from and load the pack here "
+                "with `pack FOLDER add`"
+            )
+        if new.get("accountable_person") and new["accountable_person"] not in people(d):
+            fail(
+                f"not saved: {rel} names '{clean(new['accountable_person'], 80)}' as the accountable "
+                "person, who is not a listed person here. Name a listed person. If the pack was copied "
+                "from another business, carry it with `pack FOLDER export`, which leaves people and "
+                "lessons behind"
+            )
+    if here:
+        new["business"] = here
 
 
 def one_line_follows(d, compass, by):

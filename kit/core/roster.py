@@ -23,8 +23,16 @@ from .base import (
     ts,
 )
 from .gate import open_asks
-from .packs import ACTIONS_NOTE, apply_pack, new_category, seat_actions
-from .record import append, pending, read_record, recorded_levels, superseded, unchanged_since
+from .packs import ACTIONS_NOTE, apply_pack, kept_packs, new_category, seat_actions
+from .record import (
+    append,
+    business_id,
+    pending,
+    read_record,
+    recorded_levels,
+    superseded,
+    unchanged_since,
+)
 from .signing import root_handover
 
 
@@ -94,6 +102,7 @@ def cmd_seat(a):
                 path,
                 {
                     "category": c,
+                    "business": business_id(d),
                     "owner": a.by,
                     "version": "0.1",
                     "standard": "",
@@ -398,17 +407,17 @@ def cmd_people(a):
     add_person(d, a, rm, path, names)
 
 
-def skill_library(role_id):
+def skill_library(role_id, d=None):
     """Skills a role could take up and does not yet hold: the shared ones every role may use, and the
-    ones the kit's packs give that role. Each is a template until a person adds it and the pack is
-    approved (spec §6.2)."""
+    ones the kit's packs, and the packs this business loaded from a file, give that role. Each is a
+    template until a person adds it and the pack is approved (spec §6.2)."""
     found = {}
     shared = os.path.join(os.path.dirname(KIT), "community", "skills")
     for p in sorted(glob.glob(os.path.join(shared, "*", "role-pack-entry.json"))):
         entry = load(p)
         if isinstance(entry, dict) and entry.get("id") and entry.get("does"):
             found[entry["id"]] = {**entry, "origin": "shared skill: " + entry["id"]}
-    for p in sorted(glob.glob(os.path.join(KIT, "domains", "*.json"))):
+    for p in sorted(glob.glob(os.path.join(KIT, "domains", "*.json"))) + sorted(kept_packs(d).values()):
         pack = load(p)
         for r in pack.get("roles", []) if isinstance(pack, dict) else []:
             if isinstance(r, dict) and r.get("id") == role_id:
@@ -423,7 +432,7 @@ def fill_skill(d, a, role_path, pack):
     for approval again, and no seat is handed the skill until it is approved. Until then the seat goes
     on with the pack as it was last approved."""
     person(d, a.by, "add a skill to a role")
-    library = skill_library(a.role)
+    library = skill_library(a.role, d)
     if a.add not in library:
         fail(
             f"no skill called '{a.add}' is on offer for this role. `briefcase --role {a.role} --suggest` "
@@ -455,7 +464,7 @@ def cmd_briefcase(a):
         return
     if a.suggest:
         has = {k["id"] for k in pack.get("skills", [])}
-        offer = [k for i, k in skill_library(a.role).items() if i not in has]
+        offer = [k for i, k in skill_library(a.role, d).items() if i not in has]
         if a.json:
             print(json.dumps(offer, indent=2))
             return

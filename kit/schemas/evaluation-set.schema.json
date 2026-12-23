@@ -21,6 +21,10 @@
     "owner": {
       "type": "string"
     },
+    "business": {
+      "type": "string",
+      "description": "The business this set belongs to, as the kit identifies a business folder. `put` writes it. A set that states another business is refused."
+    },
     "version": {
       "type": "string",
       "minLength": 1
@@ -105,6 +109,10 @@
           },
           "origin_note": {
             "type": "string"
+          },
+          "business": {
+            "type": "string",
+            "description": "The business the case was collected in. `put` writes it. A case collected in another business is not counted as a real case here."
           }
         }
       }
@@ -118,6 +126,14 @@
       "type": "array",
       "items": {
         "type": "string"
+      }
+    },
+    "case_kinds": {
+      "type": "object",
+      "description": "How many cases of each kind the standard was built on in the business it came from. A guide to what to collect. It counts as no evidence.",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
       }
     }
   }

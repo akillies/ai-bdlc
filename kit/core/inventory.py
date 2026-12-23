@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from .base import fail, load, people, person, policy, seats
 from .learning import lessons
-from .record import append, file_hash, read_record, unchanged_since, verify_chain
+from .record import append, file_hash, from_elsewhere, read_record, unchanged_since, verify_chain
 from .schemas import validate_file
 from .stats import holm, mcnemar_exact, paired_difference, wilson_interval
 
@@ -56,7 +56,9 @@ def quality(d):
                 sum(
                     1
                     for s_ in sets
-                    if s_["cases"] and not any(c.get("origin") == "placeholder" for c in s_["cases"])
+                    if s_["cases"]
+                    and not any(c.get("origin") == "placeholder" for c in s_["cases"])
+                    and not from_elsewhere(d, s_)
                 ),
                 len(sets),
             ),

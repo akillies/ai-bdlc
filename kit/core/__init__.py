@@ -20,6 +20,7 @@ from . import (
     documents,
     engineering,
     entry,
+    export,
     extend,
     gate,
     inventory,
@@ -43,7 +44,7 @@ from . import (
 )
 
 MODULES = (
-    base, extend, schemas, seal, screen, record, rights, packs, ranking, gate, approvals, documents, roster,
+    base, extend, schemas, seal, screen, record, rights, packs, export, ranking, gate, approvals, documents, roster,
     engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory, statement,
     signing, deskkeys, terminal, deskfields, desktools, deskstate, desk,
 )  # fmt: skip

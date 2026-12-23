@@ -10,7 +10,7 @@ from .base import SPEC_VERSION, load, looser, people, policy, seat_path, unread
 from .extend import MARK_NAMES, core, each, lacking
 from .gate import reach_of
 from .ranking import WEIGHTS, confirmations, confirmed, known
-from .record import read_record, recorded_levels, unchanged_since, verify_chain
+from .record import from_elsewhere, read_record, recorded_levels, unchanged_since, verify_chain
 from .rights import FILE as RIGHTS_FILE
 from .rights import check_rights
 from .schemas import validate_file
@@ -208,6 +208,12 @@ def check_evaluation_sets(d, names, errs):
         sets[s["category"]] = s
         if s["owner"] not in names:
             errs.append(f"{n}: owner '{s['owner']}' is not a listed person")
+        away = len(from_elsewhere(d, s))
+        if away:
+            errs.append(
+                f"{n}: {away} of its cases were collected in another business. They are not real cases "
+                "of this one: replace them with cases from work done here"
+            )
         if not s["cases"]:
             continue
         if not any(c["kind"] == "boundary" for c in s["cases"]):

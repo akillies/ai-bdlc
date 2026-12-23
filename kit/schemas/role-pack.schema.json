@@ -21,6 +21,10 @@
     "accountable_person": {
       "type": "string"
     },
+    "business": {
+      "type": "string",
+      "description": "The business this role pack belongs to, as the kit identifies a business folder. `put` and a pack write it. A role pack that states another business is refused."
+    },
     "purpose": {
       "type": "string"
     },

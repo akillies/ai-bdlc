@@ -49,6 +49,7 @@ The MCP server, the adapters and the desk (`bdlc.py desk`, a page served on this
 | `screen` | What is never written to the record: a secret, and contact details where people are named by reference | §9.1 |
 | `record` | The decision record: append, read, check the chain, anchor, and erasing an entry's text without breaking the chain. Also what the record says of a seat: its levels, its budgets and whether it is stopped | §9 |
 | `packs` | Starting a folder; loading and stacking packs | §3 |
+| `export` | The `pack` command: adding a pack, checking one, and writing a folder's reusable structure out as a pack | §3 |
 | `documents` | Governed documents: get, put, sign, the Compass, attestations, the ontology | §4, §10 |
 | `roster` | Seats, people, roles and their briefcases, the stand-in for a role with no person, and the register of what the business depends on | §6 |
 | `ranking` | The priority list, and a second person's confirmation of an item's figures | §5 |

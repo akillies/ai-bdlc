@@ -32,7 +32,7 @@ from .extend import core, each
 from .gate import week_tokens
 from .learning import waiting
 from .metering import compute
-from .record import append, level_since, of, read_record, verify_chain
+from .record import append, from_elsewhere, level_since, of, read_record, verify_chain
 from .roster import register_flags
 from .signing import unsigned_grant
 from .stats import wilson_interval
@@ -223,12 +223,17 @@ def trust(d, seat_id, category):
         if last_eval
         else "no run for this seat on its current model and the current set version within the revalidation period",
     )
-    cases = load(set_path)["cases"] if os.path.exists(set_path) else []
+    set_doc = load(set_path) if os.path.exists(set_path) else {"cases": []}
+    cases = set_doc["cases"]
     ph = sum(1 for c in cases if c.get("origin") == "placeholder")
+    away = len(from_elsewhere(d, set_doc))
     add(
         "evaluation set built from real cases",
-        cases and not ph,
-        f"{ph} placeholder cases: replace them with real, redacted or synthetic-from-real cases"
+        cases and not ph and not away,
+        f"{away} of {len(cases)} cases were collected in another business and are not this business's "
+        "real cases: replace them with cases from work done here"
+        if away
+        else f"{ph} placeholder cases: replace them with real, redacted or synthetic-from-real cases"
         if ph
         else f"{len(cases)} cases, none a placeholder"
         if cases

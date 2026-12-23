@@ -49,6 +49,25 @@ python3 kit/bdlc.py conformance acme
 
 Give `--domain` once per line of business. Each line is declared in `lines.json` with its own binding constraint, money measure and trust measure. A pack only adds what is missing and never overwrites, so `pack <folder> add --domain field-service --by "Your Name"` adds a line to a running business. `--domain` also takes the path to a pack file you wrote; `pack <folder> check --domain ./my-pack.json` validates it against [schemas/pack.schema.json](schemas/pack.schema.json). Remove roles the business does not have with `retire`.
 
+A pack you load from a file is copied into the folder under `packs/`, so it is known afterwards by its name: `pack <folder> add --domain my-pack` and `rights <folder> --propose my-pack` work when the file it came from has moved. A key the pack schema does not have is an error in `pack check`, in `pack add` and in `init`. Nothing in a pack is dropped without a message.
+
+### Carrying what a business worked out to another business
+
+`pack <folder> export --out ./our-way.json --name our-way --by "Your Name"` writes a pack from a running business. Give `--role` or `--category` one or more times to carry only part of it. Another business loads the file with `init <folder> --domain ./our-way.json --owner NAME` or `pack <folder> add --domain ./our-way.json --by NAME`.
+
+| Carried | Left behind |
+|---|---|
+| Roles, with what each owns, proposes, hands up and keeps true | Every person's name, and every accountable person and owner |
+| Routines with their playbook text, and skills | Lessons (a role's guidance) and working knowledge |
+| For each kind of task: the standard, the pass mark, the fixed checks, what must never fail, and how many cases of each kind the standard was built on | Every case and its content |
+| Action catalogue entries with their reach and stakes | Coverage, the tool and the class of data on each entry |
+| Decision-rights rows, naming roles | Who decides and who must agree |
+| | The record, everything under `workspace/`, keys, places, models and limits, the Compass, the boundaries, the priority list and the policy |
+
+The export prints a count of each. Where the full name of a listed person or of the business stands in carried text, it is replaced with `[name removed]`, and the export is not written if a name is still found. Playbooks and standards are otherwise carried as written, so read the file before you give it to anyone: the kit cannot know the name of a client. In the business that loads the pack, every accountable person and owner is the person named with `--owner` or `--by`, everything arrives unapproved and at Level 0, every action entry arrives outside coverage, and the decision-rights rows wait to be taken up with `rights <folder> --propose our-way --by NAME`. A role the business already has is left as it is, and `pack add` names it.
+
+Do not copy an evaluation set or a role pack from one business folder to another by hand. Each business folder has an identity, taken from the first entry of its record, and `put` and the pack loader write it on every evaluation set, every case and every role pack (`business`). `put evalset:` refuses a set or a case that states another business, and `put role:` refuses a role pack that does. Where a document states no origin, as one from a folder made by an earlier kit, `put` still refuses it when its owner or accountable person is not listed in this business. A set copied in without `put` is caught later: `trust`, `validate`, `quality` and `foundation` do not count another business's cases as real cases here, and no seat is promoted on them. A folder made by an earlier kit needs no `migrate`: a document with no origin is read as this business's own, and is marked the next time a person changes it with `put`.
+
 ## Where things are written
 
 A business folder governs the business. It is not where every note belongs. A business that keeps its knowledge in a store, its contacts in a system built for them and its work in a tracker says so once, in `BOUNDARIES.json`:
