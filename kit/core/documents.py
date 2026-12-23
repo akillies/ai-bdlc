@@ -9,6 +9,7 @@ import sys
 
 from .base import KIT, clean, fail, load, local_date, people, person, save, seats, today
 from .checks import validate
+from .evidence import blanks_in
 from .record import append, business_id, file_hash, from_elsewhere, read_record, superseded
 from .schemas import check
 
@@ -84,6 +85,7 @@ def cmd_put(a):
     errs = []
     check(new, load(os.path.join(KIT, "schemas", schema + ".schema.json")), rel, errs)
     if schema == "evaluation-set":
+        errs += blanks_in(new, rel)
         for c in new.get("cases", []):
             if c.get("origin") in ("synthetic", "redacted") and not c.get("origin_note"):
                 errs.append(

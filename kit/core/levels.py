@@ -30,15 +30,20 @@ from .evidence import (
     demoted_by_incident,
     gathered,
     level_start,
+    made_by_hand,
+    named_errors,
+    never_fail_cases,
     register_evidence,
+    rescored,
     stated_decision,
     unapproved_documents,
+    uncounted,
 )
 from .extend import core, each
 from .gate import week_tokens
 from .learning import waiting
 from .metering import compute
-from .record import append, from_elsewhere, level_since, of, read_record, verify_chain
+from .record import append, by_the_seat, from_elsewhere, level_since, of, read_record, verify_chain
 from .roster import register_flags
 from .signing import unsigned_grant
 
@@ -69,7 +74,7 @@ def trust(d, seat_id, category):
     mv = seat["model"]["version"]
     ev = gathered(rec, seat_id, category, start, mv)
     counts_stated, decision = stated_decision(d, rec)
-    reviews = ev["tied"] + (ev["stated"] if counts_stated else [])
+    reviews = ev["tied"] + (ev["stated"] + ev["by_hand"] if counts_stated else [])
     n = len(reviews)
     accepted = sum(1 for r in reviews if r.get("outcome") in ("approved", "minor_edit"))
     reversals = len(of(tail, "reversal", seat_id, category))
@@ -83,6 +88,7 @@ def trust(d, seat_id, category):
         and not g.get("approval")
         and (g.get("request") or {}).get("reach") != "internal"
         and g["id"] not in ev["reviewed_items"]
+        and by_the_seat(g)
     )
     rounds = [r["rounds"] for r in reviews if r.get("rounds")]
     score = sum(SCORE.get(r.get("outcome"), 0) for r in reviews)
@@ -111,25 +117,16 @@ def trust(d, seat_id, category):
     last_eval = evals[-1] if evals else None
     # Shadow agreement is computed from items a person compared one by one. A total typed in is stated,
     # and is added to them only where a recorded decision lets stated evidence count.
-    sh_n = len(ev["comparisons"])
-    sh_ok = sum(1 for s in ev["comparisons"] if s.get("agreed") is True)
+    compared = ev["comparisons"] + (ev["hand_compared"] if counts_stated else [])
+    sh_n = len(compared)
+    sh_ok = sum(1 for s in compared if s.get("agreed") is True)
     told = ev["stated_shadow"]
     if counts_stated and told:
         sh_ok += told["agreement"] * told["n"]
         sh_n += told["n"]
     sh_agreement = sh_ok / sh_n if sh_n else None
-    rests_on_stated = counts_stated and bool(ev["stated"] or told)
-    review_note = shadow_note = ""
-    if not counts_stated and ev["stated"]:
-        review_note = (
-            f". {len(ev['stated'])} more reviews name no item the seat produced, so they are stated and "
-            "not counted: review waiting items with `approve`, or name the item with `log review --on ID`"
-        )
-    if not counts_stated and told:
-        shadow_note = (
-            f". A stated total of {told['agreement']:.0%} over {told['n']} items is not counted: compare "
-            "each shadow item with `log shadow --on ID --result agree|differ`"
-        )
+    rests_on_stated = counts_stated and bool(ev["stated"] or told or ev["by_hand"] or ev["hand_compared"])
+    review_note, shadow_note = uncounted(ev, counts_stated, seat_id)
     incidents = of(tail, "incident", seat_id, None)
     cm = cat.get("counter_measure")
     measures = of(tail, "measure", seat_id, category)
@@ -211,15 +208,17 @@ def trust(d, seat_id, category):
     )
     dv = cat.get("demoted_at_set_version")
     cause = demoted_by_incident(rec, seat_id, category) if dv else None
-    if cause:  # the case must name the incident; changing the set's version is not enough
-        has_case = any(c.get("from_entry") == cause for c in cases)
+    if cause:  # the case must name the incident, and a result recorded since must have scored it
+        from_cause = [c["id"] for c in cases if c.get("from_entry") == cause]
+        scored = rescored(rec, last_eval, cause, from_cause, set_path)
         add(
             "incident added to the evaluation set",
-            has_case and last_eval and last_eval["set_version"] == set_version,
-            f"a case from {cause} is in the set, which was evaluated again"
-            if has_case and last_eval
-            else f"a case from {cause} is in the set; evaluate the seat on it again"
-            if has_case
+            bool(scored),
+            f"case {scored} from {cause} was scored by {last_eval['id']}, on the set as it stands"
+            if scored
+            else f"a case from {cause} is in the set ({', '.join(from_cause)}), and no evaluation recorded "
+            "since scored it on the set as it stands. Evaluate the seat again with `eval`"
+            if from_cause
             else f"no case in the set names {cause}. Add one with `case --from {cause} --by NAME`",
         )
     else:
@@ -228,22 +227,23 @@ def trust(d, seat_id, category):
             not dv or (last_eval and last_eval["set_version"] != dv),
             "set revised since demotion" if dv else "not applicable",
         )
-    mnf_named = bool(set_doc.get("must_never_fail"))
+    mnf_named = bool(named_errors(set_doc))
     add(
         "must-never-fail errors named",
         mnf_named,
-        f"{len(set_doc.get('must_never_fail') or [])} named"
+        f"{len(named_errors(set_doc))} named"
         if mnf_named
         else "the set names no error this work must never make. Add them under must_never_fail with "
         f"`put evalset:{cat.get('evaluation_set')}` (spec §7)",
     )
-    mnf_cases = sum(1 for c in cases if c.get("kind") == "must_never_fail")
+    mnf_cases = len(never_fail_cases(set_doc))  # a blank case tests nothing, so it is not counted
     add(
         "must-never-fail case in the set",
         mnf_cases > 0,
         f"{mnf_cases} cases"
         if mnf_cases
-        else "no case of kind must_never_fail, so a pass would say nothing about those errors. Add one "
+        else "no case of kind must_never_fail with text to test the seat on, so a pass would say nothing "
+        "about those errors. Add one "
         f"with `put evalset:{cat.get('evaluation_set')}` (spec §7)",
     )
     waiting_docs = unapproved_documents(d, seat)
@@ -316,6 +316,7 @@ def trust(d, seat_id, category):
             "shadow_stated": {"agreement": told["agreement"], "n": told["n"], "id": told["id"]}
             if told
             else None,
+            **made_by_hand(ev),
             "stated_counts": counts_stated,
             "stated_decision": decision,
             "rests_on_stated": rests_on_stated,
@@ -355,8 +356,14 @@ def cmd_trust(a):
             f"  Stated evidence counts here, by the decision {ev['stated_decision']}."
             + (" This result rests on stated evidence." if ev["rests_on_stated"] else "")
         )
-    elif ev["reviews_stated"] or told:
+    elif ev["reviews_stated"] or told or ev["items_made_by_hand"]:
         print("  Stated evidence is shown and not counted.")
+    if ev["items_made_by_hand"]:
+        print(
+            f"  Made by hand, with no seat actor: {ev['items_made_by_hand']} items, of which "
+            f"{ev['reviews_of_items_made_by_hand']} reviewed and {ev['shadow_items_made_by_hand']} compared. "
+            "They count only where a recorded decision lets stated evidence count."
+        )
     for c in t["checks"]:
         print(f"  [{'ok' if c['ok'] else '--'}] {c['check']}: {c['detail']}")
     for o in t["second_opinions"]:
@@ -516,6 +523,7 @@ def watch_seat(d, seat, pol):
             if g["decision"] == "allow"
             and not g.get("approval")
             and (g.get("request") or {}).get("reach") != "internal"
+            and by_the_seat(g)  # a request made by hand would dilute the seat's own reversal rate
         )
         reversals = len(of(rec, "reversal", seat["id"], c, roll))
         trig = None

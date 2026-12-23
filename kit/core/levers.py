@@ -35,6 +35,41 @@ LEVERS = {  # name: (where, tighter means lower?)
 # Figures a promotion is decided on. Lowering one is the decider's to do, where the role map names one.
 PROMOTION_FIGURES = ("min_count", "wilson_floor", "acceptance")
 
+# What each figure a lever sets may be, as (least, most, whole number). A figure outside its range is
+# refused: policy() would apply the specification's figure in its place, and the lever would look moved
+# and change nothing. A business may be stricter than the specification and never looser (spec §8).
+RANGES = {
+    "min_count": (DEFAULT_POLICY["min_count"], None, True),
+    "wilson_floor": (DEFAULT_POLICY["wilson_floor"], 1, False),
+    "acceptance": (DEFAULT_POLICY["acceptance"], 1, False),
+    "no_impact_days": (0, None, True),
+    "max_level": (0, 3, True),
+    "approval_cap": (0, None, True),
+    "tokens_per_run": (0, None, True),
+    "tokens_per_day": (0, None, True),
+    "tokens_per_week": (0, None, True),
+    "spend_per_week": (0, None, False),
+}
+
+
+def in_range(lever, new):
+    """Refuse a figure this lever cannot take, saying what it can."""
+    least, most, whole = RANGES[lever]
+    if (whole and new != int(new)) or new < least or (most is not None and new > most):
+        kind = "a whole number" if whole else "a number"
+        span = f"from {least} to {most}" if most is not None else f"of {least} or more"
+        why = (
+            " The specification's figure is the least a business may set (spec §8)."
+            if lever in PROMOTION_FIGURES
+            else ""
+        )
+        fail(f"{lever} takes {kind} {span}, so {a_figure(new)} is refused and nothing was changed.{why}")
+    return int(new) if whole else new
+
+
+def a_figure(v):
+    return str(int(v)) if v == int(v) else str(v)
+
 
 def decider_of(d):
     return load(os.path.join(d, "roles", "role-map.json")).get("decider")
@@ -311,6 +346,7 @@ def cmd_set(a):
             fail("--value must be a plain number")
         if new != new or new < 0 or new == float("inf"):
             fail("--value must be a finite number, zero or more")
+        new = in_range(a.lever, new)
         if where == "seat":
             path, obj = seat_path(d, a.seat or fail("--seat is required")), None
             obj = load(path)
@@ -333,8 +369,6 @@ def cmd_set(a):
             path = os.path.join(d, "policy.json")
             obj = load(path) if os.path.exists(path) else {}
             old, obj[a.lever] = policy(d)[a.lever], new
-            if a.lever == "min_count" and new < DEFAULT_POLICY["hard_min_count"]:
-                fail(f"the count cannot go below {DEFAULT_POLICY['hard_min_count']} (spec §8)")
         loosening = old is not None and ((new > old) if lower_is_tighter else (new < old))
         if loosening and not a.reason:
             fail("this loosens a limit. Give --reason")

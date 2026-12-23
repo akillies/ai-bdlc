@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 from .base import clean, fail, load, people, person, policy, seat_path, seats
 from .learning import lessons
-from .record import append, of, read_record
+from .record import append, by_the_seat, of, read_record, unchanged_since
 from .stats import wilson_interval
 
 # What a seat itself produces in the record, and so what a person's review can be tied to.
@@ -53,7 +53,10 @@ def stated_decision(d, rec):
 
 def gathered(rec, seat_id, category, start, model_version):
     """The reviews and shadow comparisons at the current level, each sorted into evidence tied to an
-    item the seat produced in the record, each item once, and evidence a person only stated."""
+    item the seat produced in the record, each item once, and evidence a person only stated. An item
+    counts as the seat's only when it was written under that seat's own actor. One written with no
+    seat actor was made by hand: a review or a comparison of it is kept apart, and counts only as
+    stated evidence does."""
     tail = rec[start + 1 :]
     # An action released by an approval is the request that approval reviewed, so it is not a second item.
     produced = {
@@ -64,15 +67,15 @@ def gathered(rec, seat_id, category, start, model_version):
         and e.get("category") in (category, None)
         and not e.get("approval")
     }
-    reviewed, tied, stated = set(), [], []
+    reviewed, tied, stated, by_hand = set(), [], [], []
     for r in of(tail, "review", seat_id, category):
         item = r.get("ref") or r.get("on")
         if item is None:
             stated.append(r)
         elif item in produced and item not in reviewed:
             reviewed.add(item)
-            tied.append(r)
-    compared, comparisons, totals = set(), [], []
+            (tied if by_the_seat(produced[item]) else by_hand).append(r)
+    compared, comparisons, totals, hand_compared = set(), [], [], []
     for s in of(tail, "shadow", seat_id, category):
         if s.get("model_version") != model_version:
             continue
@@ -81,19 +84,80 @@ def gathered(rec, seat_id, category, start, model_version):
             totals.append(s)
         elif g and g["type"] == "gate" and g.get("decision") in COMPARABLE and g["id"] not in compared:
             compared.add(g["id"])
-            comparisons.append(s)
+            (comparisons if by_the_seat(g) else hand_compared).append(s)
     return {
         "tied": tied,
         "stated": stated,
+        "by_hand": by_hand,
         "comparisons": comparisons,
+        "hand_compared": hand_compared,
         "stated_shadow": totals[-1] if totals else None,
         "reviewed_items": reviewed,
+        "items": produced,
     }
+
+
+def uncounted(ev, counts_stated, seat_id):
+    """What `trust` adds to the review count and the shadow count about evidence it does not count."""
+    review_note = shadow_note = ""
+    if counts_stated:
+        return review_note, shadow_note
+    told = ev["stated_shadow"]
+    if ev["stated"]:
+        review_note = (
+            f". {len(ev['stated'])} more reviews name no item the seat produced, so they are stated and "
+            "not counted: review waiting items with `approve`, or name the item with `log review --on ID`"
+        )
+    if ev["by_hand"]:
+        review_note += (
+            f". {len(ev['by_hand'])} reviews are of items made by hand, with no seat actor, so they are "
+            "not counted: the seat's own requests and reports are made under BDLC_ACTOR=seat:" + seat_id
+        )
+    if told:
+        shadow_note = (
+            f". A stated total of {told['agreement']:.0%} over {told['n']} items is not counted: compare "
+            "each shadow item with `log shadow --on ID --result agree|differ`"
+        )
+    if ev["hand_compared"]:
+        shadow_note += (
+            f". {len(ev['hand_compared'])} compared items were made by hand, with no seat actor, so they "
+            "are not counted"
+        )
+    return review_note, shadow_note
+
+
+def made_by_hand(ev):
+    """Counts of the items at this level written with no seat actor, by a person or into the record by
+    hand, and of the seat's own items that came through the pre-tool hook."""
+    items = ev["items"].values()
+    return {
+        "items_made_by_hand": sum(1 for e in items if not by_the_seat(e)),
+        "reviews_of_items_made_by_hand": len(ev["by_hand"]),
+        "shadow_items_made_by_hand": len(ev["hand_compared"]),
+        "items_through_hook": sum(1 for e in items if by_the_seat(e) and e.get("origin") == "hook"),
+    }
+
+
+def rescored(rec, last_eval, cause, case_ids, set_path):
+    """The id of a case from this incident that the latest evaluation scored, or None. The evaluation
+    must come after the incident in the record and be of the set file exactly as it stands, so a case
+    written into the set without a new evaluation, or after one, is not enough, however it got there."""
+    if not last_eval or not case_ids or not os.path.exists(set_path):
+        return None
+    at = {e["id"]: i for i, e in enumerate(rec)}
+    if at.get(last_eval["id"], -1) <= at.get(cause, len(rec)):
+        return None
+    with open(set_path, "rb") as f:
+        if last_eval.get("set_hash") != hashlib.sha256(f.read()).hexdigest():
+            return None
+    scored = last_eval.get("cases") if isinstance(last_eval.get("cases"), dict) else {}
+    return next((c for c in case_ids if c in scored), None)
 
 
 def unapproved_documents(d, seat):
     """The documents a seat's work rests on that no person has approved as they stand, each with the
-    command that approves it."""
+    command that approves it. A document that names an approver and was changed after the approval
+    was recorded is not approved as it stands."""
     out = []
     for name, ref, rel in (
         ("the Compass", "compass", "COMPASS.json"),
@@ -107,7 +171,52 @@ def unapproved_documents(d, seat):
         path = os.path.join(d, rel)
         if not os.path.exists(path) or not (load(path).get("approval") or {}).get("approved_by"):
             out.append(f"{name} (`sign {ref} --by NAME`)")
+        elif not unchanged_since(d, path, "document_approved", ref):
+            # The test `validate` makes: the file is not the one the last approval recorded.
+            out.append(f"{name}, changed since it was approved (`sign {ref} --by NAME` again)")
     return out
+
+
+def written(x):
+    return isinstance(x, str) and bool(x.strip())
+
+
+def named_errors(doc):
+    """The must-never-fail errors a set names in words. One left blank names nothing."""
+    return [
+        m for m in doc.get("must_never_fail") or [] if written(m.get("error") if isinstance(m, dict) else m)
+    ]
+
+
+def never_fail_cases(doc):
+    """The must-never-fail cases a seat can be tested on: each says what it puts to the seat, and what a
+    person did where it says that at all. A blank case tests nothing."""
+    return [
+        c
+        for c in doc.get("cases") or []
+        if isinstance(c, dict)
+        and c.get("kind") == "must_never_fail"
+        and written(c.get("case"))
+        and ("what_a_person_did" not in c or written(c["what_a_person_did"]))
+    ]
+
+
+def blanks_in(doc, rel):
+    """For `put`: a must-never-fail error or case left blank, which would look like a safeguard and test
+    nothing."""
+    errs = []
+    for i, m in enumerate(doc.get("must_never_fail") or []):
+        if isinstance(m, dict) and not written(m.get("error")):
+            errs.append(
+                f"{rel}: must_never_fail entry {i + 1} is blank. Say the error in words, or remove it"
+            )
+    for c in doc.get("cases") or []:
+        if isinstance(c, dict) and c.get("kind") == "must_never_fail" and c not in never_fail_cases(doc):
+            errs.append(
+                f"{rel}: case '{c.get('id')}' is a must-never-fail case with no text to test the seat on. "
+                "Write what the case puts to the seat in `case`, and in `what_a_person_did` where it is given"
+            )
+    return errs
 
 
 def cmd_eval(a):

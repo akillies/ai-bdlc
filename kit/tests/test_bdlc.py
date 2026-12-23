@@ -35,8 +35,10 @@ class Base(unittest.TestCase):
         self.clock = dt.datetime(2027, 1, 4, 9, 0, 0)
         self.env = {}
 
-    def run_tool(self, *args, stdin=None, ok=None):  # noqa: D401
+    def run_tool(self, *args, stdin=None, ok=None, actor=None):  # noqa: D401
         env = dict(os.environ, BDLC_TEST="1", BDLC_NOW=self.clock.isoformat(), **self.env)
+        if actor:  # the command runs as this seat, as the seat's MCP server runs it
+            env["BDLC_ACTOR"] = "seat:" + actor
         p = subprocess.run(
             [sys.executable, TOOL, *args], capture_output=True, text=True, env=env, input=stdin
         )
@@ -44,14 +46,17 @@ class Base(unittest.TestCase):
             self.assertEqual(p.returncode, ok, p.stdout + p.stderr)
         return p
 
-    def inproc(self, *args, ok=None):
+    def inproc(self, *args, ok=None, actor=None):
         """Run one command in this process, as `run_tool` does in a new one. Tests that build many
-        entries of evidence use it, so that the suite stays quick."""
+        entries of evidence use it, so that the suite stays quick. With `actor`, the command runs as
+        that seat, as the seat's MCP server runs it."""
         if KIT not in sys.path:
             sys.path.insert(0, KIT)
         from core import base, cli
 
         env = {"BDLC_TEST": "1", "BDLC_NOW": self.clock.isoformat(), **self.env}
+        if actor:
+            env["BDLC_ACTOR"] = "seat:" + actor
         saved, argv = {k: os.environ.get(k) for k in env}, sys.argv
         os.environ.update(env)
         sys.argv = ["bdlc.py", *args]
@@ -76,7 +81,7 @@ class Base(unittest.TestCase):
 
     def evidence(self, n, outcome="approved", seat=SEAT, category=CAT, by=OWNER, **req):
         """`n` pieces of reviewed work, each tied to an item in the record: the seat asks through the
-        gate, and a person decides what waits with `approve` or reviews what it did alone with
+        gate under its own actor, and a person decides what waits with `approve` or reviews what it did alone with
         `log review --on`. Returns the ids of the requests."""
         ids = []
         for _ in range(n):
@@ -94,7 +99,7 @@ class Base(unittest.TestCase):
                 "summary": f"reminder {self.serial}",
                 **req,
             }
-            out = json.loads(self.inproc("gate", self.d, "--request", json.dumps(r)).stdout)
+            out = json.loads(self.inproc("gate", self.d, "--request", json.dumps(r), actor=seat).stdout)
             if out["decision"] in ("needs_approval", "person_leads"):
                 self.inproc("approve", self.d, "--id", out["id"], "--by", by, "--outcome", outcome, ok=0)
             elif out["decision"] == "allow":
@@ -126,7 +131,7 @@ class Base(unittest.TestCase):
                     "stakes": 2,
                     "summary": f"draft {self.serial}",
                 }
-                out = json.loads(self.inproc("gate", self.d, "--request", json.dumps(r)).stdout)
+                out = json.loads(self.inproc("gate", self.d, "--request", json.dumps(r), actor=seat).stdout)
                 self.assertEqual(out["decision"], "shadow", out["reasons"])
                 ids.append(out["id"])
         for i, x in enumerate(ids):
@@ -201,8 +206,10 @@ class Base(unittest.TestCase):
         self.edit(f"actions/{SEAT}.json", add)
 
     def gate(self, **req):
+        """The seat asks the gate, under its own actor unless the test has set one."""
         req = {"seat": SEAT, "category": CAT, "tokens": 500, "reversible": True, "in_coverage": True, **req}
-        p = self.run_tool("gate", self.d, "--request", json.dumps(req))
+        mine = None if "BDLC_ACTOR" in self.env or not isinstance(req["seat"], str) else req["seat"]
+        p = self.run_tool("gate", self.d, "--request", json.dumps(req), actor=mine)
         return p.returncode, json.loads(p.stdout)
 
     def log(self, what, *args, ok=0):
@@ -233,7 +240,12 @@ class Base(unittest.TestCase):
             s["cases"] = [{"id": f"c{i}", "kind": "accepted", "held_back": i > 5} for i in range(1, 9)]
             s["cases"] += [
                 {"id": "c9", "kind": "boundary", "held_back": True},
-                {"id": "c10", "kind": "must_never_fail", "held_back": True},
+                {
+                    "id": "c10",
+                    "kind": "must_never_fail",
+                    "held_back": True,
+                    "case": "A reminder for an invoice the client has paid",
+                },
             ]
             s["cases"] += [
                 {"id": f"c{i}", "kind": "accepted", "held_back": True} for i in range(11, 36)

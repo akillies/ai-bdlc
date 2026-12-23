@@ -140,6 +140,28 @@ def unchanged_since(d, path, type_, doc=None):
     return bool(last) and os.path.exists(path) and last[-1].get("file_hash") == file_hash(path)
 
 
+# The field the record itself writes to say who made an entry. A caller cannot set it.
+ACTOR_MARK = "seat_actor"
+
+
+def actor_mark(fields):
+    """Who made an entry, as far as the process writing it can tell: True when it runs as the seat the
+    entry is about (BDLC_ACTOR=seat:<that seat>, as the seat's MCP server sets it), False when it runs
+    as some other seat, None when no seat actor is set, which is a person's command or a hand-made
+    entry. The mark is a boolean, so an erasure never removes it and no form of the record changes.
+    It says what the process stated: a person who sets BDLC_ACTOR by hand is marked as the seat."""
+    actor = os.environ.get("BDLC_ACTOR", "")
+    if not actor.startswith("seat:"):
+        return None
+    return fields.get("seat") == actor[5:]
+
+
+def by_the_seat(e):
+    """True when an entry was written under the actor of the seat it names. An entry written before the
+    record kept this mark has none, and is read as made by hand."""
+    return e.get(ACTOR_MARK) is True
+
+
 def made(rec, type_, fields):
     """The next entry for this record, hashed and chained to the last one."""
     stamp = now().isoformat()
@@ -147,6 +169,9 @@ def made(rec, type_, fields):
         stamp = rec[-1]["ts"]  # the clock stepped back; the record never does
     e = {"id": f"r{len(rec) + 1:06d}", "ts": stamp, "type": type_}
     e.update({k: v for k, v in fields.items() if v is not None})
+    mark = actor_mark(fields)
+    if mark is not None:
+        e[ACTOR_MARK] = mark
     e["prev"] = rec[-1]["hash"] if rec else ""
     e["salts"] = {k: secrets.token_hex(16) for k in e if k not in ENVELOPE}
     if SIGNING:  # the command was admitted on a person's signature, and each entry it writes carries one
@@ -216,7 +241,7 @@ def append_many(d, type_, many):
             "schemas/record-types.json, or in the layer's RECORD_TYPES"
         )
     for fields in many:
-        taken = set(ENVELOPE) & set(fields)
+        taken = (set(ENVELOPE) | {ACTOR_MARK}) & set(fields)
         if taken:  # the record sets these itself; a caller's value would be lost without a word
             raise TypeError(f"a record entry cannot set {', '.join(sorted(taken))}")
         held = unwritable(d, type_, fields, record_types(seat_text=True))

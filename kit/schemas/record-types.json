@@ -19,6 +19,7 @@
     "run",
     "handoff"
   ],
+  "seat_actor_about": "Any entry may carry `seat_actor`, which the record writes and no caller can set: true when the process that wrote it ran as the seat the entry names (BDLC_ACTOR=seat:<id>), false when it ran as another seat. It is absent on an entry written with no seat actor, and on every entry written before the mark existed; such an entry is read as made by hand. It is a boolean, so an erasure never removes it. It records what the process stated, which is not proof of identity.",
   "carries_seat_text_about": "The kinds of entry that carry what a seat wrote. Where the boundaries name data by reference only, one of these that holds an email address or a telephone number is not written. A secret is not written in any entry",
   "types": {
     "init": "The folder was created",

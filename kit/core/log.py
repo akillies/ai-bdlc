@@ -9,7 +9,7 @@ from .base import DEMOTIONS, SCORE, fail, load, person, seat_path
 from .evidence import COMPARABLE, PRODUCED
 from .learning import propose
 from .levels import demote
-from .record import append, pending, read_record
+from .record import append, by_the_seat, pending, read_record
 
 BY_A_PERSON = ("review", "outcome", "reversal", "measure", "shadow", "incident", "handoff")
 REQUIRED = {
@@ -29,6 +29,10 @@ def cmd_log(a):
         return print(log_second_opinion(d, a)["id"])
     if a.what in BY_A_PERSON:  # evidence about a seat is entered by a person, never by the seat
         person(d, a.by, f"record a {a.what}")
+    elif a.what == "run" and not own_report(a):
+        # A run is the seat's own report, made under its actor. Anyone else who records one is a listed
+        # person, and the entry says who.
+        person(d, a.by, "record a run for a seat. A seat reports its own runs under BDLC_ACTOR=seat:ID")
     check_subject(d, a)
     check_figures(d, a)
     f = {"seat": a.seat, "category": a.category, "by": a.by, "note": a.note}
@@ -102,6 +106,22 @@ def cmd_log(a):
     print(e["id"])
 
 
+def own_report(a):
+    """True when the process writing this entry runs as the seat it is about."""
+    return bool(a.seat) and os.environ.get("BDLC_ACTOR", "") == "seat:" + a.seat
+
+
+def note_if_by_hand(item):
+    """A note for a person who ties evidence to an item with no seat actor."""
+    if by_the_seat(item):
+        return
+    print(
+        f"{item['id']} was made with no seat actor, by a person or into the record by hand, so evidence "
+        "about it is shown in `trust` and counted only where a recorded decision lets stated evidence count.",
+        file=sys.stderr,
+    )
+
+
 def log_effort(d, a):
     """A person's hours on a priority item. With the plan, this is what shows where effort went."""
     person(d, a.by, "record effort")
@@ -164,6 +184,7 @@ def reviewable(d, a):
         fail(f"{a.on} is a shadow item. Compare it with `log shadow --on {a.on} --result agree|differ`")
     if item["type"] == "gate" and item.get("decision") != "allow":
         fail(f"{a.on} was decided '{item.get('decision')}', so the seat did no work under it to review")
+    note_if_by_hand(item)
 
 
 def comparable(d, a):
@@ -176,6 +197,7 @@ def comparable(d, a):
         fail(f"{a.on} is not a request the seat proposed work under, so there is nothing to compare")
     if any(e["type"] == "shadow" and e.get("on") == a.on for e in rec):
         fail(f"{a.on} has already been compared. Each item counts once")
+    note_if_by_hand(item)
 
 
 def check_figures(d, a):

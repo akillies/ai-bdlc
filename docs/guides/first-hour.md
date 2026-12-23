@@ -142,6 +142,8 @@ python3 kit/bdlc.py act society --seat grants-seat --action draft-grant-applicat
 
 The seat is told to shadow. It may write its draft into its own workspace, where a person compares it with what a person would have written, and nothing leaves the organization. The request and the answer are both on the record. The person records the comparison against that request, `log shadow --on <its id> --result agree` or `--result differ`, and shadow agreement is computed from those comparisons, each request once.
 
+A request made by hand, as here, is recorded as made by hand. It shows you the answer the seat would get and does not count toward the seat's level. Only a request the seat makes itself, through its MCP server or the pre-tool hook, counts.
+
 When the seat has earned a higher level for this kind of task, a request that needs a person will go to Chloe, because the table names her, and it will wait for Ben's agreement before it is released.
 
 ## 7. See where you stand (5 minutes)
@@ -163,6 +165,34 @@ It is as useful to know what is still open.
 - The boundaries are not signed. `BOUNDARIES.json` states what a seat may read and write. Read it with particular care where the organization holds information about donors, volunteers or the people it serves, and see the [security and privacy guide](security-and-privacy.md).
 - The staff and volunteers have not been told. The [change guide](change.md) covers what to say and when, and `templates/staff-statement.md` is a starting text.
 - No agent is connected. The [guide to connecting an agent](agents-mcp.md) does that through the MCP server, and the kit's [README](../../kit/README.md) describes the adapters.
+
+## What earning Level 1 takes
+
+A seat leaves Observer for one kind of task, and only that one, when the record shows enough of its own work compared with a person's. The kit starts from these figures, and a business may set stricter ones in `policy.json` but never looser:
+
+- 30 of the seat's own requests compared one by one with what a person did, with at least 90 percent in agreement;
+- 14 days at Level 0;
+- an evaluation set for the task built from real cases, with at least 5 cases held back from the seat and one of kind `must_never_fail`, and a passing result scored by someone other than the seat;
+- the Compass, the boundaries and the seat's role pack approved as they stand, and a baseline for the task's counter-measure.
+
+Each comparison names the request it is about. `trust` lists every criterion with its figure and what is missing, and `promote` refuses until all are met. Two different people approve, here the person the seat answers to and the owner of the evaluation set:
+
+```
+python3 kit/bdlc.py log society shadow --seat grants-seat --category grant-application-drafts \
+  --on r000031 --result agree --by "Chloe Singh"
+python3 kit/bdlc.py trust society --seat grants-seat --category grant-application-drafts
+python3 kit/bdlc.py promote society --seat grants-seat --category grant-application-drafts \
+  --approver "Ada Okafor" --approver "Chloe Singh"
+```
+
+Thirty is a floor, and it does not shrink for work that is rare. A grant application written once a week reaches thirty comparisons in about seven months, and a quarterly report to a funder would take seven and a half years. For work like that the organization has two honest choices. It can keep the seat where it is, drafting while a person decides, which is often the right place for rare work that carries weight. Or Ada, who decides for the organization, can record that evidence a person states counts here, for example a comparison of the seat's drafts against the last thirty reports the organization actually sent:
+
+```
+python3 kit/bdlc.py set society stated_evidence --value on --by "Ada Okafor" \
+  --reason "funder reports are quarterly; drafts are compared against past reports"
+```
+
+The decision is in the record, `trust` shows which figures rest on stated evidence, and a promotion made on it says so in its own entry.
 
 ## The same hour for another kind of organization
 
