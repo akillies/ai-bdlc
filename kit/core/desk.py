@@ -474,7 +474,10 @@ def desk_server(d, me, port, token):
         with open(os.path.join(DESK_PAGES, name), "rb") as f:
             pages[route] = (f.read(), kind)
     door = type("Door", (DeskDoor,), {"d": d, "me": me, "token": token, "pages": pages})
-    server = DeskServer(("127.0.0.1", port), door)
+    try:
+        server = DeskServer(("127.0.0.1", port), door)
+    except OSError:
+        fail(f"port {port} is in use on this machine. Give another with --port")
     server.daemon_threads = True
     return server
 

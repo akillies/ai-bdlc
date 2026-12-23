@@ -15,14 +15,18 @@ It turns on one rule. No agent acts alone in a kind of task until it has passed 
 
 Use it to set a business up to run with agents from the start, or to move an existing one over a kind of task at a time.
 
+A first sitting takes about an hour. At the end of it the business has a one-page statement of what it is for and what it refuses, approved by its owner, and one routine job chosen for an agent to learn. No agent acts yet.
+
 | You are | Start here |
 |:--|:--|
-| An owner or executive | [Primer](spec/primer.md), ten minutes |
+| Running a business, and not technical | [The desk](docs/guides/desk.md). Someone runs one command for you, and the rest is on screen |
+| An owner or executive who wants the idea first | [Primer](spec/primer.md), ten minutes |
 | Setting one up today | [The first hour](docs/guides/first-hour.md), worked with a new non-profit |
 | Connecting an agent | [Seats that ask through the MCP server](docs/guides/agents-mcp.md) |
 | Implementing it | [Specification](spec/spec.md) and [kit](kit/README.md) |
 | Running AI-SDLC already | [Bridge](spec/ai-sdlc-bridge.md) |
 | An agent asked to set a business up | [AGENTS.md](AGENTS.md) |
+| Putting it in place for a client | [The first hour](docs/guides/first-hour.md), then [the pathway](docs/guides/pathway.md) |
 | Asking why | [Thesis](THESIS.md) |
 
 Written and maintained by [Alexander Kline](https://alexanderkline.com).
@@ -168,7 +172,7 @@ AI-BDLC is an independent project. AI-SDLC has not reviewed or adopted any of it
 | [conformance/](conformance/README.md) | Fixtures, and the test or attestation behind every requirement | Normative |
 | [templates/](templates/README.md), [examples/](examples/README.md) | Paper forms for the first steps, and two worked examples | Informative |
 | [docs/](docs/guides/README.md) | Guides, [implementation paths](docs/implementation-paths.md), [references](docs/references.md), [research agenda](docs/research-agenda.md) | Informative |
-| [rfcs/](rfcs/README.md) | Twenty-eight draft proposals | Draft |
+| [rfcs/](rfcs/README.md) | Thirty-nine draft proposals | Draft |
 
 The kit is standard-library Python and needs Linux, macOS or WSL. It applies the fixed rules of the specification within a stated trust model, and does not supply the agent or the connections to a business's systems.
 
@@ -184,7 +188,7 @@ The kit is standard-library Python and needs Linux, macOS or WSL. It applies the
 
 ## What is next
 
-Twenty-eight draft proposals say what needs clarity or rework, from calibrating the algorithm's weights to operating at a few hundred people: [rfcs/](rfcs/README.md). Each proposal states a problem and invites comment.
+Thirty-nine draft proposals say what needs clarity or rework, from calibrating the algorithm's weights to operating at a few hundred people: [rfcs/](rfcs/README.md). Each proposal states a problem and invites comment.
 
 ## Status
 

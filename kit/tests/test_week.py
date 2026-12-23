@@ -66,7 +66,9 @@ class Week(Base):
         self.assertIn("proposed 2 times", brief)
         self.assertNotIn(second, brief)
         self.run_tool("lessons", self.d, "accept", "--id", first, "--by", OWNER, ok=0)
-        self.assertIn("Nothing needs you", self.run_tool("brief", self.d, "--person", OWNER, ok=0).stdout)
+        after = self.run_tool("brief", self.d, "--person", OWNER, ok=0).stdout
+        self.assertIn("No request waits for you", after)
+        self.assertIn("Still to approve: the Compass, the boundaries", after)
         entry = self.entry()
         self.assertIn(f"{ROUNDING} ({first})", entry)
         self.assertIn("did not hold", self.correct(ROUNDING).stderr)

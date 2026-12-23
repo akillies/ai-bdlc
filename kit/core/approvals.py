@@ -20,6 +20,17 @@ def waited(e):
     return f"{h:.0f} h" if h < 48 else f"{h / 24:.0f} days"
 
 
+def unapproved(d):
+    """The founding documents nobody has approved yet. A brief that said nothing needed a person while
+    these waited would be wrong on the first day."""
+    out = []
+    for name, file in (("the Compass", "COMPASS.json"), ("the boundaries", "BOUNDARIES.json")):
+        path = os.path.join(d, file)
+        if os.path.exists(path) and not (load(path).get("approval") or {}).get("approved_by"):
+            out.append(name)
+    return out
+
+
 def risk_line(req):
     reach = {
         "internal": "stays inside the business",
@@ -48,14 +59,22 @@ def cmd_brief(a):
     to_agree = waiting_on(d, rec, for_, policy(d)["approval_valid_hours"])
     n = len(mine) + len(asks) + len(open_lessons) + len(to_agree)
     pri = load(os.path.join(d, "PRIORITIES.json"))
+    docs = unapproved(d)
     print(
         f"Brief for {who}, {today().strftime('%a %d %b')}. "
         + (
             f"{n} thing{'s' if n != 1 else ''} need{'s' if n == 1 else ''} you."
             if n
+            else "No request waits for you."
+            if docs
             else "Nothing needs you."
         )
     )
+    if docs:
+        print(
+            "Still to approve: " + ", ".join(docs) + ". Read each with `get`, approve with `sign`. "
+            "`conformance` lists what else setup asks for."
+        )
     if len(for_) > 1:
         print("You are also deciding for: " + ", ".join(sorted(for_ - {who})) + ".")
     if n:

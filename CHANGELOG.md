@@ -5,6 +5,10 @@ Changes to the specification. Changes to normative requirements are listed first
 ## Unreleased
 
 - Needle, the desk's helper, is redrawn larger and rounder, with large eyes that look where its marker points, a blink and a smile.
+- The README and AGENTS.md each say where to start: a row for an owner who is not technical, a table that picks between the paper steps, the desk and the command line, the `--lite` form for a small business, and a table from kind of business to line pack.
+- `brief` names the founding documents nobody has approved yet, where it used to say that nothing needed the person.
+- `init` refuses `--lite` together with `--domain`, where it used to ignore `--lite` without saying so.
+- `desk` says plainly when its port is in use.
 
 ## 0.8.2 (2026-12-18)
 

@@ -32,6 +32,8 @@ def cmd_init(a):
         fail("--owner is required: a business has a named person who answers for it from the start")
     if os.path.exists(d) and os.listdir(d):
         fail(f"{d} is not empty")
+    if a.lite and a.domain:
+        fail("choose one: --lite starts with one role and one seat, --domain loads a whole line of business")
     started = today().isoformat()
     blank = {"approved_by": "", "approved_on": ""}
     for sub in (
