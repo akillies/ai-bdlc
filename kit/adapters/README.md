@@ -9,6 +9,7 @@ How the kit plugs into agent harnesses and hosted deployments. The rule is the s
 | [mcp/](mcp) | Client configurations for a seat and for a person |
 | [claude-code/](claude-code) | A pre-tool hook that asks the gate before any tool call |
 | [ai-sdlc/](ai-sdlc/README.md) | Work items to AI-SDLC backlog tasks and back; the record as an AI-SDLC audit chain |
+| [auto-ontology/](auto-ontology/README.md) | Business terms drafted by NVIDIA Auto Ontology, as proposed kinds for a person to approve, and a report of what has since changed at the source |
 | [policy/](policy/README.md) | The folder's rules as a decision table for any policy engine, and as illustrative Cedar |
 
 ## Over MCP

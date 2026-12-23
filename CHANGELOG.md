@@ -9,6 +9,7 @@ Changes to the specification. Changes to normative requirements are listed first
 - `brief` names the founding documents nobody has approved yet, where it used to say that nothing needed the person.
 - `init` refuses `--lite` together with `--domain`, where it used to ignore `--lite` without saying so.
 - `desk` says plainly when its port is in use.
+- A kind in the ontology may carry a description, other names and the source it was drafted from (`description`, `also_called`, `source`), and `validate` checks `ONTOLOGY.json` against a schema. `ontology propose --from` proposes many kinds from a file and approves none. An adapter proposes the terms in an NVIDIA Auto Ontology export as kinds and reports what has since changed at the source. Kit only, files written before this stay valid, and no requirement changes.
 
 ## 0.8.2 (2026-12-18)
 

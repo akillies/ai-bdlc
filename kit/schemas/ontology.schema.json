@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC ontology",
+  "description": "The kinds of thing the business knows about. A kind is preloaded, proposed, approved or retired.",
+  "type": "object",
+  "required": [
+    "kinds"
+  ],
+  "properties": {
+    "vocabularies": {
+      "type": "object"
+    },
+    "industry": {
+      "type": "object"
+    },
+    "packs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "kinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "status"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "preloaded",
+              "proposed",
+              "approved",
+              "retired"
+            ]
+          },
+          "match": {
+            "type": "object"
+          },
+          "relates": {
+            "type": "object"
+          },
+          "personal_data": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the kind means, in plain words."
+          },
+          "also_called": {
+            "type": "array",
+            "description": "Other names the business or its systems use for the same thing.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "source": {
+            "type": "object",
+            "description": "Where the kind was drafted, when it came from another system.",
+            "required": [
+              "system",
+              "id",
+              "hash"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "system": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The system the term was read from."
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The term's id in that system."
+              },
+              "hash": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A hash of the term as it stood at the source when it was read."
+              },
+              "tables": {
+                "type": "array",
+                "description": "The tables the term stands for, as plain names.",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "pack": {
+            "type": "string"
+          },
+          "proposed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposed_on": {
+            "type": "string"
+          },
+          "decided_by": {
+            "type": "string"
+          },
+          "decided_on": {
+            "type": "string"
+          },
+          "replaced_by": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

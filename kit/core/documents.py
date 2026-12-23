@@ -397,6 +397,66 @@ def cmd_attest(a):
     print(f"{e['id']}: {a.by} attests: {table[a.what]}")
 
 
+PROPOSABLE = ("kind", "match", "relates", "personal_data", "description", "also_called", "source")
+# What a file of kinds may carry about a decision. It is dropped: a kind from a file arrives undecided.
+DECIDED = ("status", "pack", "proposed_by", "proposed_on", "decided_by", "decided_on", "replaced_by")
+
+
+def proposed(given, by):
+    """One kind as it is written when proposed. Nothing in what was given can make it approved."""
+    k = {
+        "kind": given["kind"],
+        "match": given.get("match") or {"close": []},
+        "relates": given.get("relates") or {},
+    }
+    k.update({f: given[f] for f in PROPOSABLE[3:] if given.get(f) not in (None, "", [])})
+    return dict(k, status="proposed", proposed_by=by, proposed_on=now().isoformat())
+
+
+def kinds_from(path):
+    """The kinds in a file given to `ontology propose --from`: a JSON list, or an object with `kinds`."""
+    try:
+        got = load(path)
+    except (OSError, ValueError) as e:
+        fail(f"{path} could not be read as JSON ({e})")
+    got = got.get("kinds") if isinstance(got, dict) else got
+    if not isinstance(got, list) or not got:
+        fail(f"{path} holds no kinds. It must be a JSON list with one object for each kind")
+    for i, k in enumerate(got, 1):
+        if not isinstance(k, dict) or not isinstance(k.get("kind"), str) or not k["kind"].strip():
+            fail(f"{path}: entry {i} has no `kind`. Nothing was proposed")
+        extra = sorted(set(k) - set(PROPOSABLE) - set(DECIDED))
+        if extra:
+            fail(
+                f"{path}: '{extra[0]}' in entry {i} is not a field a kind has. Check the spelling. "
+                "Nothing was proposed"
+            )
+    return got
+
+
+def propose_kinds(d, path, onto, given, by):
+    """Add each kind as proposed. A kind that exists is left as it is and reported."""
+    have = {k["kind"] for k in onto["kinds"]}
+    new, skipped = [], []
+    for g in given:
+        if g["kind"] in have:
+            skipped.append(g["kind"])
+            continue
+        have.add(g["kind"])
+        new.append(proposed(g, by))
+    onto["kinds"] += new
+    errs = []
+    check(onto, load(os.path.join(KIT, "schemas", "ontology.schema.json")), "ONTOLOGY.json", errs)
+    if errs:
+        fail("nothing was proposed, because the file would not be valid: " + "; ".join(errs[:5]))
+    if new:
+        save(path, onto)
+    for k in new:
+        e = append(d, "ontology", action="propose", kind=k["kind"], by=by)
+        print(f"{e['id']}: propose {clean(k['kind'], 80)}")
+    return new, skipped
+
+
 def cmd_ontology(a):
     """spec §9: the ontology grows by approval. A seat or a person may
     propose a kind. Only a listed person approves, adapts or retires one."""
@@ -408,32 +468,48 @@ def cmd_ontology(a):
         for k in onto["kinds"]:
             m = "; ".join(f"{r} {', '.join(v)}" for r, v in k.get("match", {}).items())
             print(f"  {k['status']:<10} {k['kind']:<16} {m}")
+            if k.get("description"):
+                print(f"  {'':<10} {clean(k['description'], 200)}")
+        return
+    if a.source and a.action != "propose":
+        fail("--from is for `propose`")
+    if a.action == "propose" and a.source:
+        if a.kind or a.description or a.also_called or a.close_match:
+            fail("--from takes its kinds from the file. Give it alone, with --by")
+        new, skipped = propose_kinds(d, path, onto, kinds_from(a.source), a.by)
+        print(f"proposed {len(new)} kind(s). None is approved")
+        if skipped:
+            print(
+                f"skipped {len(skipped)} that already exist and were left as they are: "
+                + ", ".join(clean(s, 80) for s in skipped)
+            )
+        if new:
+            print("A listed person approves each one: `ontology <folder> approve --kind KIND --by NAME`")
         return
     if not a.kind:
         fail("--kind is required")
     if a.action == "propose":
         if a.kind in kinds:
             fail("that kind already exists")
-        onto["kinds"].append(
-            {
-                "kind": a.kind,
-                "match": {"close": a.close_match or []},
-                "relates": {},
-                "status": "proposed",
-                "proposed_by": a.by,
-                "proposed_on": now().isoformat(),
-            }
-        )
-    else:
-        person(d, a.by, "approve or retire a kind")
-        if a.kind not in kinds:
-            fail("no such kind")
-        kinds[a.kind]["status"] = "approved" if a.action == "approve" else "retired"
-        kinds[a.kind]["decided_by"], kinds[a.kind]["decided_on"] = a.by, now().isoformat()
-        if a.replaced_by:
-            kinds[a.kind]["replaced_by"] = a.replaced_by
-        if a.close_match:
-            kinds[a.kind].setdefault("match", {})["close"] = a.close_match
+        given = {
+            "kind": a.kind,
+            "match": {"close": a.close_match or []},
+            "description": a.description,
+            "also_called": a.also_called,
+        }
+        propose_kinds(d, path, onto, [given], a.by)
+        return
+    if a.description or a.also_called:
+        fail("--description and --also-called are for `propose`")
+    person(d, a.by, "approve or retire a kind")
+    if a.kind not in kinds:
+        fail("no such kind")
+    kinds[a.kind]["status"] = "approved" if a.action == "approve" else "retired"
+    kinds[a.kind]["decided_by"], kinds[a.kind]["decided_on"] = a.by, now().isoformat()
+    if a.replaced_by:
+        kinds[a.kind]["replaced_by"] = a.replaced_by
+    if a.close_match:
+        kinds[a.kind].setdefault("match", {})["close"] = a.close_match
     save(path, onto)
     e = append(d, "ontology", action=a.action, kind=a.kind, by=a.by)
     print(f"{e['id']}: {a.action} {a.kind}")
@@ -451,6 +527,17 @@ def register(cmd):
         "--close-match", action="append", help="a term in an open vocabulary with nearly the same meaning"
     )
     p.add_argument("--replaced-by")
+    p.add_argument("--description", help="for propose: what the kind means, in plain words")
+    p.add_argument(
+        "--also-called", action="append", help="for propose: another name for the same thing; once for each"
+    )
+    p.add_argument(
+        "--from",
+        dest="source",
+        metavar="FILE",
+        help="for propose: a JSON list of kinds. Each one is proposed and none is approved. "
+        "A kind that exists is skipped and reported",
+    )
     p = cmd("compass", cmd_compass, "write the Compass from six plain answers")
     p.add_argument("--by", required=True)
     p.add_argument("--why", help="why we exist: what you do for clients that matters")

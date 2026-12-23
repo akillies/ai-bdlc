@@ -14,7 +14,7 @@ kit/
   desk/          the page the `desk` command serves: one HTML file, one stylesheet, one script
   schemas/       JSON Schema for every file in a business folder, and for packs
   domains/       the root ontology, the roles every business has, and one line pack per kind of business
-  adapters/      a pre-tool hook, MCP client examples, an AI-SDLC adapter, a policy export
+  adapters/      a pre-tool hook, MCP client examples, an AI-SDLC adapter, an Auto Ontology adapter, a policy export
   layers/        optional layers, each one file. The direction layer lives here (see EXTENDING.md)
   ruff.toml      the style the code is held to
   tests/         the test suite: most tests are refusals, and one fails if a requirement has no test
@@ -257,6 +257,7 @@ A first sitting is walked through, with pictures, in the [desk guide](../docs/gu
 | [adapters/mcp/](adapters/mcp) | Example client configurations for a seat and for a person |
 | [adapters/claude-code/](adapters/claude-code) | A pre-tool hook that asks the gate before any tool call, matching by tool, path, exact command or argument |
 | [adapters/ai-sdlc/](adapters/ai-sdlc) | Turns a work item sent with `to-engineering` into an AI-SDLC backlog task and reads its state back; exports the record as an AI-SDLC audit chain and verifies one |
+| [adapters/auto-ontology/](adapters/auto-ontology) | Proposes the business terms in an NVIDIA Auto Ontology export as kinds for a person to approve, and reports what has since changed at the source |
 | [adapters/policy/](adapters/policy) | Exports the folder's rules as a plain decision table any policy engine can load, and as illustrative Cedar |
 
 ## Trust model
@@ -329,7 +330,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 | Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality`, `statement` |
 | The record | `verify`, `anchor`, `migrate`, `erase` (the decider removes the text of one entry; the record still verifies), `keys` (the public keys people sign with, where the folder requires [signed acts](#signed-acts)) |
 | Extending | `layers` |
-| Data | `data` (the data dictionary: kinds, file schemas, record entry types), `ontology` |
+| Data | `data` (the data dictionary: kinds, file schemas, record entry types), `ontology` (`list`, `propose`, `approve`, `retire`; a kind may carry `--description` and `--also-called`, and `propose --from FILE` proposes many at once and approves none). The [Auto Ontology adapter](adapters/auto-ontology/README.md) proposes kinds from terms drafted from a company's databases |
 | Engineering | `to-engineering`, `from-engineering`, and the [AI-SDLC adapter](adapters/ai-sdlc). To have something built, add `--kind website` (or `back-office`, `internal-tool`, `integration`, `data`), `--user` for each kind of user, `--must` for each thing it must do, and `--data-class` for each class of data it holds |
 
 Which tests meet which requirement of the specification is in [conformance/requirements.json](../conformance/requirements.json).

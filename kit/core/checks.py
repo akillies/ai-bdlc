@@ -84,6 +84,7 @@ def validate(d):
         check_skill_benchmarks(d, names, errs)
         check_priorities(d, pri, errs)
         check_register(d, errs)
+        check_ontology(d, errs)
         if os.path.exists(os.path.join(d, RIGHTS_FILE)):
             before = len(errs)
             validate_file(os.path.join(d, RIGHTS_FILE), "decision-rights", errs)
@@ -357,6 +358,19 @@ def check_register(d, errs):
         for s in x.get("seats", []):
             if not os.path.exists(os.path.join(d, "seats", s + ".json")):
                 errs.append(f"REGISTER: {x['kind']} '{x['id']}' names the seat '{s}', which does not exist")
+
+
+def check_ontology(d, errs):
+    """The kinds against their schema, and no kind listed twice."""
+    if not os.path.exists(os.path.join(d, "ONTOLOGY.json")):
+        return
+    onto = validate_file(os.path.join(d, "ONTOLOGY.json"), "ontology", errs)
+    seen = set()
+    for k in (onto or {}).get("kinds", []):
+        name = k.get("kind") if isinstance(k, dict) else None
+        if isinstance(name, str) and name in seen:
+            errs.append(f"ONTOLOGY: the kind '{name}' is listed twice")
+        seen.add(name if isinstance(name, str) else None)
 
 
 def check_skill_benchmarks(d, names, errs):

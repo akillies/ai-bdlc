@@ -1,0 +1,262 @@
+{
+  "data_layer": {
+    "databases": [
+      {
+        "id": "db-practice",
+        "dialect": "postgres",
+        "schemas": [
+          {
+            "id": "sch-books",
+            "name": "books",
+            "database_name": "practice",
+            "tables": [
+              {
+                "id": "tb-clients",
+                "name": "clients",
+                "description": "One row for each client of the firm",
+                "pk": [
+                  "client_id"
+                ],
+                "type": "table",
+                "columns": [
+                  {
+                    "id": "c-clients-id",
+                    "name": "client_id",
+                    "description": "",
+                    "type": "",
+                    "sample_values": [],
+                    "is_nullable": false,
+                    "is_unique": true
+                  },
+                  {
+                    "id": "c-clients-name",
+                    "name": "trading_name",
+                    "description": "",
+                    "type": "",
+                    "sample_values": [],
+                    "is_nullable": true,
+                    "is_unique": false
+                  }
+                ]
+              },
+              {
+                "id": "tb-letters",
+                "name": "engagement_letters",
+                "description": "",
+                "pk": [
+                  "letter_id"
+                ],
+                "type": "table",
+                "columns": [
+                  {
+                    "id": "c-letters-id",
+                    "name": "letter_id",
+                    "description": "",
+                    "type": "",
+                    "sample_values": [],
+                    "is_nullable": false,
+                    "is_unique": true
+                  },
+                  {
+                    "id": "c-letters-client",
+                    "name": "client_id",
+                    "description": "",
+                    "type": "",
+                    "sample_values": [],
+                    "is_nullable": true,
+                    "is_unique": false
+                  },
+                  {
+                    "id": "c-letters-signed",
+                    "name": "signed_on",
+                    "description": "",
+                    "type": "",
+                    "sample_values": [],
+                    "is_nullable": true,
+                    "is_unique": false
+                  }
+                ]
+              },
+              {
+                "id": "tb-time",
+                "name": "time_entries",
+                "description": "",
+                "pk": [
+                  "entry_id"
+                ],
+                "type": "table",
+                "columns": [
+                  {
+                    "id": "c-time-id",
+                    "name": "entry_id",
+                    "description": "",
+                    "type": "",
+                    "sample_values": [],
+                    "is_nullable": false,
+                    "is_unique": true
+                  },
+                  {
+                    "id": "c-time-letter",
+                    "name": "letter_id",
+                    "description": "",
+                    "type": "",
+                    "sample_values": [],
+                    "is_nullable": true,
+                    "is_unique": false
+                  },
+                  {
+                    "id": "c-time-minutes",
+                    "name": "minutes",
+                    "description": "",
+                    "type": "",
+                    "sample_values": [],
+                    "is_nullable": true,
+                    "is_unique": false
+                  }
+                ]
+              },
+              {
+                "id": "tb-returns",
+                "name": "vat_returns",
+                "description": "",
+                "pk": [
+                  "return_id"
+                ],
+                "type": "table",
+                "columns": [
+                  {
+                    "id": "c-returns-id",
+                    "name": "return_id",
+                    "description": "",
+                    "type": "",
+                    "sample_values": [],
+                    "is_nullable": false,
+                    "is_unique": true
+                  },
+                  {
+                    "id": "c-returns-client",
+                    "name": "client_id",
+                    "description": "",
+                    "type": "",
+                    "sample_values": [],
+                    "is_nullable": true,
+                    "is_unique": false
+                  },
+                  {
+                    "id": "c-returns-due",
+                    "name": "due_on",
+                    "description": "",
+                    "type": "",
+                    "sample_values": [],
+                    "is_nullable": true,
+                    "is_unique": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "foreign_keys": [
+      {
+        "source_column_id": "c-letters-client",
+        "target_column_id": "c-clients-id"
+      },
+      {
+        "source_column_id": "c-time-letter",
+        "target_column_id": "c-letters-id"
+      },
+      {
+        "source_column_id": "c-returns-client",
+        "target_column_id": "c-clients-id"
+      }
+    ],
+    "joins": []
+  },
+  "semantic_layer": {
+    "terms": [
+      {
+        "id": "term-client",
+        "name": "client",
+        "description": "A business or person the firm keeps books for.",
+        "generation_status": "generated",
+        "generation_note": null,
+        "represents": [
+          "tb-clients"
+        ],
+        "columns_attributes": [
+          {
+            "id": "a-client-name",
+            "name": "trading name",
+            "description": "The name the client trades under.",
+            "column_id": "c-clients-name"
+          }
+        ]
+      },
+      {
+        "id": "term-letter",
+        "name": "engagement letter",
+        "description": "The signed agreement that states what the firm will do for a client and for what fee.",
+        "generation_status": "generated",
+        "generation_note": null,
+        "represents": [
+          "tb-letters"
+        ],
+        "columns_attributes": [
+          {
+            "id": "a-letter-signed",
+            "name": "signed on",
+            "description": "The date the client signed.",
+            "column_id": "c-letters-signed"
+          }
+        ]
+      },
+      {
+        "id": "term-time",
+        "name": "time entry",
+        "description": "A period of work recorded against an engagement letter, in minutes.",
+        "generation_status": "generated",
+        "generation_note": null,
+        "represents": [
+          "tb-time"
+        ],
+        "columns_attributes": [
+          {
+            "id": "a-time-minutes",
+            "name": "minutes",
+            "description": "",
+            "column_id": "c-time-minutes"
+          }
+        ]
+      },
+      {
+        "id": "term-return",
+        "name": "VAT return",
+        "description": "A return the firm files for a client, with the date it is due.",
+        "generation_status": "generated",
+        "generation_note": null,
+        "represents": [
+          "tb-returns"
+        ],
+        "columns_attributes": [
+          {
+            "id": "a-return-due",
+            "name": "due on",
+            "description": "The filing deadline.",
+            "column_id": "c-returns-due"
+          }
+        ]
+      }
+    ],
+    "semantic_fks": [],
+    "sql_attributes": {
+      "manual": [],
+      "table": [],
+      "sql": [],
+      "bridge_table": []
+    },
+    "custom_analyses": []
+  },
+  "zones": []
+}

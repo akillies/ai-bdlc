@@ -253,6 +253,7 @@ def cmd_data(a):
                 "personal_data": bool(k.get("personal_data")),
                 "match": k.get("match", {}),
                 "relates": k.get("relates", {}),
+                **{f: k[f] for f in ("description", "also_called") if k.get(f)},
             }
             for k in onto["kinds"]
         ],
