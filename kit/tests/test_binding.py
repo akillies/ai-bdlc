@@ -74,8 +74,11 @@ class Bound(Base):
         self.run_tool("approve", self.d, "--id", item, "--by", OWNER, "--outcome", "approved", *more, ok=0)
 
     def record(self, type_="gate"):
+        """Entries of one kind since the seat's last promotion, so the shadow run behind it is left out."""
         with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
-            return [e for e in map(json.loads, f) if e["type"] == type_]
+            entries = list(map(json.loads, f))
+        since = max([i for i, e in enumerate(entries) if e["type"] == "promotion"] or [-1])
+        return [e for e in entries[since + 1 :] if e["type"] == type_]
 
     def waiting(self):
         return [e["id"] for e in bdlc.pending(bdlc.read_record(self.d))]

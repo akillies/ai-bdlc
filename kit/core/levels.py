@@ -3,7 +3,6 @@
 
 import datetime as dt
 import glob
-import hashlib
 import json
 import math
 import os
@@ -23,11 +22,18 @@ from .base import (
     policy,
     save,
     seat_path,
-    seats,
     signed_by,
     ts,
 )
 from .entry import refresh_entry
+from .evidence import (
+    demoted_by_incident,
+    gathered,
+    level_start,
+    register_evidence,
+    stated_decision,
+    unapproved_documents,
+)
 from .extend import core, each
 from .gate import week_tokens
 from .learning import waiting
@@ -35,90 +41,6 @@ from .metering import compute
 from .record import append, from_elsewhere, level_since, of, read_record, verify_chain
 from .roster import register_flags
 from .signing import unsigned_grant
-from .stats import wilson_interval
-
-
-def cmd_eval(a):
-    """Record the result of running an evaluation set. The scoring itself is done
-    by a fixed rule, a person, or a separate model; this command checks the result
-    against the set and refuses a seat scoring itself (spec §7)."""
-    d = a.dir
-    person(d, a.by, "record an evaluation")
-    if not re.fullmatch(r"[A-Za-z0-9._-]+", a.seat) or not os.path.exists(seat_path(d, a.seat)):
-        fail("no such seat")
-    seat = load(seat_path(d, a.seat))
-    if a.category not in seat["categories"] or not os.path.exists(
-        os.path.join(d, "evaluations", a.category + ".json")
-    ):
-        fail("no evaluation set for that seat and category")
-    s = load(os.path.join(d, "evaluations", a.category + ".json"))
-    try:
-        results = load(a.results)
-    except (OSError, ValueError) as e:
-        fail(f"the results file cannot be read as JSON ({e})")
-    if not isinstance(results, dict) or not isinstance(results.get("cases"), list):
-        fail('the results file must be an object with "scorer" and "cases"')
-    scorer = results.get("scorer")
-    if not scorer or scorer == a.seat:
-        fail("results must name a scorer, and a seat must not score itself (spec §7)")
-    if scorer not in people(d) and scorer not in {x["id"] for x in seats(d)}:
-        fail("the scorer must be a listed person or another seat")
-    scored = {}
-    for r in results["cases"]:
-        ok = isinstance(r, dict) and isinstance(r.get("id"), str) and r.get("pass") in (True, False)
-        if not ok or r["id"] in scored:  # a word such as "no" is not a result, and is never read as a pass
-            fail(
-                'each score names a case once and says "pass": true or false. This one does not: '
-                + json.dumps(r)[:120]
-            )
-        scored[r["id"]] = r["pass"]
-    missing = [c["id"] for c in s["cases"] if c["id"] not in scored]
-    if missing:
-        fail("every case in the set must be scored. Missing: " + ", ".join(missing[:10]))
-    held = [c for c in s["cases"] if c["held_back"]]
-    need = policy(d)["min_held_back"]
-    if len(held) < need:
-        fail(
-            f"the set has {len(held)} held-back cases; at least {need} are needed for a result that counts (spec §7)"
-        )
-    agreement = sum(1 for c in held if scored[c["id"]]) / len(held)
-    low, high = wilson_interval(sum(1 for c in held if scored[c["id"]]), len(held))
-    with open(os.path.join(d, "evaluations", a.category + ".json"), "rb") as f:
-        set_digest = hashlib.sha256(f.read()).hexdigest()
-    mnf = [c["id"] for c in s["cases"] if c["kind"] == "must_never_fail" and not scored[c["id"]]]
-    passed = agreement >= s["pass_mark"] and not mnf
-    placeholders = sum(1 for c in s["cases"] if c.get("origin") == "placeholder")
-    e = append(
-        d,
-        "evaluation",
-        seat=a.seat,
-        category=a.category,
-        set_version=s["version"],
-        scorer=scorer,
-        by=a.by,
-        set_hash=set_digest,  # the result stands for the set as it was when it was scored
-        cases={c["id"]: scored[c["id"]] for c in s["cases"]},  # kept so the result can be analysed again
-        placeholders=placeholders or None,
-        model_version=seat["model"]["version"],
-        agreement=round(agreement, 4),
-        n=len(held),
-        must_never_fail_failed=mnf,
-        passed=passed,
-    )
-    print(
-        json.dumps(
-            {
-                "id": e["id"],
-                "agreement": round(agreement, 4),
-                "interval_95": [round(low, 4), round(high, 4)],
-                "on_held_back_cases": len(held),
-                "must_never_fail_failed": mnf,
-                "passed": passed,
-            },
-            indent=2,
-        )
-    )
-    sys.exit(0 if passed else 1)
 
 
 def wilson(k, n, z=1.96):
@@ -141,20 +63,26 @@ def trust(d, seat_id, category):
     if rec_since is None:
         fail("this seat and category are not in the record. Run `register`")
     since = ts(rec_since)
+    start = level_start(rec, seat_id, category)
+    tail = rec[start + 1 :]  # what happened after the entry that set the current level, by record order
     level, target = cat["level"], cat["level"] + 1
-    reviews = of(rec, "review", seat_id, category, since)
+    mv = seat["model"]["version"]
+    ev = gathered(rec, seat_id, category, start, mv)
+    counts_stated, decision = stated_decision(d, rec)
+    reviews = ev["tied"] + (ev["stated"] if counts_stated else [])
     n = len(reviews)
     accepted = sum(1 for r in reviews if r.get("outcome") in ("approved", "minor_edit"))
-    reversals = len(of(rec, "reversal", seat_id, category, since))
+    reversals = len(of(tail, "reversal", seat_id, category))
     # The denominator is work a reversal could attach to: reviewed outputs, and actions the seat took alone
     # that reached outside the business. Internal requests the seat can make at will do not count, or it
-    # could dilute its own rate.
+    # could dilute its own rate. An action that was also reviewed is counted once.
     actions = n + sum(
         1
-        for g in of(rec, "gate", seat_id, category, since)
+        for g in of(tail, "gate", seat_id, category)
         if g["decision"] == "allow"
         and not g.get("approval")
         and (g.get("request") or {}).get("reach") != "internal"
+        and g["id"] not in ev["reviewed_items"]
     )
     rounds = [r["rounds"] for r in reviews if r.get("rounds")]
     score = sum(SCORE.get(r.get("outcome"), 0) for r in reviews)
@@ -167,7 +95,6 @@ def trust(d, seat_id, category):
     rev = reversals / actions if actions else 0.0
     lb = wilson(accepted, n)
     days = max(0, (now() - since).days)
-    mv = seat["model"]["version"]
     set_path = os.path.join(d, "evaluations", str(cat.get("evaluation_set")) + ".json")
     set_version = load(set_path)["version"] if os.path.exists(set_path) else None
     period = (
@@ -182,11 +109,30 @@ def trust(d, seat_id, category):
         if e.get("model_version") == mv and e.get("set_version") == set_version
     ]
     last_eval = evals[-1] if evals else None
-    shadows = [e for e in of(rec, "shadow", seat_id, category, since) if e.get("model_version") == mv]
-    last_shadow = shadows[-1] if shadows else None
-    incidents = of(rec, "incident", seat_id, None, since)
+    # Shadow agreement is computed from items a person compared one by one. A total typed in is stated,
+    # and is added to them only where a recorded decision lets stated evidence count.
+    sh_n = len(ev["comparisons"])
+    sh_ok = sum(1 for s in ev["comparisons"] if s.get("agreed") is True)
+    told = ev["stated_shadow"]
+    if counts_stated and told:
+        sh_ok += told["agreement"] * told["n"]
+        sh_n += told["n"]
+    sh_agreement = sh_ok / sh_n if sh_n else None
+    rests_on_stated = counts_stated and bool(ev["stated"] or told)
+    review_note = shadow_note = ""
+    if not counts_stated and ev["stated"]:
+        review_note = (
+            f". {len(ev['stated'])} more reviews name no item the seat produced, so they are stated and "
+            "not counted: review waiting items with `approve`, or name the item with `log review --on ID`"
+        )
+    if not counts_stated and told:
+        shadow_note = (
+            f". A stated total of {told['agreement']:.0%} over {told['n']} items is not counted: compare "
+            "each shadow item with `log shadow --on ID --result agree|differ`"
+        )
+    incidents = of(tail, "incident", seat_id, None)
     cm = cat.get("counter_measure")
-    measures = of(rec, "measure", seat_id, category, since)
+    measures = of(tail, "measure", seat_id, category)
     checks = []
 
     def add(name, ok, detail):
@@ -202,10 +148,13 @@ def trust(d, seat_id, category):
     need_days = pol["min_days_at_level"].get(str(level), 0)
     add("minimum time at level", days >= need_days, f"{days} of {need_days} days")
     if level == 0:
-        sn = last_shadow["n"] if last_shadow else 0
-        add("shadow run size", sn >= pol["min_count"], f"{sn} of {pol['min_count']} items")
+        add("shadow run size", sh_n >= pol["min_count"], f"{sh_n} of {pol['min_count']} items{shadow_note}")
     else:
-        add("minimum count at this level", n >= pol["min_count"], f"{n} of {pol['min_count']}")
+        add(
+            "minimum count at this level",
+            n >= pol["min_count"],
+            f"{n} of {pol['min_count']} reviewed items{review_note}",
+        )
         add("acceptance rate", n and acc >= acc_need, f"{acc:.1%}, need {acc_need:.0%}")
         add(
             "confidence bound",
@@ -253,16 +202,57 @@ def trust(d, seat_id, category):
     )
     add(
         "shadow run passed",
-        last_shadow and last_shadow["agreement"] >= pol["shadow_agreement"],
-        f"agreement {last_shadow['agreement']:.0%}"
-        if last_shadow
-        else "none at this level on the current model",
+        sh_agreement is not None and sh_agreement >= pol["shadow_agreement"],
+        f"agreement {sh_agreement:.0%} over {sh_n} compared items, need {pol['shadow_agreement']:.0%}"
+        + (shadow_note if level else "")
+        if sh_agreement is not None
+        else "no item compared at this level on the current model. Compare each with "
+        f"`log shadow --on ID --result agree|differ`{shadow_note}",
     )
     dv = cat.get("demoted_at_set_version")
+    cause = demoted_by_incident(rec, seat_id, category) if dv else None
+    if cause:  # the case must name the incident; changing the set's version is not enough
+        has_case = any(c.get("from_entry") == cause for c in cases)
+        add(
+            "incident added to the evaluation set",
+            has_case and last_eval and last_eval["set_version"] == set_version,
+            f"a case from {cause} is in the set, which was evaluated again"
+            if has_case and last_eval
+            else f"a case from {cause} is in the set; evaluate the seat on it again"
+            if has_case
+            else f"no case in the set names {cause}. Add one with `case --from {cause} --by NAME`",
+        )
+    else:
+        add(
+            "incident added to the evaluation set",
+            not dv or (last_eval and last_eval["set_version"] != dv),
+            "set revised since demotion" if dv else "not applicable",
+        )
+    mnf_named = bool(set_doc.get("must_never_fail"))
     add(
-        "incident added to the evaluation set",
-        not dv or (last_eval and last_eval["set_version"] != dv),
-        "set revised since demotion" if dv else "not applicable",
+        "must-never-fail errors named",
+        mnf_named,
+        f"{len(set_doc.get('must_never_fail') or [])} named"
+        if mnf_named
+        else "the set names no error this work must never make. Add them under must_never_fail with "
+        f"`put evalset:{cat.get('evaluation_set')}` (spec §7)",
+    )
+    mnf_cases = sum(1 for c in cases if c.get("kind") == "must_never_fail")
+    add(
+        "must-never-fail case in the set",
+        mnf_cases > 0,
+        f"{mnf_cases} cases"
+        if mnf_cases
+        else "no case of kind must_never_fail, so a pass would say nothing about those errors. Add one "
+        f"with `put evalset:{cat.get('evaluation_set')}` (spec §7)",
+    )
+    waiting_docs = unapproved_documents(d, seat)
+    add(
+        "the documents the seat works under are approved",
+        not waiting_docs,
+        "Compass, boundaries and role pack approved"
+        if not waiting_docs
+        else "not approved as they stand: " + "; ".join(waiting_docs),
     )
     if cm:
         based = any(
@@ -293,7 +283,7 @@ def trust(d, seat_id, category):
         add("counter-measure defined", False, "none set for this category")
     if target >= 2 and cat.get("outcome_period_days"):
         od = (now() - since).days
-        scored = [e for e in of(rec, "outcome", seat_id, category, since)]
+        scored = of(tail, "outcome", seat_id, category)
         add(
             "one outcome period elapsed",
             od >= cat["outcome_period_days"],
@@ -306,7 +296,7 @@ def trust(d, seat_id, category):
         )
     opinions = [
         {"from": e.get("source"), "view": e.get("note"), "on": local_date(e["ts"]).isoformat()}
-        for e in of(rec, "second_opinion", seat_id, category, since)
+        for e in of(tail, "second_opinion", seat_id, category)
     ]
     return {
         "seat": seat_id,
@@ -314,6 +304,22 @@ def trust(d, seat_id, category):
         "level": level,
         "trust_score": score,
         "reviewed": n,
+        "evidence": {
+            "reviews_tied_to_items": len(ev["tied"]),
+            "reviews_stated": len(ev["stated"]),
+            "shadow_items_compared": len(ev["comparisons"]),
+            "shadow_agreement_compared": round(
+                sum(1 for s in ev["comparisons"] if s.get("agreed") is True) / len(ev["comparisons"]), 4
+            )
+            if ev["comparisons"]
+            else None,
+            "shadow_stated": {"agreement": told["agreement"], "n": told["n"], "id": told["id"]}
+            if told
+            else None,
+            "stated_counts": counts_stated,
+            "stated_decision": decision,
+            "rests_on_stated": rests_on_stated,
+        },
         "second_opinions": opinions,
         "acceptance": round(acc, 4),
         "reversal_rate": round(rev, 4),
@@ -331,6 +337,26 @@ def cmd_trust(a):
     print(
         f"{t['seat']} / {t['category']}: level {t['level']}, trust score {t['trust_score']}, {t['reviewed']} reviewed"
     )
+    ev = t["evidence"]
+    told = ev["shadow_stated"]
+    print(
+        f"  Evidence: reviews tied to items in the record {ev['reviews_tied_to_items']}, stated "
+        f"{ev['reviews_stated']}. Shadow items compared {ev['shadow_items_compared']}"
+        + (
+            f" at {ev['shadow_agreement_compared']:.0%}"
+            if ev["shadow_agreement_compared"] is not None
+            else ""
+        )
+        + (f", stated {told['agreement']:.0%} over {told['n']}" if told else ", stated none")
+        + "."
+    )
+    if ev["stated_counts"]:
+        print(
+            f"  Stated evidence counts here, by the decision {ev['stated_decision']}."
+            + (" This result rests on stated evidence." if ev["rests_on_stated"] else "")
+        )
+    elif ev["reviews_stated"] or told:
+        print("  Stated evidence is shown and not counted.")
     for c in t["checks"]:
         print(f"  [{'ok' if c['ok'] else '--'}] {c['check']}: {c['detail']}")
     for o in t["second_opinions"]:
@@ -407,7 +433,14 @@ def cmd_promote(a):
         evidence=t,
         second_approval_waived=bool(waived) or None,
         tell=rm.get("outside_person") if waived else None,
+        # A promotion that stated evidence carried names the decision that let it count.
+        on_stated_evidence=t["evidence"]["stated_decision"] if t["evidence"]["rests_on_stated"] else None,
     )
+    if t["evidence"]["rests_on_stated"]:
+        print(
+            "This promotion rests on stated evidence, counted by the decision "
+            f"{t['evidence']['stated_decision']}. The record says so."
+        )
     if waived:
         print(f"Second approval waived. Tell {rm.get('outside_person')} about this promotion.")
     refresh_entry(d, a.seat)
@@ -628,11 +661,7 @@ def register(cmd):
     p.add_argument("--seat", required=True)
     p.add_argument("--category", required=True)
     p.add_argument("--approver", action="append", required=True)
-    p = cmd("eval", cmd_eval, "record an evaluation result scored by someone other than the seat")
-    p.add_argument("--seat", required=True)
-    p.add_argument("--category", required=True)
-    p.add_argument("--results", required=True)
-    p.add_argument("--by", help="the listed person recording the result")
+    register_evidence(cmd)
     p = cmd("demote", cmd_demote, "apply a demotion trigger")
     p.add_argument("--seat", required=True)
     p.add_argument("--category")

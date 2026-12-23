@@ -361,9 +361,9 @@ class Signed(Base):
 
     def test_a_promotion_takes_each_approvers_own_signature(self):
         self.switch_on()
-        self.reviews(31)
+        done = self.evidence(31)
         self.tick(days=31)
-        self.log("shadow", "--agreement", "0.97", "--n", "40")
+        self.shadows(ids=done)
         self.log("measure", "--value", "1")
         self.log("outcome", "--contribution", "100")
         self.assertEqual(self.evaluate().returncode, 0)

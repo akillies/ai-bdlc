@@ -251,9 +251,34 @@ def cmd_lessons(a):
     if reverses:
         print(f"This reverses {reverses}, where the same lesson was left behind. The reversal is recorded.")
     if a.action == "accept":
+        reach_seats(d, role, a.by)
+
+
+def reach_seats(d, role, by):
+    """An accepted lesson reaches the role's seats at once: their entry files are written again. Where
+    the role pack is not approved as it stands, a seat reads no guidance from it, and the person is told
+    the lesson waits for the pack to be signed."""
+    from .entry import refresh_entry  # the entry file reads lessons from this module
+
+    path = os.path.join(d, "roles", str(role) + ".json")
+    for s in seats(d):
+        if s.get("role") == role:
+            refresh_entry(d, s["id"])
+    if not role or not os.path.exists(path):
         print(
-            f"Added to the role's guidance and to WORKING-KNOWLEDGE.md on {a.by}'s authority. The "
-            "acceptance is the approval of that line."
+            f"Added to WORKING-KNOWLEDGE.md on {by}'s authority. No role pack was found for it, so no "
+            "seat's guidance changed. Give --role to place it in a role's guidance."
+        )
+    elif (load(path).get("approval") or {}).get("approved_by"):
+        print(
+            f"Added to the role's guidance and to WORKING-KNOWLEDGE.md on {by}'s authority. The "
+            "acceptance is the approval of that line, and the role's seats read it from now on."
+        )
+    else:
+        print(
+            f"Saved to the guidance of {role} and to WORKING-KNOWLEDGE.md on {by}'s authority. The role "
+            f"pack is not approved as it stands, so its seats will read this once it is signed: "
+            f"`sign role:{role} --by NAME`."
         )
 
 

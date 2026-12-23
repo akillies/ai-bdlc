@@ -66,6 +66,9 @@ DEFAULT_POLICY = {
     "max_same_action_per_hour": 30,  # the same action with one detail changed each time: also a loop
     "max_detail_chars": 4000,
     "reversal_window_days": 90,
+    # Whether evidence a person only stated (a review tied to no item in the record, a shadow figure
+    # typed as a total) counts toward promotion. Off unless a recorded decision turns it on (levers.py).
+    "stated_evidence_counts": False,
 }
 
 
@@ -273,6 +276,9 @@ def policy(d):
     for k, low, high in (("horizon_weeks", 0, 13), ("portfolio_pass_fraction", 0, 0.5)):
         v = p[k] if isinstance(p[k], (int, float)) and not isinstance(p[k], bool) else DEFAULT_POLICY[k]
         p[k] = max(low, min(high, v))
+    p["stated_evidence_counts"] = (
+        stated.get("stated_evidence_counts") is True if isinstance(stated, dict) else False
+    )
     return p
 
 

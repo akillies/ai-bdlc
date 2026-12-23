@@ -140,7 +140,7 @@ python3 kit/bdlc.py act society --seat grants-seat --action draft-grant-applicat
 }
 ```
 
-The seat is told to shadow. It may write its draft into its own workspace, where a person compares it with what a person would have written, and nothing leaves the organization. The request and the answer are both on the record.
+The seat is told to shadow. It may write its draft into its own workspace, where a person compares it with what a person would have written, and nothing leaves the organization. The request and the answer are both on the record. The person records the comparison against that request, `log shadow --on <its id> --result agree` or `--result differ`, and shadow agreement is computed from those comparisons, each request once.
 
 When the seat has earned a higher level for this kind of task, a request that needs a person will go to Chloe, because the table names her, and it will wait for Ben's agreement before it is released.
 

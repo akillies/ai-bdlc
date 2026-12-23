@@ -6,16 +6,16 @@ import os
 import sys
 
 from .base import DEMOTIONS, SCORE, fail, load, person, seat_path
+from .evidence import COMPARABLE, PRODUCED
 from .learning import propose
 from .levels import demote
-from .record import append, read_record
+from .record import append, pending, read_record
 
 BY_A_PERSON = ("review", "outcome", "reversal", "measure", "shadow", "incident", "handoff")
 REQUIRED = {
     "review": ("outcome",),
     "outcome": ("contribution",),
     "measure": ("value",),
-    "shadow": ("agreement", "n"),
     "incident": ("kind",),
     "run": ("tokens",),
 }
@@ -34,9 +34,18 @@ def cmd_log(a):
     f = {"seat": a.seat, "category": a.category, "by": a.by, "note": a.note}
     if a.what == "review":
         lvl = load(seat_path(d, a.seat))["categories"][a.category]["level"]
+        if a.on:
+            reviewable(d, a)
+        else:
+            print(
+                "Recorded as stated: it names no item the seat produced, so it does not count toward "
+                "promotion. Name the item with --on ID.",
+                file=sys.stderr,
+            )
         e = append(
             d,
             "review",
+            on=a.on,
             outcome=a.outcome,
             rounds=a.rounds,
             tokens=a.tokens,
@@ -72,7 +81,16 @@ def cmd_log(a):
         e = append(d, "measure", value=a.value, **f)
     elif a.what == "shadow":
         version = load(seat_path(d, a.seat))["model"]["version"]
-        e = append(d, "shadow", agreement=a.agreement, n=a.n, model_version=version, **f)
+        if a.on:
+            comparable(d, a)
+            e = append(d, "shadow", on=a.on, agreed=a.result == "agree", model_version=version, **f)
+        else:
+            e = append(d, "shadow", agreement=a.agreement, n=a.n, model_version=version, **f)
+            print(
+                "Recorded as stated: a total typed in does not count toward promotion. Compare each item "
+                "with `log shadow --on ID --result agree|differ`.",
+                file=sys.stderr,
+            )
     elif a.what == "incident":
         e = append(d, "incident", kind=a.kind, **f)
         if a.kind in DEMOTIONS:
@@ -119,6 +137,47 @@ def check_subject(d, a):
         fail("--category must be one of the seat's task categories")
 
 
+def produced_by(d, a, rec):
+    """The entry --on names, where it is one the seat itself produced in this kind of task."""
+    item = next((e for e in rec if e["id"] == a.on), None)
+    if not item or item["type"] not in PRODUCED:
+        fail(f"--on must name a request, an ask or a run the seat made, by its id. '{a.on}' is none of these")
+    if item.get("seat") != a.seat or item.get("category") not in (a.category, None):
+        fail(f"{a.on} was not produced by {a.seat} in {a.category}")
+    return item
+
+
+def reviewable(d, a):
+    """A review counts once for one item the seat produced. Work that waits on a person is reviewed by
+    deciding it, so that the decision and the review are one act."""
+    rec = read_record(d)
+    item = produced_by(d, a, rec)
+    if any(e["type"] == "review" and a.on in (e.get("ref"), e.get("on")) for e in rec):
+        fail(f"{a.on} has already been reviewed. Each item counts once")
+    if item.get("approval"):
+        fail(
+            f"{a.on} was released by the approval {item['approval']}, which is its review and already counts"
+        )
+    if item["type"] == "gate" and item["id"] in {e["id"] for e in pending(rec)}:
+        fail(f"{a.on} waits on a decision. Decide it with `approve --id {a.on}`; that records the review")
+    if item["type"] == "gate" and item.get("decision") == "shadow":
+        fail(f"{a.on} is a shadow item. Compare it with `log shadow --on {a.on} --result agree|differ`")
+    if item["type"] == "gate" and item.get("decision") != "allow":
+        fail(f"{a.on} was decided '{item.get('decision')}', so the seat did no work under it to review")
+
+
+def comparable(d, a):
+    """A person compares one request the seat made with what they did or would have done, once."""
+    if a.result not in ("agree", "differ"):
+        fail("give --result agree or --result differ: whether what the seat proposed matches what you did")
+    rec = read_record(d)
+    item = produced_by(d, a, rec)
+    if item["type"] != "gate" or item.get("decision") not in COMPARABLE:
+        fail(f"{a.on} is not a request the seat proposed work under, so there is nothing to compare")
+    if any(e["type"] == "shadow" and e.get("on") == a.on for e in rec):
+        fail(f"{a.on} has already been compared. Each item counts once")
+
+
 def check_figures(d, a):
     for x in REQUIRED.get(a.what, ()):
         if getattr(a, x) is None:
@@ -132,8 +191,16 @@ def check_figures(d, a):
             "that is more than ten times the seat's per-run budget. Report it to a person; "
             "it is not recorded as a run"
         )
-    if a.what == "shadow" and (not 0 <= a.agreement <= 1 or a.n < 1):
-        fail("agreement is a share between 0 and 1, and n is the number of items compared")
+    if a.what == "shadow" and not a.on:
+        if a.agreement is None or a.n is None:
+            fail(
+                "`log shadow` needs --on ID with --result agree|differ for one item, or --agreement and --n "
+                "for a stated total, which does not count toward promotion"
+            )
+        if not 0 <= a.agreement <= 1 or a.n < 1:
+            fail("agreement is a share between 0 and 1, and n is the number of items compared")
+    if a.on and a.what not in ("review", "shadow"):
+        fail("--on goes with `log review` and `log shadow`")
 
 
 def handoff(d, a):
@@ -200,6 +267,16 @@ def register(cmd):
         "fields",
     ):
         p.add_argument("--" + f)
+    p.add_argument(
+        "--on",
+        help="for review and shadow: the id of the request, ask or run the seat made that this is about. "
+        "Without it the entry is stated, and does not count toward promotion",
+    )
+    p.add_argument(
+        "--result",
+        choices=["agree", "differ"],
+        help="for shadow with --on: whether what the seat proposed matches what a person did or would do",
+    )
     p.add_argument("--reason", help="for review: why the work was corrected. Kept as a proposed lesson")
     p.add_argument("--outcome", choices=list(SCORE))
     for f, t in (

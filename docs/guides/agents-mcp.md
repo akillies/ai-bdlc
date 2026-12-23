@@ -345,7 +345,7 @@ In `funder-report-drafts` the seat is an Observer, as every seat is after the fi
 }
 ```
 
-`shadow` means the agent may write its output into its own workspace, `workspace/grants-seat/`, and nothing more. A person compares that output with what a person would have written, and the comparison becomes the evidence for a first promotion. The record entry is a `gate` entry with decision `shadow`. It carries no `pending` mark, because nothing waits on anyone.
+`shadow` means the agent may write its output into its own workspace, `workspace/grants-seat/`, and nothing more. A person compares that output with what a person would have written and records the comparison against this entry (`log shadow --on <id> --result agree|differ`), and those comparisons become the evidence for a first promotion. A shadow figure typed in as a total is kept as stated evidence and does not count. The record entry is a `gate` entry with decision `shadow`. It carries no `pending` mark, because nothing waits on anyone.
 
 Connecting an agent at Level 0 is the recommended first step. The agent reads the orientation set, asks, drafts in its workspace and builds a record, and no output leaves the organization.
 

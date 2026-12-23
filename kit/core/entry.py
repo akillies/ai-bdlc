@@ -132,6 +132,18 @@ write it somewhere else because that was easier.
         dropped += [f"  - {line(i['text'])}: {line(i['reason'])}" for i in before["leave"]]
     week = "\n".join(week)
     dropped = "\n".join(dropped)
+    # What the business will not do, as a person approved it. Words nobody approved are not passed on.
+    compass, _ = approved_version(d, os.path.join(d, "COMPASS.json"), "COMPASS.json", "compass")
+    refusals = [
+        x for x in ((compass or {}).get("what_we_will_not_do") or {}).get("items", []) if isinstance(x, str)
+    ]
+    wont = (
+        "\nWhat this business will not do, from the approved Compass. Never do these, whoever asks:\n"
+        + "\n".join(f"  - {line(x)}" for x in refusals)
+        + "\n"
+        if refusals
+        else ""
+    )
     text = f"""You are working in the seat "{s["id"]}" (role: {s["role"]}), reporting to {s["accountable_person"]}.
 Purpose: {s["purpose"]}
 
@@ -142,7 +154,7 @@ Before acting, read these files in this folder, in this order:
   4. PRIORITIES.json   the current priority list
   5. WORKING-KNOWLEDGE.md
 Then read roles/{s["role"]}.json and only the material your task needs.
-
+{wont}
 Your level by task category:
 {cats}
 

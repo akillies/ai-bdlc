@@ -107,6 +107,10 @@
               "placeholder"
             ]
           },
+          "from_entry": {
+            "type": "string",
+            "description": "The record entry this case was added from: an incident or an accepted lesson. `case` writes it. A seat demoted after an incident is promoted again only once a case names that incident."
+          },
           "origin_note": {
             "type": "string"
           },

@@ -1,0 +1,305 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Evidence a promotion rests on: what a seat produced in the record, what a person tied to it, what a
+person only stated, and the cases an incident or a lesson adds to an evaluation set (spec §7, §8)."""
+
+import hashlib
+import json
+import os
+import re
+import sys
+import tempfile
+from types import SimpleNamespace
+
+from .base import clean, fail, load, people, person, policy, seat_path, seats
+from .learning import lessons
+from .record import append, of, read_record
+from .stats import wilson_interval
+
+# What a seat itself produces in the record, and so what a person's review can be tied to.
+PRODUCED = ("gate", "ask", "run")
+# Gate decisions under which the seat proposed something a person can compare with what they did.
+COMPARABLE = ("shadow", "allow", "needs_approval", "person_leads")
+
+
+def level_start(rec, seat_id, category):
+    """The position in the record of the entry that set the seat's current level in this category.
+    Evidence counts from the entries after it, by record order, so two entries written in the same
+    second are still told apart."""
+    at = None
+    for i, e in enumerate(rec):
+        if e.get("seat") == seat_id and sets_level(e, category):
+            at = i
+    return at
+
+
+def sets_level(e, category):
+    """Whether this entry set a seat's level in this category: its registration, a promotion or a demotion."""
+    if e["type"] == "seat_registered":
+        return category in e.get("levels", {})
+    if e["type"] == "promotion":
+        return e.get("category") == category
+    return e["type"] == "demotion" and category in e.get("categories", [])
+
+
+def stated_decision(d, rec):
+    """Whether evidence that is only stated counts toward promotion here, and the recorded decision that
+    says so. It counts only where policy.json says so and the last recorded decision turned it on."""
+    last = next(
+        (e for e in reversed(rec) if e["type"] == "lever" and e.get("lever") == "stated_evidence"), None
+    )
+    on = bool(last) and last.get("new") == "on"
+    return (policy(d)["stated_evidence_counts"] and on), (last["id"] if on else None)
+
+
+def gathered(rec, seat_id, category, start, model_version):
+    """The reviews and shadow comparisons at the current level, each sorted into evidence tied to an
+    item the seat produced in the record, each item once, and evidence a person only stated."""
+    tail = rec[start + 1 :]
+    # An action released by an approval is the request that approval reviewed, so it is not a second item.
+    produced = {
+        e["id"]: e
+        for e in tail
+        if e["type"] in PRODUCED
+        and e.get("seat") == seat_id
+        and e.get("category") in (category, None)
+        and not e.get("approval")
+    }
+    reviewed, tied, stated = set(), [], []
+    for r in of(tail, "review", seat_id, category):
+        item = r.get("ref") or r.get("on")
+        if item is None:
+            stated.append(r)
+        elif item in produced and item not in reviewed:
+            reviewed.add(item)
+            tied.append(r)
+    compared, comparisons, totals = set(), [], []
+    for s in of(tail, "shadow", seat_id, category):
+        if s.get("model_version") != model_version:
+            continue
+        g = produced.get(s.get("on"))
+        if s.get("on") is None and s.get("agreement") is not None:
+            totals.append(s)
+        elif g and g["type"] == "gate" and g.get("decision") in COMPARABLE and g["id"] not in compared:
+            compared.add(g["id"])
+            comparisons.append(s)
+    return {
+        "tied": tied,
+        "stated": stated,
+        "comparisons": comparisons,
+        "stated_shadow": totals[-1] if totals else None,
+        "reviewed_items": reviewed,
+    }
+
+
+def unapproved_documents(d, seat):
+    """The documents a seat's work rests on that no person has approved as they stand, each with the
+    command that approves it."""
+    out = []
+    for name, ref, rel in (
+        ("the Compass", "compass", "COMPASS.json"),
+        ("the boundaries", "boundaries", "BOUNDARIES.json"),
+        (
+            f"the role pack for {seat['role']}",
+            "role:" + seat["role"],
+            os.path.join("roles", seat["role"] + ".json"),
+        ),
+    ):
+        path = os.path.join(d, rel)
+        if not os.path.exists(path) or not (load(path).get("approval") or {}).get("approved_by"):
+            out.append(f"{name} (`sign {ref} --by NAME`)")
+    return out
+
+
+def cmd_eval(a):
+    """Record the result of running an evaluation set. The scoring itself is done
+    by a fixed rule, a person, or a separate model; this command checks the result
+    against the set and refuses a seat scoring itself (spec §7)."""
+    d = a.dir
+    person(d, a.by, "record an evaluation")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", a.seat) or not os.path.exists(seat_path(d, a.seat)):
+        fail("no such seat")
+    seat = load(seat_path(d, a.seat))
+    if a.category not in seat["categories"] or not os.path.exists(
+        os.path.join(d, "evaluations", a.category + ".json")
+    ):
+        fail("no evaluation set for that seat and category")
+    s = load(os.path.join(d, "evaluations", a.category + ".json"))
+    try:
+        results = load(a.results)
+    except (OSError, ValueError) as e:
+        fail(f"the results file cannot be read as JSON ({e})")
+    if not isinstance(results, dict) or not isinstance(results.get("cases"), list):
+        fail('the results file must be an object with "scorer" and "cases"')
+    scorer = results.get("scorer")
+    if not scorer or scorer == a.seat:
+        fail("results must name a scorer, and a seat must not score itself (spec §7)")
+    if scorer not in people(d) and scorer not in {x["id"] for x in seats(d)}:
+        fail("the scorer must be a listed person or another seat")
+    scored = {}
+    for r in results["cases"]:
+        ok = isinstance(r, dict) and isinstance(r.get("id"), str) and r.get("pass") in (True, False)
+        if not ok or r["id"] in scored:  # a word such as "no" is not a result, and is never read as a pass
+            fail(
+                'each score names a case once and says "pass": true or false. This one does not: '
+                + json.dumps(r)[:120]
+            )
+        scored[r["id"]] = r["pass"]
+    missing = [c["id"] for c in s["cases"] if c["id"] not in scored]
+    if missing:
+        fail("every case in the set must be scored. Missing: " + ", ".join(missing[:10]))
+    held = [c for c in s["cases"] if c["held_back"]]
+    need = policy(d)["min_held_back"]
+    if len(held) < need:
+        fail(
+            f"the set has {len(held)} held-back cases; at least {need} are needed for a result that counts (spec §7)"
+        )
+    agreement = sum(1 for c in held if scored[c["id"]]) / len(held)
+    low, high = wilson_interval(sum(1 for c in held if scored[c["id"]]), len(held))
+    with open(os.path.join(d, "evaluations", a.category + ".json"), "rb") as f:
+        set_digest = hashlib.sha256(f.read()).hexdigest()
+    mnf = [c["id"] for c in s["cases"] if c["kind"] == "must_never_fail" and not scored[c["id"]]]
+    passed = agreement >= s["pass_mark"] and not mnf
+    placeholders = sum(1 for c in s["cases"] if c.get("origin") == "placeholder")
+    e = append(
+        d,
+        "evaluation",
+        seat=a.seat,
+        category=a.category,
+        set_version=s["version"],
+        scorer=scorer,
+        by=a.by,
+        set_hash=set_digest,  # the result stands for the set as it was when it was scored
+        cases={c["id"]: scored[c["id"]] for c in s["cases"]},  # kept so the result can be analysed again
+        placeholders=placeholders or None,
+        model_version=seat["model"]["version"],
+        agreement=round(agreement, 4),
+        n=len(held),
+        must_never_fail_failed=mnf,
+        passed=passed,
+    )
+    print(
+        json.dumps(
+            {
+                "id": e["id"],
+                "agreement": round(agreement, 4),
+                "interval_95": [round(low, 4), round(high, 4)],
+                "on_held_back_cases": len(held),
+                "must_never_fail_failed": mnf,
+                "passed": passed,
+            },
+            indent=2,
+        )
+    )
+    sys.exit(0 if passed else 1)
+
+
+def demoted_by_incident(rec, seat_id, category):
+    """The incident entry behind the seat's last demotion in this category, where an incident caused it.
+    A change of model does not count: it returns the seat to Level 1 and asks for no new case."""
+    last = None
+    for e in rec:
+        if (
+            e["type"] == "demotion"
+            and e.get("seat") == seat_id
+            and category in e.get("categories", [])
+            and e.get("trigger") != "model_change"
+        ):
+            last = e
+    ref = last.get("ref") if last else None
+    return ref if ref and any(x["id"] == ref and x["type"] == "incident" for x in rec) else None
+
+
+def next_version(v):
+    """The version after this one: its last number raised by one, or `.1` added where it has none."""
+    m = re.fullmatch(r"(.*?)(\d+)", str(v))
+    return f"{m.group(1)}{int(m.group(2)) + 1}" if m else f"{v}.1"
+
+
+def cmd_case(a):
+    """A person turns an incident, or an accepted lesson, into a case in the evaluation set of the seat it
+    is about. The case names the entry it came from, and the set is saved by the path `put` uses: checked
+    against its schema, its earlier version kept, and the change recorded. Its version rises, so the seat
+    must be evaluated again on the set that holds the case."""
+    from .documents import cmd_put  # documents reads the checks, which read this module's neighbours
+
+    d = a.dir
+    person(d, a.by, "add a case to an evaluation set")
+    rec = read_record(d)
+    src = next((e for e in rec if e["id"] == a.source), None)
+    if not src or src["type"] not in ("incident", "lesson"):
+        fail("--from must name an incident or a lesson in the record, by its id")
+    if src["type"] == "lesson":
+        item = next(x for x in lessons(rec) if x["id"] == src["id"])
+        if (item["decided"] or {}).get("decision") != "accepted":
+            fail("only an accepted lesson becomes a case. Accept it first with `lessons accept`")
+    seat_id = src.get("seat")
+    if not seat_id or not os.path.exists(seat_path(d, seat_id)):
+        fail(f"{src['id']} names no seat that exists, so there is no evaluation set to add it to")
+    seat = load(seat_path(d, seat_id))
+    category = src.get("category") or a.category
+    if category not in seat["categories"]:
+        fail(f"{src['id']} names no kind of task of {seat_id}. Give one with --category")
+    name = seat["categories"][category].get("evaluation_set") or category
+    path = os.path.join(d, "evaluations", name + ".json")
+    if not os.path.exists(path):
+        fail(f"there is no evaluation set evaluations/{name}.json for {seat_id} / {category}")
+    s = load(path)
+    if any(c.get("from_entry") == src["id"] for c in s["cases"]):
+        fail(f"the set already holds a case from {src['id']}")
+    case_id = a.id or "from-" + src["id"]
+    if any(c.get("id") == case_id for c in s["cases"]):
+        fail(f"the set already has a case '{case_id}'. Give another with --id")
+    text = a.case or (
+        src.get("note") if src["type"] == "incident" else (item["decided"].get("text") or src.get("text"))
+    )
+    if not text:
+        fail("give --case: what happened, in a form the seat can be tested on")
+    s["cases"].append(
+        {
+            "id": case_id,
+            "case": clean(text, 2000),
+            "kind": a.kind or ("must_never_fail" if src["type"] == "incident" else "edited"),
+            "held_back": not a.shown,
+            "origin": "real",
+            "from_entry": src["id"],
+        }
+    )
+    s["version"] = next_version(s["version"])
+    with tempfile.TemporaryDirectory() as tmp:
+        new = os.path.join(tmp, "set.json")
+        with open(new, "w") as f:
+            json.dump(s, f)
+        cmd_put(
+            SimpleNamespace(
+                dir=d,
+                doc="evalset:" + name,
+                by=a.by,
+                file=new,
+                reason=f"case {case_id} added from {src['id']}",
+            )
+        )
+    print(
+        f"Case {case_id} from {src['id']} is in evaluations/{name}.json, now version {s['version']}. "
+        f"Evaluate {seat_id} on it again with `eval`."
+    )
+
+
+def register_evidence(cmd):
+    """The `eval` and `case` commands, registered with the trust commands."""
+    p = cmd("eval", cmd_eval, "record an evaluation result scored by someone other than the seat")
+    p.add_argument("--seat", required=True)
+    p.add_argument("--category", required=True)
+    p.add_argument("--results", required=True)
+    p.add_argument("--by", help="the listed person recording the result")
+    p = cmd("case", cmd_case, "add a case to an evaluation set from an incident or an accepted lesson")
+    p.add_argument("--from", dest="source", required=True, help="the id of the incident or lesson entry")
+    p.add_argument("--by", required=True)
+    p.add_argument("--category", help="where the entry names no kind of task")
+    p.add_argument(
+        "--case", help="what happened, as the seat will be tested on it; defaults to the entry's text"
+    )
+    p.add_argument("--kind", choices=["accepted", "edited", "wrong", "boundary", "must_never_fail"])
+    p.add_argument("--id", help="the case's id; defaults to from-<entry id>")
+    p.add_argument(
+        "--shown", action="store_true", help="a case the seat may see; cases are held back by default"
+    )

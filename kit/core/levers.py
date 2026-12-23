@@ -29,7 +29,41 @@ LEVERS = {  # name: (where, tighter means lower?)
     "wilson_floor": ("policy", False),
     "acceptance": ("policy", False),
     "no_impact_days": ("policy", True),
+    "stated_evidence": ("policy", None),
 }
+
+# Figures a promotion is decided on. Lowering one is the decider's to do, where the role map names one.
+PROMOTION_FIGURES = ("min_count", "wilson_floor", "acceptance")
+
+
+def decider_of(d):
+    return load(os.path.join(d, "roles", "role-map.json")).get("decider")
+
+
+def set_stated_evidence(d, a):
+    """Whether evidence that is only stated counts toward promotion. Turning it on is a recorded decision
+    by a named person, with a reason, and the decider's where one is named. Turning it off needs neither."""
+    if a.value not in ("on", "off"):
+        fail("--value must be on or off")
+    path = os.path.join(d, "policy.json")
+    obj = load(path) if os.path.exists(path) else {}
+    old = "on" if policy(d)["stated_evidence_counts"] else "off"
+    if a.value == "on":
+        decider = decider_of(d)
+        if decider and a.by != decider:
+            fail(f"letting stated evidence count is decided by {decider}, who decides for this business")
+        if not a.reason:
+            fail(
+                "letting stated evidence count needs --reason: say why this business records work outside "
+                "the gate. Each promotion made on it will say so"
+            )
+    obj["stated_evidence_counts"] = a.value == "on"
+    save(path, obj)
+    e = append(d, "lever", lever="stated_evidence", old=old, new=a.value, by=a.by, reason=a.reason)
+    print(
+        f"{e['id']}: stated evidence {'counts' if a.value == 'on' else 'does not count'} toward promotion."
+        + (" Every promotion that rests on it says so in its record entry." if a.value == "on" else "")
+    )
 
 
 def state(d):
@@ -105,6 +139,7 @@ def cmd_levers(a):
     )
     print("  set DIR runway_band --value emergency|lean|steady|strong --by PERSON")
     print("  set DIR min_count|acceptance|wilson_floor|no_impact_days --value N --by PERSON")
+    print("  set DIR stated_evidence --value on|off --by PERSON --reason WHY   let stated evidence count")
     print(
         "  stop DIR --seat S | --all --by PERSON        promote / demote / approve / to-engineering as listed in --help"
     )
@@ -257,6 +292,9 @@ def cmd_set(a):
     if a.lever in ("baseline", "model_version", "runs_in"):
         set_on_seat(d, a)
         return
+    if a.lever == "stated_evidence":
+        set_stated_evidence(d, a)
+        return
     if where == "priorities":
         path, obj = os.path.join(d, "PRIORITIES.json"), load(os.path.join(d, "PRIORITIES.json"))
         old, new = obj.get("runway_band"), a.value
@@ -300,6 +338,11 @@ def cmd_set(a):
         loosening = old is not None and ((new > old) if lower_is_tighter else (new < old))
         if loosening and not a.reason:
             fail("this loosens a limit. Give --reason")
+        decider = decider_of(d)
+        if loosening and a.lever in PROMOTION_FIGURES and decider and a.by != decider:
+            fail(
+                f"lowering a figure a promotion is decided on is for {decider}, who decides for this business"
+            )
     save(path, obj)
     e = append(
         d,

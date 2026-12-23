@@ -144,6 +144,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "stated_evidence_counts": {
+      "type": "boolean",
+      "description": "Whether evidence a person only stated counts toward promotion: a review tied to no item in the record, or a shadow figure typed as a total. Off by default. It counts only while a recorded decision (`set stated_evidence`) by a named person, with a reason, says so, and each promotion made on it says so."
+    },
     "portfolio_pass_fraction": {
       "type": "number",
       "minimum": 0,

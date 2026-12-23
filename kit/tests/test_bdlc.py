@@ -5,12 +5,15 @@ seat or a careless operator might make to get round the rules are refused.
 Run: python3 -m unittest discover kit/tests
 """
 
+import contextlib
 import datetime as dt
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,6 +43,122 @@ class Base(unittest.TestCase):
         if ok is not None:
             self.assertEqual(p.returncode, ok, p.stdout + p.stderr)
         return p
+
+    def inproc(self, *args, ok=None):
+        """Run one command in this process, as `run_tool` does in a new one. Tests that build many
+        entries of evidence use it, so that the suite stays quick."""
+        if KIT not in sys.path:
+            sys.path.insert(0, KIT)
+        from core import base, cli
+
+        env = {"BDLC_TEST": "1", "BDLC_NOW": self.clock.isoformat(), **self.env}
+        saved, argv = {k: os.environ.get(k) for k in env}, sys.argv
+        os.environ.update(env)
+        sys.argv = ["bdlc.py", *args]
+        out, err, code = io.StringIO(), io.StringIO(), 0
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                cli.main()
+        except SystemExit as e:
+            code = e.code if isinstance(e.code, int) else 0 if e.code is None else 1
+        finally:
+            base.SIGNING.clear()  # a command admitted on a signature leaves it set; a process would end here
+            sys.argv = argv
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        p = types.SimpleNamespace(returncode=code, stdout=out.getvalue(), stderr=err.getvalue())
+        if ok is not None:
+            self.assertEqual(code, ok, p.stdout + p.stderr)
+        return p
+
+    def evidence(self, n, outcome="approved", seat=SEAT, category=CAT, by=OWNER, **req):
+        """`n` pieces of reviewed work, each tied to an item in the record: the seat asks through the
+        gate, and a person decides what waits with `approve` or reviews what it did alone with
+        `log review --on`. Returns the ids of the requests."""
+        ids = []
+        for _ in range(n):
+            self.tick()
+            self.serial = getattr(self, "serial", 0) + 1
+            r = {
+                "seat": seat,
+                "category": category,
+                "tokens": 500,
+                "reversible": True,
+                "in_coverage": True,
+                "reach": "one_party",
+                "correctable": True,
+                "stakes": 2,
+                "summary": f"reminder {self.serial}",
+                **req,
+            }
+            out = json.loads(self.inproc("gate", self.d, "--request", json.dumps(r)).stdout)
+            if out["decision"] in ("needs_approval", "person_leads"):
+                self.inproc("approve", self.d, "--id", out["id"], "--by", by, "--outcome", outcome, ok=0)
+            elif out["decision"] == "allow":
+                self.inproc(
+                    "log", self.d, "review", "--seat", seat, "--category", category, "--by", by,
+                    "--outcome", outcome, "--on", out["id"], ok=0,
+                )  # fmt: skip
+            else:
+                self.fail(f"the gate answered {out['decision']}: {out['reasons']}")
+            ids.append(out["id"])
+        return ids
+
+    def shadows(self, n=30, differ=0, ids=None, seat=SEAT, category=CAT, by=OWNER):
+        """A shadow run a person compared item by item. At Level 0 the seat asks through the gate and is
+        answered shadow; at a higher level give the `ids` of requests it made. The last `differ` items
+        are recorded as different from what the person did."""
+        if ids is None:
+            ids = []
+            for _ in range(n):
+                self.tick()
+                self.serial = getattr(self, "serial", 0) + 1
+                r = {
+                    "seat": seat,
+                    "category": category,
+                    "tokens": 500,
+                    "reversible": True,
+                    "in_coverage": True,
+                    "reach": "internal",
+                    "stakes": 2,
+                    "summary": f"draft {self.serial}",
+                }
+                out = json.loads(self.inproc("gate", self.d, "--request", json.dumps(r)).stdout)
+                self.assertEqual(out["decision"], "shadow", out["reasons"])
+                ids.append(out["id"])
+        for i, x in enumerate(ids):
+            result = "differ" if i >= len(ids) - differ else "agree"
+            self.inproc(
+                "log", self.d, "shadow", "--seat", seat, "--category", category, "--by", by,
+                "--on", x, "--result", result, ok=0,
+            )  # fmt: skip
+        return ids
+
+    def approve_documents(self, role="finance", by=OWNER):
+        """The Compass, the boundaries and the seat's role pack, filled in and approved by a person. A
+        seat is promoted only under documents a person has approved."""
+        self.inproc(
+            "compass", self.d, "--by", by,
+            "--why", "Help owner-run firms keep their books true.",
+            "--who", "Owner-run firms of five to fifty people",
+            "--offer", "Bookkeeping and a monthly close",
+            "--wont", "Tax avoidance schemes",
+            "--bet", "Retainers over projects | Fewer than five by June",
+            "--money-measure", "Cash collected in the month",
+            "--trust-measure", "Clients who renew",
+            ok=0,
+        )  # fmt: skip
+        for doc in ("compass", "boundaries", "role:" + role):
+            if not (bdlc_load(self.path_of(doc)).get("approval") or {}).get("approved_by"):
+                self.inproc("sign", self.d, doc, "--by", by, ok=0)
+
+    def path_of(self, doc):
+        if doc.startswith("role:"):
+            return os.path.join(self.d, "roles", doc[5:] + ".json")
+        return os.path.join(self.d, {"compass": "COMPASS.json", "boundaries": "BOUNDARIES.json"}[doc])
 
     def tick(self, days=0, minutes=1):
         self.clock += dt.timedelta(days=days, minutes=minutes)
@@ -159,7 +278,8 @@ class Base(unittest.TestCase):
             OWNER,
             ok=0,
         )
-        self.log("shadow", "--agreement", "0.97", "--n", "40")
+        self.approve_documents()
+        self.shadows(30)
         self.assertEqual(self.evaluate().returncode, 0)
         self.tick(days=15)
         self.promote()
@@ -284,7 +404,18 @@ class Flow(Base):
             OWNER,
             ok=0,
         )
+        # A shadow figure typed in as a total is kept and shown, and counts for nothing.
         self.log("shadow", "--agreement", "0.97", "--n", "40")
+        t = json.loads(self.run_tool("trust", d, "--seat", SEAT, "--category", CAT, "--json").stdout)
+        self.assertEqual(
+            (t["evidence"]["shadow_items_compared"], t["evidence"]["shadow_stated"]["n"]), (0, 40)
+        )
+        blocked = self.promote(ok=1).stdout
+        self.assertIn("A stated total of 97% over 40 items is not counted", blocked)
+        self.assertIn("sign role:finance", blocked)  # a seat rises only under documents a person approved
+        self.run_tool("sign", d, "boundaries", "--by", OWNER, ok=0)
+        self.run_tool("sign", d, "role:finance", "--by", OWNER, ok=0)
+        self.shadows(30)  # the seat drafts through the gate and a person compares each draft
         self.assertEqual(self.evaluate().returncode, 0)
         self.assertIn("minimum time", self.promote(ok=1).stdout)
         self.tick(days=15)
@@ -340,14 +471,14 @@ class Flow(Base):
             self.assertIn("Never chase a client in the week their year end falls", json.load(f)["guidance"])
 
         # 8. Thirty reviews at 90 percent is not enough for outbound money work.
-        self.reviews(25)
-        self.reviews(3, "rewritten")
+        # The two decisions above were reviews of the seat's own requests, and count.
+        done = self.evidence(25) + self.evidence(3, "rewritten")
         t = json.loads(self.run_tool("trust", d, "--seat", SEAT, "--category", CAT, "--json").stdout)
         self.assertEqual(t["reviewed"], 30)
         self.assertFalse(t["eligible"])
-        self.reviews(50)
+        done += self.evidence(50)
         self.tick(days=31)
-        self.log("shadow", "--agreement", "0.96", "--n", "40")
+        self.shadows(ids=done[-40:])
         self.log("measure", "--value", "1")
         self.evaluate()
         self.assertIn("outcomes scored", self.promote(ok=1).stdout)
@@ -372,9 +503,9 @@ class Flow(Base):
         self.assertEqual(self.run_tool("gate", d, "--request", "not json").returncode, 3)
 
         # 10. Senior to Principal, then a correctable external action proceeds alone.
-        self.reviews(60)
+        done = self.evidence(60)
         self.tick(days=57)
-        self.log("shadow", "--agreement", "0.98", "--n", "40")
+        self.shadows(ids=done[-40:])
         self.log("measure", "--value", "1")
         self.log("outcome", "--contribution", "1100", "--routine", "reminders")
         self.evaluate()
@@ -388,7 +519,7 @@ class Flow(Base):
         )
         self.promote(ok=1)
 
-        # 11. Return on compute, the stop, and conformance.
+        # 11. Return on compute, the stop, and conformance. Reviews typed in with their cost are kept.
         self.reviews(5)
         self.log("outcome", "--contribution", "4200", "--routine", "reminders")
         rows = json.loads(self.run_tool("compute", d, "--json", ok=0).stdout)
@@ -898,9 +1029,8 @@ class Hardening(Base):
     def test_a_seat_does_not_act_alone_on_fewer_than_thirty_held_back_cases(self):
         self.to_junior()
         self.edit(f"evaluations/{CAT}.json", lambda s: s.update(cases=s["cases"][:10]))  # five held back
-        self.reviews(30)
+        self.shadows(ids=self.evidence(30))
         self.tick(days=31)
-        self.log("shadow", "--agreement", "0.96", "--n", "40")
         self.log("measure", "--value", "1")
         self.log("outcome", "--contribution", "900")
         self.evaluate(ids=range(1, 11))
@@ -1048,9 +1178,8 @@ class Hardening(Base):
 
     def test_a_departed_persons_approval_no_longer_counts(self):
         self.to_junior()
-        self.reviews(30)
+        self.shadows(ids=self.evidence(30))
         self.tick(days=31)
-        self.log("shadow", "--agreement", "0.96", "--n", "40")
         self.log("measure", "--value", "1")
         self.log("outcome", "--contribution", "900")
         self.evaluate()

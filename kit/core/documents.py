@@ -304,6 +304,18 @@ def may_approve(d, ref):
     return named.get(ref) or named.get(ref.partition(":")[0])
 
 
+def reread_by_seats(d, schema, ref):
+    """A seat's entry file carries what it reads from approved documents. Once one is approved, the
+    entry files that carry it are written again, so what was waiting on the approval reaches the seat."""
+    from .entry import refresh_entry  # the entry file is written from documents, never the reverse
+
+    if schema not in ("role-pack", "compass", "boundaries"):
+        return
+    for s in seats(d):
+        if schema != "role-pack" or "role:" + s.get("role", "") == ref:
+            refresh_entry(d, s["id"])
+
+
 def cmd_sign(a):
     """A named person approves a governed document as it stands. The approval is
     written into the file and into the record with the file's hash, so a later
@@ -335,13 +347,26 @@ def cmd_sign(a):
         return
     path, rel, schema, approved = doc_ref(d, a.doc)
     if not approved:
-        fail(f"{rel} does not carry an approval. Change it with `put`; the change is recorded")
+        fail(
+            f"{rel} carries no approval and needs none: a change to it is recorded when it is saved with "
+            "`put`. `validate` reports anything it still lacks"
+        )
     decider = load(os.path.join(d, "roles", "role-map.json")).get("decider")
     if a.doc == "rights" and not named and decider and a.by != decider:
         fail(f"decision rights are approved by {decider}, who decides for this business")
     if not os.path.exists(path):
         fail(f"there is no {rel} yet. Write it with `put`, then approve it")
     doc = load(path)
+    if schema == "role-pack":
+        # A role pack is what a seat takes instruction from. It is approved by the person who answers for
+        # the role, or by someone the role map names for it. A business of one person is that person.
+        answers = doc.get("accountable_person")
+        ppl = people(d)
+        if a.by != answers and a.by not in (named or []) and len(ppl) > 1:
+            fail(
+                f"{a.doc} is approved by its accountable person, {answers or 'who is not named'}, or by a "
+                "person the role map names under approvers for it"
+            )
     if schema == "compass" and compass_gaps(doc):
         fail(
             "the Compass cannot be signed yet. Still empty: "
@@ -354,6 +379,7 @@ def cmd_sign(a):
     save(path, doc)
     e = append(d, "document_approved", doc=a.doc, by=a.by, file_hash=file_hash(path), reason=a.reason)
     print(f"{e['id']}: {rel} approved by {a.by}")
+    reread_by_seats(d, schema, a.doc)
     if schema == "compass":
         one_line_follows(d, doc, a.by)
         print(f'This is now what every seat reads first: "{clean(doc["why_we_exist"]["text"], 200)}"')
