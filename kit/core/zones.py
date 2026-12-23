@@ -4,11 +4,12 @@ list, the places the boundaries close and its workspace, and the kinds the ontol
 (spec §7, §8, §9.1). The gate and the hook both read these, so a tool call and a request are held to the
 same places."""
 
+import json
 import os
 import re
 import unicodedata
 
-from .base import clean, load
+from .base import FORBIDDEN_KINDS, clean, load
 from .screen import CONTACT, has_contact
 
 
@@ -55,6 +56,76 @@ def never(d, seat, req):
                 f"may_never), and this request is for '{x}'. A person does this if it is to be done"
             )
     return None
+
+
+REACH = ("internal", "one_party", "many_parties", "public")
+# The names the first releases used. A client is one kind of outside party; a member, a resident, a
+# partner and a funder are others. Both spellings are accepted and mean the same.
+REACH_WAS = {"one_client": "one_party", "many_clients": "many_parties"}
+
+
+def reach_of(value):
+    """A stated reach in its current spelling, or None when it is not a reach."""
+    value = REACH_WAS.get(value, value) if isinstance(value, str) else None
+    return value if value in REACH else None
+
+
+LOWERING = ("reach", "stakes", "reversible", "correctable", "in_coverage", "data_beyond_need")
+LOWERING += ("subject_effect", "kind", "standing")
+
+
+def limited(d, seat_id, req):
+    """The request with what only the catalogue may lower put back, and a line for each field it put back.
+    A request that names an action of the seat's catalogue cannot state it as less risky than the entry
+    does: a reach, stakes, reversibility, coverage, kind, standing, subject effect or data need that
+    would lower the answer is replaced by the entry's value (a value the entry leaves out is read as the
+    most cautious one). `moves_money: false` counts only where the catalogue entry says it, whoever the
+    request is from. A request that names no catalogue action is taken as it states itself, since it
+    comes from a harness whose rule a person wrote."""
+    entry = listed_action(d, seat_id, req.get("action")) or {}
+    out, notes = dict(req), []
+
+    def put_back(field, why):
+        if field in entry:
+            out[field] = entry[field]
+        else:
+            out.pop(field, None)
+        notes.append(
+            f"the request stated '{field}' as {json.dumps(req.get(field))}, which would lower the answer, and "
+            f"{why}. The value was ignored"
+        )
+
+    if entry.get("moves_money") is False and req.get("moves_money") is not True:
+        out["moves_money"] = False  # taken from the catalogue
+    elif req.get("moves_money") is False:
+        put_back("moves_money", "the catalogue entry for this action does not say it moves no money")
+    if not entry:
+        return out, notes
+    why = f"the catalogue entry '{entry.get('name')}' states {{}}. Only the catalogue lowers it"
+    for f in LOWERING:
+        asked, listed = req.get(f), entry.get(f)
+        if f == "reach":
+            lower = (
+                asked is not None
+                and reach_of(asked) is not None
+                and REACH.index(reach_of(asked)) < REACH.index(reach_of(listed) or "public")
+            )
+        elif f == "stakes":
+            ok = lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 10  # noqa: E731
+            lower = ok(asked) and asked < (listed if ok(listed) else 10)
+        elif f in ("reversible", "correctable", "in_coverage"):
+            lower = asked is True and listed is not True
+        elif f == "data_beyond_need":
+            lower = bool(listed) and not asked
+        elif f == "subject_effect":
+            lower = listed not in (None, "none") and asked in (None, "none")
+        elif f == "kind":
+            lower = listed in FORBIDDEN_KINDS and asked != listed
+        else:
+            lower = listed == "commitment" and asked != "commitment"
+        if lower and (f in req or f in ("data_beyond_need", "subject_effect", "kind", "standing")):
+            put_back(f, why.format(json.dumps(listed) if f in entry else "nothing"))
+    return out, notes
 
 
 # The built-in file tools of the harness the kit's pre-tool hook serves. A tool that reads takes paths to

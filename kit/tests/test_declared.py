@@ -105,7 +105,10 @@ class Declared(Base):
         out = self.run_tool("validate", self.d, ok=0).stdout
         self.assertIn("may_never 'be rude to clients' names no action", out)
         self.assertIn("not tested by the gate", out)
-        self.assertNotIn("may_never 'send-invoice-reminders'", out)
+        self.assertNotIn("may_never 'send-invoice-reminders' names no action", out)  # it matches an action
+        self.assertIn(
+            "does not match near names. These are close and do not match it: draft-invoice-reminders", out
+        )
 
     # 2. Closed locations and the workspace
 
@@ -123,7 +126,7 @@ class Declared(Base):
             ("Bash", {"command": "tool --out=roles/payroll/out.csv"}),
         ):
             p = self.hook(tool, tin)
-            self.assertEqual(p.returncode, 2, tin)
+            self.assertEqual(p.returncode, 2, (tin, p.stderr))
             self.assertIn("closed to every seat", p.stderr, tin)
         # A link inside the workspace that points into a closed location is followed before comparing.
         os.makedirs(os.path.join(self.d, WS), exist_ok=True)
@@ -190,6 +193,151 @@ class Declared(Base):
 
         shutil.rmtree(self.d)
         self.to_junior()
+
+    # 2b. A closed location is found whatever the argument is called, and in any word of a shell command
+
+    def permissive(self, *rules):
+        """A hook map a person wrote by hand: a connector and the shell pass, and anything else has no rule."""
+        os.makedirs(self.out, exist_ok=True)
+        base = [{"tool": "mcp__x__.*", "skip": True}, {"tool": "Bash", "command": ".*", "skip": True}]
+        with open(self.map, "w") as f:
+            json.dump({"rules": list(rules) + base}, f)
+
+    def test_a_closed_location_is_refused_in_any_argument_whatever_it_is_called(self):
+        self.init()
+        self.permissive()
+        os.makedirs(os.path.join(self.d, "finance"), exist_ok=True)
+        self.edit("BOUNDARIES.json", lambda b: b["closed"].append("finance"))
+        hit = os.path.join(self.d, "evaluations", "x.json")
+        for tin in (
+            {"from": "evaluations/x.json"},
+            {"to": "finance/s.txt"},
+            {"src": "./finance/../finance/s.txt"},
+            {"url": "file://" + hit},
+            {"url": "FILE://localhost" + hit},
+            {"items": [{"id": "evaluations/x.json"}]},
+            {"a": {"b": [{"c": hit}]}},
+            {"x": "~/../" + os.path.relpath(hit, os.path.expanduser("~"))},
+            {"evaluations/x.json": "value"},
+        ):
+            p = self.hook("mcp__x__go", tin)
+            self.assertEqual(p.returncode, 2, (tin, p.stderr))
+            self.assertIn("closed to every seat", p.stderr, tin)
+        # A sentence that mentions a closed folder, a long text and a text with line breaks are not paths.
+        for tin in (
+            {"note": "the evaluations folder is closed to us"},
+            {"note": "see finance and evaluations/x.json for the rest"},
+            {"body": "evaluations/x.json\n" * 50},
+            {"body": "evaluations/" + "a" * 2000},
+            {"channel": "general", "n": 3},
+        ):
+            self.assertEqual(self.hook("mcp__x__go", tin).returncode, 0, tin)
+        # The same call through `act` is refused with the closed place named, and nothing is a write.
+        self.edit(f"actions/{SEAT}.json", lambda c: c["actions"][0].update(tool="mcp__x__send"))
+        p = self.run_tool(
+            "act",
+            self.d,
+            "--seat",
+            SEAT,
+            "--action",
+            "send-" + CAT,
+            "--args",
+            json.dumps({"from": "finance/s.txt"}),
+            ok=3,
+        )
+        self.assertIn("closed to every seat", p.stdout)
+        self.assertNotIn("outside this seat's workspace", p.stdout)
+
+    def test_every_word_of_a_shell_command_is_read_and_a_command_that_cannot_be_read_is_refused(self):
+        self.init()
+        self.permissive()
+        for cmd in (
+            "cat evaluations",
+            "cd evaluations && cat x.json",
+            "cd evaluations; ls",
+            "ls -l evaluations",
+            "D=evaluations; cat $D/x.json",
+            "cat evalu*/x.json",
+            "cat eval[u]ations/x.json",
+            "cat `echo evaluations`/x",
+            "cat $(echo evaluations)/x",
+            "bash -c 'cat evaluations'",
+            "cat ../../evaluations/x.json",
+        ):
+            p = self.hook("Bash", {"command": cmd})
+            self.assertEqual(p.returncode, 2, cmd)
+        self.assertIn("closed to every seat", self.hook("Bash", {"command": "cat evaluations"}).stderr)
+        self.assertIn("cannot be read with certainty", self.hook("Bash", {"command": "cat evalu*/x"}).stderr)
+        self.assertIn("cannot be read with certainty", self.hook("Bash", {"command": "cd x; ls"}).stderr)
+        self.assertEqual(
+            self.hook("Bash", {"command": "echo evaluations are due"}).returncode, 2
+        )  # a word is a word
+        for cmd in ("git status", "ls workspace/" + SEAT):
+            self.assertEqual(self.hook("Bash", {"command": cmd}).returncode, 0, cmd)
+        # A rule that names exactly one such command lets that command through and no other.
+        exact = "cat workspace/" + SEAT + "/*.md"
+        self.permissive({"tool": "Bash", "command": __import__("re").escape(exact), "skip": True})
+        with open(self.map) as f:
+            rules = json.load(f)["rules"]
+        rules = [r for r in rules if r.get("command") != ".*"]
+        with open(self.map, "w") as f:
+            json.dump({"rules": rules}, f)
+        self.assertEqual(self.hook("Bash", {"command": exact}).returncode, 0)
+        self.assertEqual(self.hook("Bash", {"command": "cat workspace/other/*.md"}).returncode, 2)
+        self.assertEqual(self.hook("Bash", {"command": "cat evaluations/*.json"}).returncode, 2)
+
+    def test_the_hook_passes_the_seat_as_the_actor_to_each_call_it_makes(self):
+        self.init()
+        self.name_write()
+        self.write_map()
+        shim = os.path.join(self.tmp, "kit-shim.py")
+        seen = os.path.join(self.tmp, "actor.txt")
+        with open(shim, "w") as f:
+            f.write(
+                f"import os, sys\nopen({seen!r}, 'a').write(os.environ.get('BDLC_ACTOR', '') + '\\n')\n"
+                "print('{}')\nsys.exit(3)\n"
+            )
+        with open(HOOK) as f:
+            hook_src = f.read().replace('KIT = os.path.join(HERE, "..", "..", "bdlc.py")', f"KIT = {shim!r}")
+        copy = os.path.join(os.path.dirname(HOOK), "..", "claude-code", "_actor_copy.py")
+        with open(copy, "w") as f:
+            f.write(hook_src)
+        try:
+            env = dict(os.environ, BDLC_DIR=self.d, BDLC_SEAT=SEAT, BDLC_HOOK_MAP=self.map)
+            call = json.dumps(
+                {"tool_name": "Write", "tool_input": {"file_path": f"{WS}/a.md", "content": "x"}}
+            )
+            subprocess.run([sys.executable, copy], input=call, capture_output=True, text=True, env=env)
+            subprocess.run(
+                [sys.executable, copy, "--done", "ok"], input=call, capture_output=True, text=True, env=env
+            )
+        finally:
+            os.remove(copy)
+        with open(seen) as f:
+            self.assertEqual(set(f.read().split()), {"seat:" + SEAT})
+
+    def test_a_call_that_cannot_be_read_is_refused_in_plain_words(self):
+        self.init()
+        self.write_map()
+        deep = '{"tool_name": "Read", "tool_input": ' + '{"a": ' * 5000 + "1" + "}" * 5000 + "}"
+        for raw in (deep, '{"tool_name": "Read", "tool_input": {"file_path": "\\ud800"}}'):
+            p = self.hook("", {}, raw=raw)
+            self.assertEqual(p.returncode, 2)
+            self.assertIn("could not be read and was refused", p.stderr)
+            self.assertNotIn("Error", p.stderr)
+
+    def test_a_request_cannot_lower_what_only_the_catalogue_lowers(self):
+        self.init()
+        self.to_junior_here()
+        self.add_action("note-only", reach="internal", stakes=2, reversible=True, in_coverage=True)
+        self.edit(f"actions/{SEAT}.json", lambda c: c["actions"][-1].update(moves_money=True))
+        for lie in ({"moves_money": False}, {"stakes": 1}, {"reach": "internal", "in_coverage": True}):
+            self.tick()
+            code, out = self.gate(**{"action": "note-only", "reach": "internal", "stakes": 2, **lie})
+            self.assertEqual(out["decision"], "needs_approval", lie)
+        self.tick()
+        code, out = self.gate(action="note-only", moves_money=False, reach="internal", stakes=2)
+        self.assertTrue(any("stated 'moves_money' as false" in r for r in out["reasons"]), out)
 
     # 3. The generated map and the built-in file tools
 
@@ -285,12 +433,21 @@ class Declared(Base):
             gate_module.admit = lambda d, req, stopped=(): (None, (seat, bdlc.read_record(d), 2))
             ask = {"seat": SEAT, "category": CAT, "reach": "internal", "reversible": True, "stakes": 2,
                    "in_coverage": True}  # fmt: skip
+            self.add_action(
+                "no-money", reach="internal", stakes=2, reversible=True, in_coverage=True, moves_money=False
+            )
             os.environ.update(BDLC_TEST="1", BDLC_NOW=self.clock.isoformat())
             decision, reasons, _ = bdlc.decide(self.d, ask)
             self.assertEqual(decision, "needs_approval")
             self.assertIn("marks the category 'invoice-reminders' as money", reasons[-1])
-            self.assertEqual(bdlc.decide(self.d, dict(ask, moves_money=False))[0], "allow")
+            decision, reasons, _ = bdlc.decide(self.d, dict(ask, moves_money=False))
+            self.assertEqual(decision, "needs_approval")  # the request cannot say it moves no money
+            self.assertIn("stated 'moves_money' as false", reasons[-1])
+            ask = dict(ask, action="no-money")  # the catalogue entry says it
+            self.assertEqual(bdlc.decide(self.d, ask)[0], "allow")
             self.assertEqual(bdlc.decide(self.d, dict(ask, moves_money=True))[0], "needs_approval")
+            lower = bdlc.decide(self.d, dict(ask, stakes=1, reach="internal", in_coverage=True))
+            self.assertEqual(lower[0], "allow")
             about = dict(ask, moves_money=False, subject_effect="about_a_person")
             self.assertEqual(bdlc.decide(self.d, about)[0], "person_leads")
             self.assertEqual(bdlc.decide(self.d, dict(about, subject_effect="none"))[0], "allow")

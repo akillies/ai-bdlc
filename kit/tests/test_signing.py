@@ -23,7 +23,9 @@ sys.path.insert(0, KIT)
 import core as bdlc  # noqa: E402
 
 MCP = os.path.join(KIT, "bdlc_mcp.py")
-REQ = dict(reach="internal", stakes=2, summary="post ledger note", action_hash="h1", moves_money=False)
+REQ = dict(
+    reach="internal", stakes=2, summary="post ledger note", action_hash="h1", action="post-ledger-note"
+)
 
 
 @unittest.skipUnless(shutil.which("ssh-keygen"), "ssh-keygen is not on this machine")
@@ -42,6 +44,17 @@ class Signed(Base):
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.keys, ignore_errors=True)
+
+    def to_junior(self):
+        super().to_junior()
+        self.add_action(
+            "post-ledger-note",
+            reach="internal",
+            stakes=2,
+            reversible=True,
+            in_coverage=True,
+            moves_money=False,
+        )
 
     def key(self, name):
         return os.path.join(self.keys, name)

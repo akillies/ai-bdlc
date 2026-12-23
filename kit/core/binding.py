@@ -11,13 +11,15 @@ import os
 import re
 import shlex
 import sys
+import unicodedata
+from urllib.parse import unquote
 
 from .base import clean, fail, load, person, policy, seat_path
 from .gate import HOOKED, cmd_gate, released
 from .record import append, pending, read_record, same_request
 from .schemas import validate_file
 from .screen import carries_a_secret, names_someone
-from .zones import WRITE_TOOLS
+from .zones import WRITE_TOOLS, boundaries_of, contained, resolved, workspace_of
 
 
 def cmd_act(a):
@@ -97,6 +99,13 @@ def cmd_act(a):
         paths, writes = touched(entry.get("tool"), args if isinstance(args, dict) else {})
     except ValueError as e:
         refuse(str(e))
+    try:  # a closed location is refused wherever the call names it, whatever the argument is called
+        paths += [x for x in watched(d, a.seat, args) if x not in paths]
+        shaky = unreadable(d, args.get("command") if isinstance(args, dict) else None)
+    except ValueError as e:
+        refuse(str(e))
+    if shaky:
+        refuse(shaky)
     if paths:
         req["paths"] = paths
     if writes:
@@ -162,6 +171,115 @@ def command_paths(command):
                 break
         redirect = None
     return paths, writes
+
+
+MAX_VALUE = 1024  # a value longer than this, or with a line break or other control character, is not a path
+MAX_VALUES = 2000
+UNSURE = re.compile(r"[*?\[\]{}$`\\]")
+CHANGES_PLACE = {"cd", "pushd", "popd", "eval", "source"}
+
+
+def every_text(value):
+    """Every text in a tool's input, the names of its arguments included, at any depth."""
+    out, stack = [], [value]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, str):
+            out.append(v)
+        elif isinstance(v, dict):
+            stack += list(v) + list(v.values())
+        elif isinstance(v, list):
+            stack += v
+        if len(out) > MAX_VALUES:
+            raise ValueError(
+                f"the tool's input holds more than {MAX_VALUES} text values, too many to check against the "
+                "closed locations. Send fewer"
+            )
+    return out
+
+
+def as_path(text):
+    """The forms a text may take as a path: as given, and with a `file://` prefix taken off. Nothing for a
+    text that cannot be a path, so the file system is not asked about prose or long content."""
+    if not 0 < len(text) <= MAX_VALUE or any(unicodedata.category(c) == "Cc" for c in text):
+        return []
+    forms = [text]
+    if text[:7].lower() == "file://":
+        rest = unquote(text[7:])
+        forms.append(rest[9:] if rest.lower().startswith("localhost/") else rest)
+    return forms
+
+
+def command_words(command, depth=2):
+    """Every word of a command, with and without a slash, the value of each `name=value` word, and the
+    words of any word that is itself a command (`sh -c "cat x"`), to a depth of two."""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    try:
+        words = list(lex)
+    except ValueError:
+        return []  # the caller has refused a command that cannot be split
+    out = []
+    for w in words:
+        if not w or set(w) <= PUNCTUATION:
+            continue
+        out.append(w)
+        if "=" in w:
+            out.append(w.split("=", 1)[1])
+        if depth and re.search(r"\s", w):
+            out += command_words(w, depth - 1)
+    return out
+
+
+def watched(d, seat_id, args):
+    """Every value in a tool's input that lands inside a closed location of BOUNDARIES.json, whatever the
+    argument holding it is called: an argument named `from`, `to`, `url` or `items[].id` is read as
+    much as one named `path`. A text is tested as a whole path, never word by word, against the business
+    folder, as given when absolute, after `~` and after a `file://` prefix. So `evaluations/x.json` is
+    found and `see the evaluations folder` is not. The words of a `command` are each tested too, against
+    the business folder and the seat's workspace. The result is for the gate's `paths`. A text is not a
+    write because it resembles a path, so the workspace check does not use it."""
+    bounds = boundaries_of(d)
+    closed = [z for z in bounds.get("closed") or [] if isinstance(z, str) and z.strip()]
+    if not closed or not isinstance(args, dict):
+        return []
+    roots = [resolved(d, z) for z in closed]
+    bases = [d, resolved(d, workspace_of(d, seat_id, bounds))]
+    found = []
+
+    def test(text, bases):
+        for form in as_path(text):
+            for i, base in enumerate(bases):
+                got = os.path.realpath(os.path.join(base, os.path.expanduser(form)))
+                if any(contained(got, r, fold=True) for r in roots):
+                    found.append(form if i == 0 else got)
+                    return
+
+    for text in every_text(args):
+        test(text, bases[:1])
+    command = args.get("command")
+    for w in command_words(command) if isinstance(command, str) else []:
+        test(w, bases)
+    return list(dict.fromkeys(found))
+
+
+def unreadable(d, command):
+    """Why a shell command cannot be read with certainty where closed locations exist, or None. A glob
+    character, a variable, a command substitution, a backslash or a change of directory in it can
+    make a word mean something other than what it shows."""
+    if not isinstance(command, str) or not command:
+        return None
+    if not [z for z in boundaries_of(d).get("closed") or [] if isinstance(z, str) and z.strip()]:
+        return None
+    words = command_words(command)
+    if UNSURE.search(command) or CHANGES_PLACE & set(words):
+        return (
+            "this command has a glob character, a variable, a command substitution, a backslash or a change "
+            "of directory in it, so what it reaches cannot be read with certainty, and BOUNDARIES.json closes "
+            "locations. It is refused unless a hook-map rule names exactly this command, written out in full "
+            "with its special characters escaped"
+        )
+    return None
 
 
 def touched(tool, args):

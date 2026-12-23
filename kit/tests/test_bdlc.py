@@ -191,6 +191,15 @@ class Base(unittest.TestCase):
             "set", self.d, "model_version", "--seat", SEAT, "--value", "model-a", "--by", OWNER, ok=0
         )
 
+    def add_action(self, name, **fields):
+        """A second entry in the seat's catalogue, copied from its first and changed by `fields`. The gate
+        takes `moves_money: false` only from a catalogue entry, so a test that needs it adds one."""
+
+        def add(c):
+            c["actions"].append({**c["actions"][0], "name": name, "tool": "tool-" + name, **fields})
+
+        self.edit(f"actions/{SEAT}.json", add)
+
     def gate(self, **req):
         req = {"seat": SEAT, "category": CAT, "tokens": 500, "reversible": True, "in_coverage": True, **req}
         p = self.run_tool("gate", self.d, "--request", json.dumps(req))
@@ -488,8 +497,15 @@ class Flow(Base):
 
         # 9. Senior: internal reversible work proceeds; anything external still waits. The category is
         # marked as money, so only an action marked as moving no money proceeds alone.
+        self.add_action(
+            "note-only", reach="internal", stakes=2, reversible=True, in_coverage=True, moves_money=False
+        )
+        self.add_action(
+            "note-external", reach="one_party", stakes=2, correctable=True, reversible=True, in_coverage=True,
+            moves_money=False,
+        )  # fmt: skip
         self.assertEqual(self.gate(reach="internal", stakes=2)[1]["decision"], "needs_approval")
-        self.assertEqual(self.gate(reach="internal", stakes=2, moves_money=False)[0], 0)
+        self.assertEqual(self.gate(reach="internal", stakes=2, action="note-only")[0], 0)
         self.assertEqual(
             self.gate(reach="one_client", correctable=True, stakes=2)[1]["decision"], "needs_approval"
         )
@@ -511,7 +527,9 @@ class Flow(Base):
         self.evaluate()
         self.promote()
         self.assertEqual(self.level(), 3)
-        self.assertEqual(self.gate(reach="one_client", correctable=True, stakes=2, moves_money=False)[0], 0)
+        self.assertEqual(
+            self.gate(reach="one_client", correctable=True, stakes=2, action="note-external")[0], 0
+        )
         self.assertEqual(self.gate(reach="many_clients", stakes=2)[1]["decision"], "needs_approval")
         self.assertEqual(
             self.gate(reach="one_client", correctable=True, stakes=2, in_coverage=False)[1]["decision"],

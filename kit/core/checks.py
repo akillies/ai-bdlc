@@ -35,6 +35,22 @@ def cmd_validate(a):
     sys.exit(1 if errs else 0)
 
 
+def stems(name):
+    """The words of a name, each without a plural ending, for comparing names that nearly agree."""
+    return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in plain_name(name).split("-") if w}
+
+
+def near(entry, names):
+    """The names that share most of their words with the entry and are not the entry itself."""
+    a = stems(entry)
+    out = []
+    for n in names:
+        b = stems(n)
+        if plain_name(n) != plain_name(entry) and a and b and 2 * len(a & b) > max(len(a), len(b)):
+            out.append(n)
+    return sorted(set(out))
+
+
 def notices(d):
     """What a person should know and need not correct: each `may_never` entry no machine can test. The gate
     refuses a request whose action, kind or tool matches an entry, compared by `plain_name`. An entry that
@@ -47,10 +63,19 @@ def notices(d):
             path = os.path.join(d, "actions", sid + ".json")
             actions = load(path).get("actions", []) if os.path.exists(path) else []
             names = {plain_name(k) for k in FORBIDDEN_KINDS}
+            known = [v for x in actions for v in (x.get("name"), x.get("kind")) if isinstance(v, str)]
+            known += [t for x in actions for t in tool_names(x.get("tool"))]
             for x in actions:
                 names |= {plain_name(v) for v in (x.get("name"), x.get("kind")) if isinstance(v, str)}
                 names |= {plain_name(t) for t in tool_names(x.get("tool"))}
             for e in s.get("may_never") or []:
+                close = near(e, known) if isinstance(e, str) else []
+                if close:
+                    out.append(
+                        f"{os.path.basename(p)}: may_never '{e}' is compared with a whole name, and the gate does "
+                        f"not match near names. These are close and do not match it: {', '.join(close[:8])}. "
+                        "Add each exact name the seat may not use to may_never"
+                    )
                 if isinstance(e, str) and plain_name(e) not in names:
                     out.append(
                         f"{os.path.basename(p)}: may_never '{e}' names no action in actions/{sid}.json, no kind "

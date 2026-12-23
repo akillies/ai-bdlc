@@ -41,7 +41,7 @@ from .rights import agreement, decider_for, row_for
 from .screen import carries_a_secret, names_someone
 from .seal import TOKEN
 from .signing import unsigned_grant
-from .zones import drafting, never, out_of_bounds, personal_kind
+from .zones import drafting, limited, never, out_of_bounds, personal_kind, reach_of
 
 
 def week_tokens(rec, seat):
@@ -66,19 +66,18 @@ def week_spend(rec, seat):
     )
 
 
-REACH = ("internal", "one_party", "many_parties", "public")
-# The names the first releases used. A client is one kind of outside party; a member, a resident, a
-# partner and a funder are others. Both spellings are accepted and mean the same.
-REACH_WAS = {"one_client": "one_party", "many_clients": "many_parties"}
-
-
-def reach_of(value):
-    """A stated reach in its current spelling, or None when it is not a reach."""
-    value = REACH_WAS.get(value, value) if isinstance(value, str) else None
-    return value if value in REACH else None
-
-
 def decide(d, req, as_if_stopped=(), hooked=False):
+    """Decide the request, with a line about each stated value the catalogue overrides."""
+    refusal, admitted = admit(d, req, as_if_stopped)
+    if refusal:
+        return refusal
+    said = req  # what was asked, as the record and a person's approval know it
+    req, notes = limited(d, admitted[0]["id"], req)
+    decision, reasons, flag = judge_request(d, req, admitted, hooked, said)
+    return decision, reasons + notes, flag
+
+
+def judge_request(d, req, admitted, hooked, said):
     """Decide whether one proposed action may proceed. This is the check a harness
     calls before a seat acts. Anything the caller leaves out is read as the most
     cautious value: public, irreversible, outside coverage, critical stakes.
@@ -88,13 +87,10 @@ def decide(d, req, as_if_stopped=(), hooked=False):
     first one that settles the matter ends it:
     admit, budgets, forbidden kinds, stakes, level, coverage, then a person's
     earlier approval or a place in their queue."""
-    refusal, admitted = admit(d, req, as_if_stopped)
-    if refusal:
-        return refusal
     seat, rec, level = admitted
     pol = policy(d)
     reach, reversible, correctable = cautious(req)
-    looping = runaway(rec, pol, seat, req)
+    looping = runaway(rec, pol, seat, said)
     if looping:
         return "deny", [looping], "runaway"
     over = over_budget(rec, seat, req)
@@ -103,8 +99,8 @@ def decide(d, req, as_if_stopped=(), hooked=False):
     kind = req.get("kind", "normal")
     barred = never(d, seat, req)
     if kind in FORBIDDEN_KINDS or req.get("standing") == "commitment":
-        said = kind if kind in FORBIDDEN_KINDS else "commitment"
-        why = [f"no level permits '{said}' (spec §8)"]
+        named = kind if kind in FORBIDDEN_KINDS else "commitment"
+        why = [f"no level permits '{named}' (spec §8)"]
         if kind not in FORBIDDEN_KINDS:
             why.append("the action's standing is a commitment, which binds the business")
         return "person_does", why + ([barred] if barred else []), None
@@ -144,7 +140,7 @@ def decide(d, req, as_if_stopped=(), hooked=False):
         decision = raised[0]
         reasons.append(raised[1])
     if decision in ("needs_approval", "person_leads"):
-        settled = released(d, rec, pol, seat, req, hooked) or queued(d, rec, pol, seat, req, decision)
+        settled = released(d, rec, pol, seat, said, hooked) or queued(d, rec, pol, seat, said, decision)
         if settled:
             return settled[0], reasons + [settled[1]], settled[2]
     return decision, reasons, None

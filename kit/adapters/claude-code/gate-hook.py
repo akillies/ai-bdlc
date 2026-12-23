@@ -115,8 +115,15 @@ def decide(payload, folder, seat, rules):
     with open(os.path.join(folder, "seats", seat + ".json")) as f:
         if json.load(f).get("stopped"):
             return 2, "this seat is stopped."
+    from core.binding import unreadable, watched
     from core.zones import out_of_bounds
 
+    paths += [
+        x for x in watched(folder, seat, tin) if x not in paths
+    ]  # a closed place, whatever the argument is named
+    shaky = unreadable(folder, command)
+    if shaky and not any(names_exactly(r, tool, command) for r in rules):
+        return 2, shaky + "."
     # Every path the call names, at any depth and in its command, against what the boundaries close and
     # the seat's workspace. This holds for a rule that skips the gate as much as for one that asks it.
     refused = out_of_bounds(folder, seat, {"paths": paths, "writes": writes})
@@ -135,6 +142,16 @@ def decide(payload, folder, seat, rules):
             return 0, ""
         return ask_gate(r, folder, seat, tool, tin, raw or command, paths, writes)
     return 2, f"no rule covers this use of '{tool}' for this seat."
+
+
+def names_exactly(r, tool, command):
+    """Whether a rule's `command` is this exact command and no other, as `re.escape` writes it."""
+    return (
+        "action" not in r
+        and re.fullmatch(r["tool"], tool) is not None
+        and r.get("command") == re.escape(command)
+        and re.fullmatch(r["command"], command) is not None
+    )
 
 
 def matches(r, tool, tin, command, targets, folder):
@@ -184,6 +201,7 @@ def ask_gate(r, folder, seat, tool, tin, subject, paths=(), writes=()):
         capture_output=True,
         text=True,
         timeout=30,
+        env=dict(os.environ, BDLC_ACTOR="seat:" + seat),
     )
     if p.returncode == 0:
         return 0, ""
@@ -248,6 +266,7 @@ def ask_bound(r, folder, seat, tool, tin, paths=(), writes=()):
         capture_output=True,
         text=True,
         timeout=30,
+        env=dict(os.environ, BDLC_ACTOR="seat:" + seat),
     )
     try:
         allowed = json.loads(p.stdout).get("decision") == "allow"
@@ -293,6 +312,7 @@ def report(payload, folder, seat, rules, outcome):
         capture_output=True,
         text=True,
         timeout=30,
+        env=dict(os.environ, BDLC_ACTOR="seat:" + seat),
     )
     return (
         (0, "") if p.returncode == 0 else (1, "the outcome was not recorded. " + (p.stderr or p.stdout)[:300])
@@ -351,6 +371,8 @@ def main():
             code, msg = decide(payload, folder, seat, rules)
     except Told as e:
         code, msg = 2, f"{e} Refused."
+    except (RecursionError, UnicodeError, MemoryError):
+        code, msg = 2, "the tool call could not be read and was refused. Send it in a simpler form."
     except BaseException as e:  # fail closed: an error must never let a call through
         code, msg = 2, f"hook error ({type(e).__name__}: {str(e)[:200]}). Refused."
     if after:  # a post-tool hook cannot block a call that has already run; it reports and no more
