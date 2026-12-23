@@ -64,6 +64,7 @@ const ICONS = {
     [10 + i * 4, 4, 2, 4, D], [10 + i * 4, 24, 2, 4, D]]), ...box(8, 8, 16, 16, '#008080'), [13, 13, 6, 6, YEL]],
   people: [...box(6, 4, 8, 8, YEL), ...box(3, 13, 14, 15, NAVY), ...box(19, 7, 8, 8, YEL),
     ...box(16, 16, 14, 12, '#800000')],
+  trust: [...box(2, 20, 8, 10, G), ...box(12, 12, 8, 18, G), ...box(22, 4, 8, 26, G), [4, 22, 4, 2, NAVY], [14, 14, 4, 2, NAVY], [24, 6, 4, 2, NAVY], [22, 0, 2, 4, RED], [24, 0, 6, 3, '#008000']],
   stop: [[10, 2, 12, 28, K], [6, 6, 20, 20, K], [2, 10, 28, 12, K], [11, 3, 10, 26, RED], [7, 7, 18, 18, RED],
     [3, 11, 26, 10, RED], [8, 14, 16, 4, W]],
   progman: [...box(3, 5, 26, 22, W), [4, 6, 24, 4, NAVY], [7, 14, 5, 5, RED], [14, 14, 5, 5, '#008000'],
@@ -198,6 +199,7 @@ async function confirmAct(action, fields, verb, origin, lead) {
   if (!pre.ok) return say('Not done', pre.why);
   const yes = await dialog(origin ? 'AI Terminal' : 'Confirm', [
     h('p', null, lead || pre.says + '.'),
+    (pre.detail || []).map((t) => h('p', { class: 'note' }, t)),
     pre.command ? h('div', { class: 'cmd' }, pre.command) : null,
   ], [{ label: verb, value: true, default: !origin }, { label: origin ? 'Not now' : 'Cancel', value: false, cancel: true, default: !!origin }]);
   return yes ? act(action, fields, origin) : null;
@@ -446,7 +448,7 @@ async function refresh(all) {
   } else S = next;
   for (const w of wins.values()) {
     const typing = w.el.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-    const sig = JSON.stringify([S.exists, S.name, S.fault, S.brief, S.seats, S.conformance && S.conformance.level, S.boundaries, S.priorities]);
+    const sig = JSON.stringify([S.exists, S.name, S.fault, S.brief, S.seats, S.conformance && S.conformance.level, S.boundaries, S.priorities, S.trust, S.outcomes, S.attestations]);
     if (all || (w.live && !typing && sig !== w.sig)) redraw(w);
     w.sig = sig;
   }
@@ -466,11 +468,11 @@ const needFolder = (w) => {
 
 const PROGRAMS = {
   // Brief is first: what waits for a person always comes first.
-  Main: [['brief', 'Brief'], ['setup', 'Setup'], ['levers', 'Levers'], ['record', 'Record'], ['check', 'Check']],
+  Main: [['brief', 'Brief'], ['setup', 'Setup'], ['trust', 'Trust'], ['levers', 'Levers'], ['record', 'Record'], ['check', 'Check']],
   Accessories: [['terminal', 'AI Terminal'], ['readme', 'Read Me']],
   'Control Panel': [['connections', 'Connections'], ['people', 'People'], ['stop', 'Stop']],
 };
-const SIZES = { brief: [720, 540], levers: [900, 560], record: [860, 540], check: [620, 480], terminal: [720, 500], readme: [560, 470], connections: [760, 580], people: [520, 480], stop: [520, 440] };
+const SIZES = { brief: [720, 540], trust: [800, 580], levers: [900, 560], record: [860, 540], check: [620, 480], terminal: [720, 500], readme: [560, 470], connections: [760, 580], people: [520, 480], stop: [520, 440] };
 const DRAW = {};
 const TITLES = Object.fromEntries(Object.values(PROGRAMS).flat());
 
@@ -478,7 +480,7 @@ function launch(id) {
   if (id === 'setup') return openSetup();
   const flags = { levers: { cls: 'flush' }, record: { cls: 'flush' }, terminal: { cls: 'flush' }, readme: { cls: 'white' } }[id];
   const w = openWin(id, TITLES[id], id, SIZES[id], DRAW[id], flags);
-  w.live = id === 'brief' || id === 'stop';
+  w.live = id === 'brief' || id === 'stop' || id === 'trust';
   if (minimizeOnUse && wins.has('progman')) minimize(wins.get('progman'));
   return w;
 }
@@ -531,7 +533,7 @@ function openProgman() {
       ],
       Help: () => [
         { label: 'Read Me', run: () => launch('readme') },
-        { label: 'Ask Needle', disabled: !!S.needle && !S.needle.show, run: () => needleOpen(null, true) },
+        { label: conductorReady().length ? 'Ask Needle' : 'Ask Needle (connect a model first)', disabled: (!!S.needle && !S.needle.show) || !conductorReady().length, run: () => needleOpen(null, true) },
         { label: 'Keys', run: () => say('Keys', 'Tab moves to the next control, and Shift with Tab moves back. Enter opens the selected icon or presses the outlined button. Escape closes a dialog, and it also leaves Setup.', 'F6 moves to the next window. F10 moves to the menu bar, where the arrow keys move and Enter chooses.') },
         { label: 'About...', run: () => say('About', 'This desk shows one business folder. It runs on this computer and nowhere else.', 'Every change you make here is made under the name ' + me() + ' and written to the decision record.') },
       ],
@@ -547,6 +549,7 @@ function peoplePanel(root) {
   add(root, h('table', null, h('tr', null, h('th', null, 'Person'), h('th', null, 'Title'), h('th', null, 'Roles')),
     (S.people || []).map((p) => h('tr', null, h('td', null, p.name + (p.name === S.decider ? ' (decides for the business)' : '')), h('td', null, p.title),
       h('td', null, (S.roles || []).filter((r) => r.held_by.includes(p.name)).map((r) => r.id).join(', '))))),
+  waiverPanel(),
   h('fieldset', null, h('legend', null, 'Add a person'), form('people', [
     { name: 'name', label: 'Their name' },
     { name: 'title', label: 'Their title, if they have one' },
@@ -717,6 +720,69 @@ function seatsPanel(root) {
   ], { button: 'Add this seat as an Observer', plain: seats.length > 0, why: 'Hand over one kind of task at a time. Pick routine work that comes up often and reaches no client, such as preparing your weekly review.' })));
 }
 
+function waiverPanel() {
+  const t = S.trust || { waiver: {} };
+  const w = t.waiver;
+  if (!w.alone) return null;
+  if (w.waived) {
+    return h('fieldset', null, h('legend', null, 'The second approval is waived'),
+      h('p', { class: 'note' }, 'Recorded by ' + w.by + ' on ' + w.on + '. ' + w.outside_person + ' is told of every promotion. Reason: ' + w.reason),
+      h('p', { class: 'note' }, 'The waiver lapses as soon as a second person is listed.'));
+  }
+  return h('fieldset', null, h('legend', null, 'You are the only person listed'),
+    h('p', { class: 'note' }, 'A promotion needs two different people to approve it. A person working alone cannot supply a second approver. You name one outside person who is told of each promotion, and you record that the second approval is waived. Without this, no seat can be moved above Level 0. The waiver lapses as soon as a second person is listed.'),
+    form('waive', [
+      { name: 'outside_person', label: 'The outside person who is told of each promotion', placeholder: 'for example: your accountant' },
+      { name: 'reason', label: 'Why the second approval is waived', placeholder: 'for example: I am the only person in the business' },
+    ], { button: 'Record the waiver as ' + me(), plain: true, confirm: true, why: 'Promotions are how a seat earns trust, so a business of one needs a way to make them. The waiver is written to the record with your name, and the outside person hears of every promotion.' }));
+}
+
+function trustPanel(root) {
+  const t = S.trust || { rows: [], waiver: {}, demotions: {} };
+  if (!(S.seats || []).length) { add(root, h('p', { class: 'note' }, 'There are no seats yet. Add one in Setup, under The first seat. It starts as an Observer.')); }
+  add(root, h('p', { class: 'note' }, 'A seat moves up one level at a time, when its record meets every criterion the kit lists and the people who must approve have approved. A level is for one kind of task. Moving a seat down is quick, and it starts the count again.'));
+  for (const r of t.rows) {
+    const box = h('fieldset', null, h('legend', null, r.seat + ' / ' + r.category + ':  Level ' + r.level + ' (' + r.level_name + ')'));
+    if (r.unavailable) {
+      add(box, h('p', { class: 'warn' }, r.unavailable));
+    } else {
+      add(box, h('p', { class: 'note' }, 'Answers to ' + r.answers + '. Trust score ' + r.trust_score + ' from ' + r.reviewed + ' reviewed pieces of work.'),
+        h('table', null, h('tr', null, h('th', null, 'Criterion'), h('th', null, ''), h('th', null, 'The figure behind it')),
+          r.checks.map((c) => h('tr', null, h('td', null, c.check), h('td', { style: null, class: 'nw' }, c.ok ? 'met' : h('b', null, 'not met')), h('td', null, String(c.detail))))),
+        r.opinions.map((o) => h('p', { class: 'note' }, 'Second opinion from ' + o.from + ' on ' + o.on + ': ' + o.view + ' (advice only. It approves nothing.)')),
+        h('p', { class: 'note' }, r.eligible ? 'Every criterion is met.' : 'Not every criterion is met yet, so the kit will refuse a promotion.'),
+        h('p', { class: 'note' }, 'Must approve a move up: ' + (r.needed.join(', ') || 'nobody named') + '. Approved so far: ' + (r.approved.join(', ') || 'nobody') + '.'));
+    }
+    const demote = () => say('Move ' + r.seat + ' down', h('p', { class: 'note' }, 'Choose what happened. The kit decides how far the seat moves from the reason, and records it.'), form('demote', [
+      { name: 'trigger', label: 'What happened', kind: 'select', options: Object.entries(t.demotions) },
+    ], { fixed: { seat: r.seat, category: r.category }, button: 'Move down as ' + me(), plain: true, confirm: true }));
+    add(box, h('div', { class: 'row' },
+      h('button', { class: 'btn', onclick: () => confirmAct('promote', { seat: r.seat, category: r.category }, 'Approve as ' + me()) }, 'Promote...'),
+      h('button', { class: 'btn', onclick: demote }, 'Demote...')));
+    add(root, box);
+  }
+  add(root, waiverPanel());
+}
+
+function attestPanel(root) {
+  const open = (S.attestations || []).filter((a) => !a.by);
+  const done = (S.attestations || []).filter((a) => a.by);
+  const titles = { owed: 'Owed to people (five of these are needed for level 2)', practice: 'Practices', founding: 'Founding (needed to leave Stage 0, attested by the person who decides for the business)' };
+  add(root, h('h3', null, 'Obligations no tool can test'),
+    h('p', { class: 'note' }, 'Some duties bind the business and nothing the kit can read would show them done, such as that staff were told. A named person attests to each, in the record, and answers for it.'));
+  for (const g of ['owed', 'practice', 'founding']) {
+    const mine = open.filter((a) => a.group === g);
+    if (!mine.length) continue;
+    add(root, h('fieldset', null, h('legend', null, titles[g]), mine.map((a) => {
+      const note = h('input', { type: 'text', 'aria-label': 'A note, if you have one', placeholder: 'A note, if you have one.' });
+      return h('div', null, h('p', null, h('b', null, a.key), '  ' + a.text), note,
+        h('div', { class: 'row' }, h('button', { class: 'btn', disabled: g === 'founding' && me() !== S.decider, onclick: () => confirmAct('attest', { what: a.key, ...(note.value.trim() ? { note: note.value.trim() } : {}) }, 'Attest as ' + me()) }, 'Attest as ' + me() + '...')));
+    })));
+  }
+  if (!open.length) add(root, h('p', null, 'Every one of these is attested.'));
+  if (done.length) add(root, h('ul', { class: 'flat' }, done.map((a) => h('li', null, a.key + ': attested by ' + a.by + ' on ' + a.on + '.'))));
+}
+
 function checkPanel(root) {
   const c = S.conformance || { level: 0, name: '', missing: {} };
   const next = [1, 2, 3, 4].find((n) => (c.missing[n] || []).length);
@@ -729,6 +795,7 @@ function checkPanel(root) {
       h('button', { class: 'btn', onclick: () => act('conformance', {}) }, 'Show my level'),
       h('button', { class: 'btn', onclick: () => act('verify', {}) }, 'Check the record')),
     h('p', { class: 'note' }, 'Each button asks the kit to check ' + (S.dir || '') + ' and shows you its answer.'));
+  attestPanel(root);
 }
 
 function compassText() {
@@ -743,6 +810,7 @@ function compassText() {
 
 DRAW.people = (w) => { if (!needFolder(w)) peoplePanel(w.body); };
 DRAW.check = (w) => { if (!needFolder(w)) checkPanel(w.body); };
+DRAW.trust = (w) => { if (!needFolder(w)) trustPanel(w.body); };
 DRAW.connections = (w) => {
   if (needFolder(w)) return;
   const tabs = { Compute: (root) => { for (const [title, panel] of [['Where AI models may run', placePanel], ['Which place each seat runs in', runsPanel]]) { const f = h('div', null, h('h3', null, title)); panel(f); add(root, f); } }, Models: connectPanel, Keys: keysPanel, Tools: toolsPanel };
@@ -850,9 +918,27 @@ DRAW.brief = (w) => {
       h('p', { class: 'note' }, 'If you do not answer, it suggests this: ' + e.if_no_answer + ' Your silence does not give it permission.'),
       form('answer', [{ name: 'answer', label: 'Your answer' }, { name: 'reason', label: 'Your reason, so the seat does not ask the same thing twice' }], { fixed: { id: e.id }, button: 'Answer as ' + name, plain: true })]));
   }
-  if ((b.lessons || []).length) {
-    add(w.body, h('fieldset', null, h('legend', null, 'LESSONS waiting for your decision'), h('ul', { class: 'flat' }, b.lessons.map((e) => h('li', null, e.id + '  ' + e.seat + ': ' + e.text))),
-      h('p', { class: 'note' }, 'Lessons cannot be decided from the desk yet. Whoever runs the kit for you can accept or decline each one with the lessons command.')));
+  for (const e of b.lessons || []) {
+    add(w.body, h('fieldset', null, h('legend', null, 'LESSON?  ' + e.id + '  ' + e.seat),
+      h('p', { class: 'note' }, e.text),
+      h('p', { class: 'note' }, e.role ? 'If you accept, this line is added to the guidance of the role ' + e.role + ', and every later run of that role reads it. Your acceptance is the approval of that line.' : 'This lesson comes from no seat, so no role changes. If you accept, it is added to your working knowledge file.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => confirmAct('lesson_accept', { id: e.id }, 'Accept as ' + name) }, 'Accept as ' + name + '...'),
+        h('button', { class: 'btn', onclick: () => confirmAct('lesson_decline', { id: e.id }, 'Decline as ' + name) }, 'Decline as ' + name + '...'))));
+  }
+  if ((S.outcomes || []).length) {
+    add(w.body, h('h2', null, 'Allowed, and waiting to hear what became of it'),
+      h('p', { class: 'note' }, 'The kit cannot see the work itself. Say what happened, and the record keeps your word and your name.'));
+    for (const e of S.outcomes) {
+      const note = h('input', { type: 'text', 'aria-label': 'A note, if you have one', placeholder: 'A note, if you have one.' });
+      const f = (outcome) => ({ id: e.id, outcome, ...(note.value.trim() ? { note: note.value.trim() } : {}) });
+      add(w.body, h('fieldset', null, h('legend', null, 'DONE?  ' + e.id + '  ' + e.seat + (e.category ? ' / ' + e.category : '') + '  allowed ' + e.waited + ' ago'),
+        h('p', { class: 'note' }, (e.action ? e.action + ': ' : '') + e.summary + (e.approved ? ' (you or another person approved it)' : '')),
+        note,
+        h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: () => confirmAct('done', f('ok'), 'It was carried out') }, 'It was carried out...'),
+          h('button', { class: 'btn', onclick: () => confirmAct('done', f('failed'), 'It failed') }, 'It failed...'))));
+    }
   }
   const c = S.compass || {};
   const docs = h('div', null, h('h2', null, 'Documents waiting for your approval'));
@@ -903,6 +989,7 @@ async function askConductor(text) {
     talk.push({ role: 'desk', content: r.why });
   } else {
     talk.push({ role: 'assistant', content: r.reply || '(the assistant said nothing)' });
+    if (r.use_unrecorded) talk.push({ role: 'desk', content: r.use_unrecorded });
     if (r.proposal_refused) talk.push({ role: 'desk', content: r.proposal_refused });
     if (r.proposal) {
       redraw(w);

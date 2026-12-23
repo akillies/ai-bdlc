@@ -28,7 +28,9 @@ from .deskkeys import (
     key_file_path,
     key_store_default,
 )
-from .terminal import desk_complete, desk_connect, desk_connections, desk_models, place_refusal
+from .record import append, read_record
+from .signing import signing_required
+from .terminal import desk_complete_measured, desk_connect, desk_connections, desk_models, place_refusal
 
 
 def _count(n):
@@ -275,8 +277,36 @@ def _key_action(d, action, f):
     return desk_key_save(f["label"], f.get("secret"), f.get("env"), store)
 
 
-def desk_local(d, action, f):
-    """The actions the desk carries out itself. None of them writes to the business folder."""
+def desk_record_use(d, me, label, model, usage, routine):
+    """Write what one model call from the desk used, as the record keeps a seat's run, marked as measured
+    by the desk and not reported by a seat. A count the place did not report is left out and the entry
+    says so, and nothing is estimated. Returns a sentence for the person, or "" when nothing needs saying.
+    Where the folder requires signed acts the desk cannot sign an entry unattended, so it writes none."""
+    try:
+        if signing_required(d, read_record(d)):
+            return "This folder requires signed acts, so this call's use was not written to the record."
+        usage = usage or {"input": None, "output": None, "total": None}
+        append(
+            d,
+            "run",
+            measured_by="desk",
+            by=me,
+            routine=routine,
+            place=label,
+            model_version=model,
+            tokens=usage["total"],
+            input_tokens=usage["input"],
+            output_tokens=usage["output"],
+            count_unknown=True if usage["total"] is None else None,
+        )
+    except SystemExit:  # the kit refused the write and said why on its own channel
+        return "The call was made, but its use could not be written to the record."
+    return ""
+
+
+def desk_local(d, action, f, me=""):
+    """The actions the desk carries out itself. Only a test of a place writes to the business folder,
+    and what it writes is the use that call measured."""
     if action in ("key_save", "key_remove"):
         text, ok = _key_action(d, action, f)
         return {"ok": ok, "output": text}
@@ -320,11 +350,13 @@ def desk_local(d, action, f):
     model = f.get("model") or next(iter(conn.get("models") or []), "")
     if not model:
         raise DeskRefusal("Choose at least one model for this place first, so there is one to test.")
-    ok, text = desk_complete(
+    ok, text, usage = desk_complete_measured(
         conn, model, [{"role": "user", "content": "Reply with the one word: ready"}], 8, 30
     )
     said = " ".join(text.split())[:200]
-    return {"ok": ok, "output": f"The place answered: {said}" if ok else "It did not work. " + said}
+    note = desk_record_use(d, me, f["label"], model, usage, "desk-test") if ok and me else ""
+    out = f"The place answered: {said}" if ok else "It did not work. " + said
+    return {"ok": ok, "output": out + (" " + note if note else "")}
 
 
 def desk_store_note():

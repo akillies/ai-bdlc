@@ -13,7 +13,7 @@ def compute(d, by="seat"):
     since = now() - dt.timedelta(days=pol["no_impact_days"])
     rows = {}
     for e in rec:
-        k = e.get(by)
+        k = e.get(by) or ("the desk" if by == "seat" and e.get("measured_by") == "desk" else None)
         if not k or ts(e["ts"]) < since:
             continue
         r = rows.setdefault(k, {"key": k, "tokens": 0, "cost": 0.0, "contribution": 0.0, "runs": 0})

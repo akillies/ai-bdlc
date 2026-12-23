@@ -18,7 +18,8 @@ import threading
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_bdlc import OWNER, SEAT, TOOL, Base, bdlc_load  # noqa: E402
+import test_binding as tb  # noqa: E402
+from test_bdlc import CAT, OWNER, SEAT, SECOND, TOOL, Base, bdlc_load  # noqa: E402
 
 KEY = "sk-test-0123456789-never-shown"
 PLACE = "on-this-machine"
@@ -27,7 +28,7 @@ PLACE = "on-this-machine"
 class Model(http.server.BaseHTTPRequestHandler):
     """A stand-in for a chat completions service, in the common form. It keeps what it was sent."""
 
-    seen, reply, refuse = [], "ready", False
+    seen, reply, refuse, usage = [], "ready", False, {"prompt_tokens": 5, "completion_tokens": 1}
 
     def do_GET(self):  # the list of models a place offers
         type(self).seen.append({"path": self.path, "auth": self.headers.get("Authorization"), "body": None})
@@ -44,6 +45,8 @@ class Model(http.server.BaseHTTPRequestHandler):
             out, code = {"error": "bad key: " + str(self.headers.get("Authorization"))}, 401
         else:
             out, code = {"choices": [{"message": {"role": "assistant", "content": type(self).reply}}]}, 200
+            if type(self).usage:
+                out["usage"] = type(self).usage
         raw = json.dumps(out).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
@@ -72,6 +75,7 @@ class Desk(Base):
         self.said = os.path.join(self.tmp, "desk.stderr")
         self.proc = None
         Model.seen, Model.reply, Model.refuse = [], "ready", False
+        Model.usage = {"prompt_tokens": 5, "completion_tokens": 1}
         self.model = Quick(("127.0.0.1", 0), Model)
         threading.Thread(target=self.model.serve_forever, daemon=True).start()
         self.model_url = f"http://127.0.0.1:{self.model.server_address[1]}/v1"
@@ -231,7 +235,7 @@ class Desk(Base):
 
     def test_an_action_outside_the_table_is_refused(self):
         self.start()
-        for action in ("promote", "set", "put", "erase", "keys", "rm", "", None, ["init"], "__class__"):
+        for action in ("set", "put", "erase", "keys", "rm", "", None, ["init"], "__class__"):
             status, raw = self.ask("/api/act", {"action": action, "fields": {}})
             self.assertFalse(json.loads(raw)["ok"], action)
             self.assertIn("not an action the desk carries out", raw)
@@ -270,6 +274,9 @@ class Desk(Base):
         self.assertFalse(self.act("approve", id="r1", outcome="approved", release="yes")["ok"])
         self.assertFalse(self.act("compass", bets=["no bar given"])["ok"])
         self.assertFalse(self.act("compass", why="line one\nline two")["ok"])
+
+    def written(self):
+        return [e for e in self.read_record() if e["type"] != "run"]
 
     def read_record(self):
         with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
@@ -424,7 +431,7 @@ class Desk(Base):
             "compass", origin="assistant", **got["proposal"]["fields"]
         )  # the person's press of Run
         self.assertTrue(ran["ok"], ran)
-        before = len(self.read_record())
+        before = len(self.written())  # the desk's own model calls are written as runs, and are not decisions
         for action, fields in (
             ("sign", '{"doc": "compass"}'),
             ("approve", '{"id": "r000001", "outcome": "approved"}'),
@@ -449,7 +456,7 @@ class Desk(Base):
         self.assertIn("not in the form", self.chat("x")[0]["proposal_refused"])
         Model.reply = "Done.\n\n```proposal\nsign compass\n```"
         self.assertIn("not valid JSON", self.chat("x")[0]["proposal_refused"])
-        self.assertEqual(len(self.read_record()), before)
+        self.assertEqual(len(self.written()), before)
         self.assertEqual(bdlc_load(os.path.join(self.d, "COMPASS.json"))["approval"]["approved_by"], "")
 
     def everything_said(self):
@@ -830,6 +837,242 @@ class Desk(Base):
         self.assertIn("needle", bdlc_load(self.config)["folders"][os.path.realpath(self.d)])
         self.assertTrue(self.act("needle", show="yes")["ok"])
         self.assertTrue(self.state()["needle"]["show"])
+
+    # ---------------------------------------------------------------- trust, lessons, outcomes, attest, metering
+
+    def earn_level_two(self):
+        """A seat at Level 1 whose record meets every criterion for Level 2, and the desk started as the owner."""
+        self.to_junior()
+        self.reviews(30)
+        self.tick(days=31)
+        self.log("shadow", "--agreement", "0.96", "--n", "40")
+        self.log("measure", "--value", "1")
+        self.log("outcome", "--contribution", "900")
+        self.evaluate()
+
+    def test_trust_shows_each_criterion_and_a_promotion_needs_the_second_person(self):
+        self.init()
+        self.start()
+        rows = self.state()["trust"]["rows"]
+        row = next(r for r in rows if r["seat"] == SEAT and r["category"] == CAT)
+        self.assertEqual((row["level"], row["level_name"], row["eligible"]), (0, "Observer", False))
+        names = {c["check"]: c for c in row["checks"]}
+        self.assertFalse(names["shadow run size"]["ok"])
+        self.assertIn("of", names["shadow run size"]["detail"])
+        pre = json.loads(
+            self.ask("/api/preview", {"action": "promote", "fields": {"seat": SEAT, "category": CAT}})[1]
+        )
+        self.assertIn("Level 0 (Observer) to Level 1 (Junior)", " ".join(pre["detail"]))
+        self.assertIn("Not met: shadow run size", " ".join(pre["detail"]))
+        self.assertEqual(
+            pre["command"],
+            f"python3 kit/bdlc.py promote {self.d} --seat={SEAT} --category={CAT} '--approver={OWNER}'",
+        )
+        refused = self.act("promote", seat=SEAT, category=CAT)
+        self.assertFalse(refused["ok"])
+        self.assertIn("promotion criteria are not met", refused["output"])
+        self.assertIn("blocked: shadow run size", refused["output"])
+        self.assertEqual(self.level(), 0)
+
+    def test_a_promotion_from_the_desk_records_this_person_and_waits_for_the_other(self):
+        self.earn_level_two()
+        self.start()
+        row = next(r for r in self.state()["trust"]["rows"] if r["seat"] == SEAT and r["category"] == CAT)
+        self.assertEqual((row["level"], row["eligible"]), (1, True), row["checks"])
+        first = self.act("promote", seat=SEAT, category=CAT)
+        self.assertTrue(first["ok"], first)
+        self.assertIn("Approval recorded. Still needed from", first["output"])
+        self.assertEqual(self.level(), 1)
+        row = next(r for r in self.state()["trust"]["rows"] if r["seat"] == SEAT and r["category"] == CAT)
+        self.assertEqual(row["approved"], [OWNER])
+        self.run_tool("promote", self.d, "--seat", SEAT, "--category", CAT, "--approver", SECOND, ok=0)
+        self.assertEqual(self.level(), 2)
+
+    def test_a_seat_is_moved_down_from_the_desk_and_the_record_says_who(self):
+        self.to_junior()
+        self.start()
+        pre = json.loads(
+            self.ask(
+                "/api/preview",
+                {
+                    "action": "demote",
+                    "fields": {"seat": SEAT, "category": CAT, "trigger": "two_person_caught"},
+                },
+            )[1]
+        )
+        self.assertIn("down one level", " ".join(pre["detail"]))
+        self.assertFalse(self.act("demote", seat=SEAT, trigger="not-a-trigger")["ok"])
+        done = self.act("demote", seat=SEAT, category=CAT, trigger="two_person_caught")
+        self.assertTrue(done["ok"], done)
+        self.assertEqual(self.level(), 0)
+        last = self.read_record()[-1]
+        self.assertEqual((last["type"], last["trigger"]), ("demotion", "two_person_caught"))
+        self.assertIn(OWNER, json.dumps(last))
+
+    def test_a_person_working_alone_records_the_waiver_and_can_then_promote(self):
+        self.start()
+        self.act("init", name="Test Co", size="one")
+        waiver = self.state()["trust"]["waiver"]
+        self.assertEqual((waiver["alone"], waiver["waived"]), (True, False))
+        pre = json.loads(
+            self.ask(
+                "/api/preview",
+                {
+                    "action": "waive",
+                    "fields": {"outside_person": "Sam Accountant", "reason": "I am the only person"},
+                },
+            )[1]
+        )
+        self.assertIn("cannot supply a second approver", " ".join(pre["detail"]))
+        self.assertFalse(self.act("waive", outside_person="Sam Accountant")["ok"])  # a reason is needed
+        done = self.act("waive", outside_person="Sam Accountant", reason="I am the only person")
+        self.assertTrue(done["ok"], done)
+        waiver = self.state()["trust"]["waiver"]
+        self.assertEqual(
+            (waiver["waived"], waiver["outside_person"], waiver["by"]), (True, "Sam Accountant", OWNER)
+        )
+        self.assertEqual(self.read_record()[-1]["type"], "second_approval_waived")
+
+    def test_a_lesson_is_accepted_or_declined_with_its_text_and_role_shown(self):
+        self.init()
+        self.log(
+            "review",
+            "--outcome",
+            "rewritten",
+            "--reason",
+            "Never remind a client before day 30.",
+            "--rounds",
+            "1",
+        )
+        self.log(
+            "review", "--outcome", "rewritten", "--reason", "Always name the invoice number.", "--rounds", "1"
+        )
+        self.start()
+        lessons = self.state()["brief"]["lessons"]
+        self.assertEqual(len(lessons), 2)
+        first, second = lessons
+        self.assertTrue(first["role"])
+        pre = json.loads(
+            self.ask("/api/preview", {"action": "lesson_accept", "fields": {"id": first["id"]}})[1]
+        )
+        shown = " ".join(pre["detail"])
+        self.assertIn(first["text"], shown)
+        self.assertIn(first["role"], shown)
+        self.assertTrue(self.act("lesson_accept", id=first["id"])["ok"])
+        self.assertTrue(self.act("lesson_decline", id=second["id"])["ok"])
+        decided = [e for e in self.read_record() if e["type"] == "lesson_decided"]
+        self.assertEqual(
+            [(e["decision"], e["by"]) for e in decided], [("accepted", OWNER), ("declined", OWNER)]
+        )
+        self.assertEqual(self.state()["brief"]["lessons"], [])
+        self.assertFalse(self.act("lesson_accept", id=first["id"])["ok"])  # already decided
+
+    def test_what_became_of_an_allowed_action_is_recorded_once(self):
+        self.to_junior()
+        self.edit(
+            f"actions/{SEAT}.json",
+            lambda c: [
+                x.update(correctable=True, tool=tb.TOOL) for x in c["actions"] if x["name"] == tb.ACTION
+            ],
+        )
+        self.run_tool(
+            "owns", self.d, "add", "--kind=system", "--id=mcp-acct", "--name=Accounts", f"--owner={OWNER}",
+            "--touches=Sends invoice reminders.", "--outside=yes", f"--seat={SEAT}", f"--by={OWNER}", ok=0,
+        )  # fmt: skip
+        self.run_tool("harness", self.d, "--seat", SEAT, "--out", os.path.join(self.tmp, "out"), ok=0)
+        self.tick()
+        asked = json.loads(
+            self.run_tool(
+                "act", self.d, "--seat", SEAT, "--action", tb.ACTION, "--args", json.dumps(tb.ARGS)
+            ).stdout
+        )
+        self.tick()
+        self.run_tool("approve", self.d, "--id", asked["id"], "--by", OWNER, "--outcome", "approved", ok=0)
+        self.tick()
+        allowed = json.loads(
+            self.run_tool(
+                "act", self.d, "--seat", SEAT, "--action", tb.ACTION, "--args", json.dumps(tb.ARGS)
+            ).stdout
+        )
+        self.assertEqual(allowed["decision"], "allow")
+        self.start()
+        waiting = self.state()["outcomes"]
+        self.assertEqual([e["id"] for e in waiting], [allowed["id"]])
+        pre = json.loads(
+            self.ask(
+                "/api/preview", {"action": "done", "fields": {"id": allowed["id"], "outcome": "failed"}}
+            )[1]
+        )
+        self.assertIn("failed", " ".join(pre["detail"]))
+        self.assertFalse(self.act("done", id=allowed["id"], outcome="maybe")["ok"])
+        done = self.act("done", id=allowed["id"], outcome="failed", note="The client replied first.")
+        self.assertTrue(done["ok"], done)
+        last = self.read_record()[-1]
+        self.assertEqual(
+            (last["type"], last["outcome"], last["by"], last["note"]),
+            ("carried_out", "failed", OWNER, "The client replied first."),
+        )
+        self.assertEqual(self.state()["outcomes"], [])
+        self.assertFalse(self.act("done", id=allowed["id"], outcome="ok")["ok"])
+
+    def test_an_obligation_no_tool_can_test_is_attested_by_a_named_person(self):
+        self.init()
+        self.start()
+        open_ = {a["key"]: a for a in self.state()["attestations"] if not a["by"]}
+        self.assertIn("staff-told", open_)
+        self.assertIn("staff", open_["staff-told"]["text"])
+        pre = json.loads(self.ask("/api/preview", {"action": "attest", "fields": {"what": "staff-told"}})[1])
+        self.assertIn(open_["staff-told"]["text"], " ".join(pre["detail"]))
+        self.assertFalse(self.act("attest", what="no-such-thing")["ok"])
+        done = self.act("attest", what="staff-told", note="Told at the Monday meeting.")
+        self.assertTrue(done["ok"], done)
+        mine = next(a for a in self.state()["attestations"] if a["key"] == "staff-told")
+        self.assertEqual(mine["by"], OWNER)
+        self.assertEqual(self.read_record()[-1]["type"], "attestation")
+
+    def test_what_a_model_call_from_the_desk_used_is_written_as_measured_by_the_desk(self):
+        self.set_up()
+        Model.usage = {"prompt_tokens": 40, "completion_tokens": 2}
+        self.assertTrue(self.act("test", label=PLACE)["ok"])
+        self.assertTrue(self.chat("hello")[0]["ok"])
+        runs = [e for e in self.read_record() if e["type"] == "run"]
+        self.assertEqual([e["routine"] for e in runs], ["desk-test", "desk-assistant"])
+        self.assertEqual((runs[0]["tokens"], runs[0]["measured_by"], runs[0]["by"]), (42, "desk", OWNER))
+        self.assertNotIn("seat", runs[0])
+        rows = json.loads(self.run_tool("compute", self.d, "--json", ok=0).stdout)
+        self.assertEqual(
+            [(r["key"], r["tokens"]) for r in rows if r["key"] == "the desk"], [("the desk", 84)]
+        )
+        by_routine = json.loads(self.run_tool("compute", self.d, "--by", "routine", "--json", ok=0).stdout)
+        self.assertEqual({r["key"] for r in by_routine}, {"desk-test", "desk-assistant"})
+        Model.usage = None  # a place that reports no usage: the call is recorded with the count unknown
+        self.assertTrue(self.chat("again")[0]["ok"])
+        last = self.read_record()[-1]
+        self.assertEqual(
+            (last["type"], last["routine"], last.get("tokens"), last["count_unknown"]),
+            ("run", "desk-assistant", None, True),
+        )
+        self.run_tool("verify", self.d, ok=0)
+        self.assertNotIn(KEY, json.dumps(self.read_record()))
+        self.assertNotIn("sk-", self.everything_said())
+
+    def test_an_address_that_is_not_the_desks_gets_a_page_with_a_way_back(self):
+        self.start()
+        status, page = self.ask("/nothing-here?t=" + self.token, token=False)
+        self.assertEqual(status, 404)
+        self.assertIn("<a href=", page)
+        self.assertIn("/?t=" + self.token, page)
+        status, page = self.ask("/nothing-here", token=False)
+        self.assertEqual(status, 404)
+        self.assertIn('href="/"', page)
+        self.assertNotIn(self.token, page)
+        self.assertEqual(self.ask("/api/nothing", token=False)[0], 404)
+
+    def test_the_refusal_to_send_words_to_an_undeclared_place_names_the_right_program(self):
+        self.set_up(connect=False)
+        why = self.chat("hello", place="elsewhere")[0]["why"]
+        self.assertIn("Connections", why)
+        self.assertNotIn("Compute first", why)
 
 
 if __name__ == "__main__":

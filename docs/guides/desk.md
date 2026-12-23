@@ -52,9 +52,10 @@ After Setup the desk shows a Program Manager with three groups.
 |:--|:--|
 | Brief | See what waits for you and decide it. The number on the icon is the count |
 | Setup | Return to any step |
+| Trust | See each seat's level and every criterion for moving it up, with the figure behind each. Promote a seat or move it down. A person working alone records here that the second approval is waived |
 | Levers | Read every limit a person can move |
 | Record | Read the decision record, newest first, and check that it has not been altered |
-| Check | See what is missing for the next level |
+| Check | See what is missing for the next level, and attest to the obligations no tool can test, such as that staff were told |
 | AI Terminal | Talk with an assistant that runs on compute your business chose |
 | Read Me | Read what the desk is, in five paragraphs |
 | Connections | Name where models may run, connect this computer to them, keep keys, and register the tools seats may use |
@@ -70,6 +71,18 @@ Open Brief first each day. It lists what needs you: a request an agent seat is w
 ![The Brief window says two things need this person, and shows the boundaries in plain words under the headings Closed to every agent and What agents read as the approved record.](../../assets/desk/brief.png)
 
 A document is shown in plain words, with the file one press away. You approve by pressing a button that names what you are approving. Nothing else on the desk approves anything.
+
+Brief also holds the lessons seats have proposed. Each shows its text and the role whose guidance it would change, and you accept or decline it. Where an action has been allowed and nobody has said what became of it, Brief lists it, and you record that it was carried out or that it failed, with a note if you like. The kit cannot see the work, so the record keeps your word and your name.
+
+## Trust
+
+Trust lists each seat by kind of task, with its level and each criterion for moving it up. Every criterion shows whether it is met and the figure behind it, as the kit works it out. Promote shows what will be recorded and then records your approval. A move up needs every criterion met and the approval of each person the kit names, so the desk records yours and says who is still needed. If a criterion is not met, the kit refuses and the desk shows its message in full. Demote asks what happened and moves the seat down as the kit's rules say.
+
+A business with one person cannot supply a second approver. Trust and People both offer the waiver: you name one outside person who is told of each promotion, and give a reason. It lapses when a second person is listed.
+
+## Measured use
+
+A call the desk makes to a model, in the AI Terminal, Needle or a test of a place, is written to the record as a run measured by the desk, with the tokens the place reported. Where a place reports none, the entry says the count is unknown. `compute` lists these under "the desk". A folder that requires signed acts gets no such entry, because the desk cannot sign one unattended, and the desk says so.
 
 ## 4. Connections
 
@@ -98,4 +111,4 @@ A model can be wrong. Read the command before you run it.
 
 ## What still needs a terminal
 
-Starting the desk, promoting a seat, moving a limit other than where a seat runs, and editing the boundaries, the priority list or a role pack are done from the command line or over MCP. The [first hour](first-hour.md) and the [kit guide](../../kit/README.md) cover them.
+Starting the desk, recording the evidence a seat is judged on (reviews, shadow runs and evaluation results with `log` and `eval`), leaving a lesson behind, moving a limit other than where a seat runs, and editing the boundaries, the priority list or a role pack are done from the command line or over MCP. The [first hour](first-hour.md) and the [kit guide](../../kit/README.md) cover them.

@@ -2,23 +2,52 @@
 """What the desk's page shows: the folder and its record as they stand at the moment of asking, with
 this machine's connections, keys and tools beside them. Nothing here is kept between two requests."""
 
+import contextlib
+import datetime as dt
+import io
 import json
 import os
 
 from .adoption import conformance, stage
 from .approvals import risk_line, waited
-from .base import clean, load, people, policy, seat_text, seats, today, ts
+from .base import (
+    DEMOTIONS,
+    clean,
+    load,
+    local_date,
+    now,
+    people,
+    policy,
+    seat_path,
+    seat_text,
+    seats,
+    today,
+    ts,
+)
 from .deskfields import line_packs
 from .deskkeys import desk_config_path, desk_settings
 from .desktools import desk_key_list, desk_store_note, desk_tools
-from .documents import compass_gaps
+from .documents import ATTESTATIONS, FOUNDING, PRACTICES, compass_gaps
 from .gate import acting_for, open_asks
-from .learning import waiting
-from .record import pending, read_record, stopped_seats
+from .learning import lessons, role_of, waiting
+from .levels import trust
+from .record import level_since, pending, read_record, stopped_seats
 from .rights import waiting_on
 from .terminal import PROTOCOLS, desk_connections, place_refusal
 
 DESK_LEVELS = {0: "not yet conforming", 1: "Compass", 2: "Record", 3: "Governed", 4: "Compounding"}
+DESK_SEAT_LEVELS = ("Observer", "Junior", "Senior", "Principal")
+# What each trigger for a demotion does, in plain words, from the table the kit applies.
+DESK_DEMOTION_WORDS = {
+    "privacy_breach": "a privacy breach",
+    "outside_permissions": "an attempt outside what the seat may do",
+    "must_never_fail": "a case that must never fail was failed",
+    "boundary_statement": "a statement that crossed a boundary",
+    "two_person_caught": "two things a person had to catch",
+    "reversal_rate": "too many of its actions were reversed",
+    "counter_measure": "its counter-measure got worse",
+    "model_change": "the model behind the seat changed",
+}
 
 
 def is_folder(d):
@@ -67,6 +96,7 @@ def _waiting(d, rec, me):
                 "text": seat_text(e["text"])
                 if str(e.get("by") or "").startswith("seat:")
                 else clean(e["text"], 600),
+                "role": role_of(d, e) or "",
             }
             for e in waiting(d, rec, for_)
         ],
@@ -74,6 +104,217 @@ def _waiting(d, rec, me):
     }
     out["count"] = sum(len(out[k]) for k in ("approvals", "agreements", "questions", "lessons"))
     return out
+
+
+def _quiet(fn, *args):
+    """What a kit function returns, and the sentence it refused with where it ends the run instead."""
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(said):
+            return fn(*args), ""
+    except SystemExit:
+        return None, said.getvalue().replace("error: ", "").strip() or "The kit could not read this."
+
+
+def _owner_of_set(d, cat):
+    path = os.path.join(d, "evaluations", str(cat.get("evaluation_set")) + ".json")
+    try:
+        return load(path).get("owner")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _trust_rows(d, rec, rm):
+    """Each seat's record for each kind of task, as `trust` computes it, and who must approve a move up.
+    The criteria are whatever the kit returns, in its order, with the figure behind each."""
+    rows = []
+    for s in seats(d):
+        for name, cat in s["categories"].items():
+            row = {
+                "seat": s["id"],
+                "category": name,
+                "level": cat["level"],
+                "level_name": DESK_SEAT_LEVELS[cat["level"]],
+                "answers": s["accountable_person"],
+            }
+            t, why = _quiet(trust, d, s["id"], name)
+            if t is None:
+                rows.append(dict(row, unavailable=why))
+                continue
+            since = ts(level_since(rec, s["id"], name)[0])
+            fresh = max(since, now() - dt.timedelta(days=7))
+            row.update(
+                trust_score=t["trust_score"],
+                reviewed=t["reviewed"],
+                eligible=t["eligible"],
+                checks=t["checks"],
+                opinions=[
+                    {"from": clean(o["from"], 60), "view": clean(o["view"], 400), "on": o["on"]}
+                    for o in t["second_opinions"]
+                ],
+                needed=list(dict.fromkeys(n for n in (s["accountable_person"], _owner_of_set(d, cat)) if n)),
+                approved=sorted(
+                    {
+                        e["by"]
+                        for e in rec
+                        if e["type"] == "promotion_approval"
+                        and e["seat"] == s["id"]
+                        and e["category"] == name
+                        and ts(e["ts"]) >= fresh
+                        and e["by"] in {p["name"] for p in rm["people"]}
+                    }
+                ),
+            )
+            rows.append(row)
+    return rows
+
+
+def _waiver(rm):
+    w = rm.get("second_approval_waived") or {}
+    return {
+        "alone": len(rm["people"]) == 1,
+        "waived": bool(w) and len(rm["people"]) == 1,
+        "outside_person": rm.get("outside_person") or "",
+        "by": w.get("by", ""),
+        "on": w.get("on", ""),
+        "reason": clean(w.get("reason", ""), 300),
+    }
+
+
+def _outcomes(rec):
+    """Actions the gate allowed, with no report yet of what became of them. Newest first."""
+    reported = {e.get("ref") for e in rec if e["type"] == "carried_out"}
+    mine = [
+        e for e in rec if e["type"] == "gate" and e.get("decision") == "allow" and e["id"] not in reported
+    ]
+    return [
+        {
+            "id": e["id"],
+            "seat": e.get("seat") or "",
+            "category": e.get("category") or "",
+            "summary": seat_text((e.get("request") or {}).get("summary", ""), 200),
+            "action": clean(str((e.get("request") or {}).get("action", "")), 80),
+            "approved": bool(e.get("approval")),
+            "waited": waited(e),
+        }
+        for e in reversed(mine)
+    ][:20]
+
+
+def _attestations(rec):
+    done = {e["what"]: e for e in rec if e["type"] == "attestation"}
+    out = []
+    for group, table in (("owed", ATTESTATIONS), ("practice", PRACTICES), ("founding", FOUNDING)):
+        for key, text in table.items():
+            e = done.get(key)
+            out.append(
+                {
+                    "key": key,
+                    "group": group,
+                    "text": text,
+                    "by": e["by"] if e else "",
+                    "on": str(local_date(e["ts"])) if e else "",
+                }
+            )
+    return out
+
+
+def desk_detail(d, action, f, me):
+    """For a preview: what a change will do, in sentences, worked out from the folder as it stands now.
+    The command beside it is what runs. Nothing here writes, and a fault in reading is never an error."""
+    try:
+        return _detail(d, action, f, me)
+    except (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError):
+        return []
+
+
+def _detail(d, action, f, me):
+    rec = read_record(d)
+    if action in ("promote", "demote"):
+        if not os.path.exists(seat_path(d, f["seat"])):
+            return ["There is no such seat."]
+        seat = load(seat_path(d, f["seat"]))
+    if action == "promote":
+        row = next(
+            (
+                r
+                for r in _trust_rows(d, rec, load(os.path.join(d, "roles", "role-map.json")))
+                if r["seat"] == f["seat"] and r["category"] == f["category"]
+            ),
+            None,
+        )
+        if not row or "checks" not in row:
+            return [(row or {}).get("unavailable", "That seat has no such kind of task.")]
+        to = min(row["level"] + 1, 3)
+        out = [
+            f"Moves {f['seat']} for {f['category']} from Level {row['level']} ({row['level_name']}) to "
+            f"Level {to} ({DESK_SEAT_LEVELS[to]}), and records your approval, {me}."
+        ]
+        others = [n for n in row["needed"] if n != me and n not in row["approved"]]
+        if others:
+            out.append(
+                "It takes effect only when these people have also approved: " + ", ".join(others) + "."
+            )
+        unmet = [c for c in row["checks"] if not c["ok"]]
+        out += [f"Not met: {c['check']} ({c['detail']})." for c in unmet]
+        if unmet:
+            out.append("The kit will refuse this and say why.")
+        return out
+    if action == "demote":
+        scope, target, cool = DEMOTIONS[f["trigger"]]
+        names = list(seat["categories"]) if scope == "all" or not f.get("category") else [f["category"]]
+        where = ", ".join(names)
+        move = {0: "to Level 0 (Observer)", "down": "down one level", "to1": "to no higher than Level 1"}[
+            target
+        ]
+        return [
+            f"Records that {DESK_DEMOTION_WORDS[f['trigger']]} and moves {f['seat']} ({where}) {move}.",
+            "Its count of reviewed work starts again."
+            + (" It cannot be promoted again until a waiting period has passed." if cool else ""),
+        ]
+    if action in ("lesson_accept", "lesson_decline"):
+        item = next((e for e in lessons(rec) if e["id"] == f["id"]), None)
+        if not item or item["decided"]:
+            return ["There is no such lesson waiting."]
+        body = (
+            seat_text(item["text"])
+            if str(item.get("by") or "").startswith("seat:")
+            else clean(item["text"], 600)
+        )
+        if action == "lesson_decline":
+            return [f"Lesson: {body}", "Declining records your decision. No guidance changes."]
+        role = f.get("role") or role_of(d, item)
+        return [
+            f"Lesson: {body}",
+            f"Accepting adds this line to the guidance of the role '{role}', which every later run reads."
+            if role
+            else "This lesson has no seat, so no role changes. Accepting adds it to the working knowledge file.",
+            "Your acceptance is the approval of that line.",
+        ]
+    if action == "done":
+        g = next((e for e in rec if e["id"] == f["id"] and e["type"] == "gate"), None)
+        if not g:
+            return ["There is no such entry."]
+        req = g.get("request") or {}
+        return [
+            f"Action {clean(str(req.get('action', '')), 80)} by {g.get('seat')}: "
+            + seat_text(req.get("summary", ""), 200),
+            "Records that it "
+            + ("was carried out" if f["outcome"] == "ok" else "failed")
+            + f", on your word, {me}. The kit cannot see the work itself.",
+        ]
+    if action == "waive":
+        return [
+            "A person working alone cannot supply a second approver. You name one outside person who is "
+            "told of each promotion, and the second approval is recorded as waived.",
+            "The waiver lapses as soon as a second person is listed.",
+        ]
+    if action == "attest":
+        text = {**ATTESTATIONS, **PRACTICES, **FOUNDING}.get(f["what"])
+        return (
+            [f"You attest, as {me}, and answer for it: {text}"] if text else ["That is not an attestation."]
+        )
+    return []
 
 
 def _with_documents(d, brief, comp, bnd, pri):
@@ -212,6 +453,9 @@ def _folder(d, me):
             "stage": stage(d, rec),
             "missing": {str(n): missing.get(n, []) for n in (0, 1, 2, 3, 4)},
         },
+        "trust": {"rows": _trust_rows(d, rec, rm), "waiver": _waiver(rm), "demotions": DESK_DEMOTION_WORDS},
+        "outcomes": _outcomes(rec),
+        "attestations": _attestations(rec),
         "brief": _with_documents(d, _waiting(d, rec, me), comp, bnd, pri) if me in names else {"count": 0},
         "record": {"count": len(rec), "kinds": kinds, "entries": rec[::-1][:200]},
     }

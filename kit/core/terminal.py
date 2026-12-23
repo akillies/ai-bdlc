@@ -117,7 +117,7 @@ def place_refusal(d, label, declared_only=False):
     if not isinstance(places, dict) or label not in places:
         return (
             f"'{label}' is not a place your boundaries name, so nothing about your business is sent "
-            "there. Name it in Compute first."
+            "there. Name it under Compute, in the Connections program."
         )
     classes = None if declared_only else rules.get("classes")
     for c, allowed in classes.items() if isinstance(classes, dict) else ():
@@ -195,6 +195,7 @@ PROTOCOLS = {
     "openai-chat": {
         "title": "Chat completions, the form most model programs and providers serve",
         "chat": ("/chat/completions", _chat_body, lambda a: a["choices"][0]["message"]["content"]),
+        "usage": lambda a: (a["usage"]["prompt_tokens"], a["usage"]["completion_tokens"]),
         "models": ("/models", lambda a: [m["id"] for m in a["data"]]),
     },
 }
@@ -250,11 +251,33 @@ def _read(conn, what, answer, key):
         )
 
 
-def desk_complete(conn, model, messages, max_tokens=None, timeout=120):
-    """One turn of a conversation with one model at a place. Returns (ok, text)."""
+def _usage(conn, answer):
+    """The token counts a place reported for one answer, as {"input", "output", "total"}, or None for
+    each count the place did not report. Nothing is estimated."""
+    try:
+        got = PROTOCOLS[conn.get("protocol") or "openai-chat"]["usage"](answer)
+    except (KeyError, TypeError, IndexError, ValueError):
+        got = (None, None)
+    counts = [n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else None for n in got]
+    total = sum(counts) if None not in counts else None
+    return {"input": counts[0], "output": counts[1], "total": total}
+
+
+def desk_complete_measured(conn, model, messages, max_tokens=None, timeout=120):
+    """One turn of a conversation with one model at a place. Returns (ok, text, usage), where usage is
+    what the place reported for the call, or None where the call did not reach an answer."""
     path, build, _ = PROTOCOLS[conn.get("protocol") or "openai-chat"]["chat"]
     ok, answer, key = desk_call(conn, path, build(model, messages, max_tokens), timeout)
-    return _read(conn, "chat", answer, key) if ok else (False, answer)
+    if not ok:
+        return False, answer, None
+    got, text = _read(conn, "chat", answer, key)
+    return got, text, _usage(conn, answer) if got else None
+
+
+def desk_complete(conn, model, messages, max_tokens=None, timeout=120):
+    """One turn of a conversation with one model at a place. Returns (ok, text)."""
+    ok, text, _ = desk_complete_measured(conn, model, messages, max_tokens, timeout)
+    return ok, text
 
 
 def desk_models(conn):

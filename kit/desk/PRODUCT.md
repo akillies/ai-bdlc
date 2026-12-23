@@ -21,7 +21,7 @@ A thin client of the kit. The desk holds no state of its own. The business folde
 ## Operating Context
 
 - A page in a browser, served on 127.0.0.1 by `bdlc.py desk`, opened by one named person.
-- A Program Manager with three groups. Main holds Brief, Setup, Levers, Record and Check. Accessories holds the AI Terminal and Read Me. Control Panel holds Connections, People and Stop.
+- A Program Manager with three groups. Main holds Brief, Setup, Trust, Levers, Record and Check. Accessories holds the AI Terminal and Read Me. Control Panel holds Connections, People and Stop.
 - A small helper on the desktop, Needle, that names one next step and takes a question for the assistant.
 - Screens from 1024 by 768 upward, and a stacked layout on a narrow screen.
 

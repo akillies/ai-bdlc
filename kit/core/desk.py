@@ -7,6 +7,7 @@ bdlc.py as a separate process, so the rules, the lock, the record and signed act
 route as by any other. Whoever starts the server acts as the person it was started for."""
 
 import hmac
+import html
 import http.server
 import json
 import os
@@ -18,20 +19,28 @@ import subprocess
 import sys
 import urllib.parse
 
-from .base import KIT, fail, people
+from .base import DEMOTIONS, KIT, fail, people
 from .deskfields import DeskRefusal, desk_checked, desk_fields
-from .deskstate import desk_state, is_folder
+from .deskstate import desk_detail, desk_state, is_folder
 from .desktools import (
     cmd_harness,
     desk_harness,
     desk_local,
+    desk_record_use,
     tool_argv,
     tool_change_argv,
     tool_dropped,
     tool_kept,
 )
 from .levers import levers_html, state
-from .terminal import PROTOCOLS, desk_complete, desk_connections, desk_prompt, desk_proposal, place_refusal
+from .terminal import (
+    PROTOCOLS,
+    desk_complete_measured,
+    desk_connections,
+    desk_prompt,
+    desk_proposal,
+    place_refusal,
+)
 
 DESK_TOOL = os.path.join(KIT, "bdlc.py")
 DESK_PAGES = os.path.join(KIT, "desk")
@@ -235,6 +244,60 @@ DESK_ACTIONS = {
         "Take a tool out of the register",
         tool_dropped,
     ),
+    "promote": (
+        {"seat": ("id", True), "category": ("id", True)},
+        lambda f, me: ["promote", f"--seat={f['seat']}", f"--category={f['category']}", f"--approver={me}"],
+        False,
+        "Record your approval to move a seat up one level, which takes effect once everyone who must approve has",
+    ),
+    "demote": (
+        {"seat": ("id", True), "category": _I, "trigger": (tuple(DEMOTIONS), True)},
+        lambda f, me: [
+            "demote",
+            f"--seat={f['seat']}",
+            *_opt(f, "category"),
+            f"--trigger={f['trigger']}",
+            f"--by={me}",
+        ],
+        False,
+        "Move a seat down, for a reason the kit lists, and record it",
+    ),
+    "waive": (
+        {"outside_person": ("name", True), "reason": ("line", True)},
+        lambda f, me: ["waive-second-approval", f"--by={me}", *_opt(f, "outside_person", "reason")],
+        False,
+        "For a business with one person: record that the second approval is waived, and who is told of each promotion",
+    ),
+    "lesson_accept": (
+        {"id": ("ref", True), "role": _I},
+        lambda f, me: ["lessons", "accept", f"--id={f['id']}", f"--by={me}", *_opt(f, "role")],
+        False,
+        "Accept a proposed lesson into a role's guidance",
+    ),
+    "lesson_decline": (
+        {"id": ("ref", True)},
+        lambda f, me: ["lessons", "decline", f"--id={f['id']}", f"--by={me}"],
+        False,
+        "Decline a proposed lesson",
+    ),
+    "done": (
+        {"id": ("ref", True), "outcome": (("ok", "failed"), True), "note": _L},
+        lambda f, me: [
+            "done",
+            f"--id={f['id']}",
+            f"--outcome={f['outcome']}",
+            f"--by={me}",
+            *_opt(f, "note"),
+        ],
+        False,
+        "Record that an allowed action was carried out, or that it failed",
+    ),
+    "attest": (
+        {"what": ("id", True), "note": _L},
+        lambda f, me: ["attest", f["what"], f"--by={me}", *_opt(f, "note")],
+        False,
+        "Attest, under your name, to something no tool can test",
+    ),
     "needle": (
         {"show": (("yes", "no"), False), "joked": ("flag", False)},
         None,
@@ -289,15 +352,24 @@ def desk_act(d, me, body, preview=False):
         )
     f = desk_fields(spec, body.get("fields") or {})
     if build is None:
-        return {"ok": True, "command": None, "says": says} if preview else desk_local(d, action, f)
+        return {"ok": True, "command": None, "says": says} if preview else desk_local(d, action, f, me)
     argv = build(f, me)
     shown = shlex.join(["python3", "kit/bdlc.py", argv[0], DESK_TYPED.get(d, d), *argv[1:]])
     if preview:
-        return {"ok": True, "command": shown, "says": says, "action": action, "fields": f}
+        return {
+            "ok": True,
+            "command": shown,
+            "says": says,
+            "action": action,
+            "fields": f,
+            "detail": desk_detail(d, action, f, me),
+        }
     code, out = run_kit(d, argv)
     if code == 0 and after:  # the folder has it; now what this machine keeps beside it
         out += "".join("\n" + x for x in [after[0](d, f)] if x)
-    return {"ok": code == 0, "code": code, "command": shown, "output": out}
+    # A promotion that still waits for another person's approval has recorded this person's, and says so.
+    waits = action == "promote" and code == 2 and "Approval recorded" in out
+    return {"ok": code == 0 or waits, "code": code, "command": shown, "output": out}
 
 
 def desk_chat(d, me, body):
@@ -342,13 +414,16 @@ def desk_chat(d, me, body):
         f"$ bdlc.py {' '.join(argv)}\n{run_kit(d, argv)[1]}"
         for argv in (["conformance"], ["validate"], ["brief", f"--person={me}"])
     )
-    ok, text = desk_complete(
+    ok, text, usage = desk_complete_measured(
         conn, model, [{"role": "system", "content": desk_prompt(me, offered, seen)}, *turns]
     )
     if not ok:
         raise DeskRefusal(text)
+    unrecorded = desk_record_use(d, me, label, model, usage, "desk-assistant")
     reply, proposal, fault = desk_proposal(text)
     out = {"ok": True, "reply": reply, "sent_to": label, "model": model}
+    if unrecorded:
+        out["use_unrecorded"] = unrecorded
     if proposal:
         try:
             out["proposal"] = desk_act(d, me, {**proposal, "origin": "assistant"}, preview=True)
@@ -383,6 +458,16 @@ class DeskDoor(http.server.BaseHTTPRequestHandler):
     def refuse(self, code, why):
         self.answer(code, {"ok": False, "why": why})
 
+    def lost(self, code, why, asked=""):
+        """A page of the desk's own for a person who typed an address, with a way back to the desk. The
+        way back carries the token only for someone who already holds it."""
+        link = "/?t=" + urllib.parse.quote(asked) if self.holds(asked) else "/"
+        page = (
+            f"<!doctype html><meta charset=utf-8><title>AI-BDLC Desk</title><h1>AI-BDLC Desk</h1>"
+            f'<p>{html.escape(why)}</p><p><a href="{html.escape(link)}">Go back to the desk</a></p>'
+        )
+        self.answer(code, page.encode(), "text/html; charset=utf-8")
+
     def named_right(self):
         """A request that arrives under any name but this machine's own is refused."""
         host, port_ = self.headers.get("Host") or "", self.server.server_address[1]
@@ -413,10 +498,12 @@ class DeskDoor(http.server.BaseHTTPRequestHandler):
                 return self.answer(200, {"ok": True, **desk_harness(self.d, seat)})
             except DeskRefusal as e:
                 return self.answer(200, {"ok": False, "why": str(e)})
-        if url.path not in ("/", "/levers"):
+        if url.path.startswith("/api/"):
             return self.refuse(404, "There is nothing at that address.")
+        if url.path not in ("/", "/levers"):
+            return self.lost(404, "There is nothing at that address.", asked)
         if not self.holds(asked):
-            return self.refuse(
+            return self.lost(
                 403,
                 "Open the address the desk printed when it started. It ends with a token this page needs.",
             )
