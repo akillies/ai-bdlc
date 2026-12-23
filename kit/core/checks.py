@@ -6,7 +6,7 @@ import os
 import re
 import sys
 
-from .base import SPEC_VERSION, load, looser, people, policy, seat_path, unread
+from .base import FORBIDDEN_KINDS, SPEC_VERSION, load, looser, people, policy, seat_path, unread
 from .extend import MARK_NAMES, core, each, lacking
 from .gate import reach_of
 from .ranking import WEIGHTS, confirmations, confirmed, known
@@ -15,6 +15,7 @@ from .rights import FILE as RIGHTS_FILE
 from .rights import check_rights
 from .schemas import validate_file
 from .signing import check_signing
+from .zones import plain_name, tool_names
 
 
 def cmd_validate(a):
@@ -23,13 +24,42 @@ def cmd_validate(a):
         print("  " + e)
     if errs:
         print(f"{len(errs)} problem(s)")
-    else:
+    for note in notices(a.dir):
+        print("  notice: " + note)
+    if not errs:
         n = waiting_fields(a.dir)
         print(
             "valid"
             + (f". {n} item(s) still wait for a person to fill in or approve: run `conformance`" if n else "")
         )
     sys.exit(1 if errs else 0)
+
+
+def notices(d):
+    """What a person should know and need not correct: each `may_never` entry no machine can test. The gate
+    refuses a request whose action, kind or tool matches an entry, compared by `plain_name`. An entry that
+    names no action of the seat's catalogue, no kind and no tool is shown to the seat and nothing more."""
+    out = []
+    for p in files(d, "seats"):
+        try:
+            s = load(p)
+            sid = s["id"]
+            path = os.path.join(d, "actions", sid + ".json")
+            actions = load(path).get("actions", []) if os.path.exists(path) else []
+            names = {plain_name(k) for k in FORBIDDEN_KINDS}
+            for x in actions:
+                names |= {plain_name(v) for v in (x.get("name"), x.get("kind")) if isinstance(v, str)}
+                names |= {plain_name(t) for t in tool_names(x.get("tool"))}
+            for e in s.get("may_never") or []:
+                if isinstance(e, str) and plain_name(e) not in names:
+                    out.append(
+                        f"{os.path.basename(p)}: may_never '{e}' names no action in actions/{sid}.json, no kind "
+                        "and no tool. It is shown to the seat and is not tested by the gate. Use an action's "
+                        "name, a kind or a tool's name for a refusal the gate enforces"
+                    )
+        except (ValueError, KeyError, TypeError, AttributeError, OSError):
+            continue  # a file not in its own form is reported by `validate` itself
+    return out
 
 
 def waiting_fields(d):

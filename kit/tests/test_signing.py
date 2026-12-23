@@ -23,7 +23,7 @@ sys.path.insert(0, KIT)
 import core as bdlc  # noqa: E402
 
 MCP = os.path.join(KIT, "bdlc_mcp.py")
-REQ = dict(reach="internal", stakes=2, summary="post ledger note", action_hash="h1")
+REQ = dict(reach="internal", stakes=2, summary="post ledger note", action_hash="h1", moves_money=False)
 
 
 @unittest.skipUnless(shutil.which("ssh-keygen"), "ssh-keygen is not on this machine")

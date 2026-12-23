@@ -80,14 +80,18 @@
               "proposal",
               "commitment"
             ],
-            "description": "What kind of answer the action gives a party outside the business: something to know, something offered, or something the business is bound by. Reserved: recorded with the request, and read by no rule yet."
+            "description": "What kind of answer the action gives a party outside the business: something to know, something offered, or something the business is bound by. The gate answers a commitment as it answers the kind `commitment`: a person does this."
           },
           "subject_effect": {
             "enum": [
               "none",
               "about_a_person"
             ],
-            "description": "Whether the action decides something about a person. Reserved: recorded with the request, and read by no rule yet."
+            "description": "Whether the action decides something about a person. The gate holds an action about a person at stakes 7 or more, so a person leads it."
+          },
+          "moves_money": {
+            "type": "boolean",
+            "description": "Set to false for an action that moves no money. In a category the seat's file marks as money, the gate sends every other action to a person, whatever the seat's level."
           }
         }
       }

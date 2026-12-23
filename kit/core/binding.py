@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sys
 
 from .base import clean, fail, load, person, policy, seat_path
@@ -16,6 +17,7 @@ from .gate import HOOKED, cmd_gate, released
 from .record import append, pending, read_record, same_request
 from .schemas import validate_file
 from .screen import carries_a_secret, names_someone
+from .zones import WRITE_TOOLS
 
 
 def cmd_act(a):
@@ -87,9 +89,18 @@ def cmd_act(a):
             "tokens",
             "standing",
             "subject_effect",
+            "moves_money",
         )
         if k in entry
     }
+    try:  # the paths come from the arguments and the tool the catalogue names, so both routes agree
+        paths, writes = touched(entry.get("tool"), args if isinstance(args, dict) else {})
+    except ValueError as e:
+        refuse(str(e))
+    if paths:
+        req["paths"] = paths
+    if writes:
+        req["writes"] = writes
     req.update(
         seat=a.seat,
         action=entry["name"],
@@ -99,6 +110,78 @@ def cmd_act(a):
     )
     a.request = json.dumps(as_first_asked(d, req, tool is not None))
     cmd_gate(a)
+
+
+# An argument whose name suggests a location. A call may name several (move, copy, upload) and nest them
+# (a list of edits, each with its file), so every one is found, at any depth.
+LOCATION = re.compile(r"path|file|dir|folder|dest|target|source|location", re.IGNORECASE)
+PUNCTUATION = set("<>|&;()")
+
+
+def named_paths(value, located=False, out=None):
+    """Every text value found under an argument whose name suggests a location, at any depth. A number
+    given where a location belongs is refused, since a location is text."""
+    out = [] if out is None else out
+    if isinstance(value, dict):
+        for k, v in value.items():
+            named_paths(v, located or bool(LOCATION.search(str(k))), out)
+    elif isinstance(value, list):
+        for v in value:
+            named_paths(v, located, out)
+    elif located and isinstance(value, str):
+        if value:
+            out.append(value)
+    elif located and isinstance(value, (int, float)) and not isinstance(value, bool):
+        raise ValueError("a location in the tool's input is a number. A path is given as text")
+    return out
+
+
+def command_paths(command):
+    """The paths plainly present in a command string: a word with a slash in it, one that begins with
+    `~`, `.` or `..` alone, the value of an `--option=value` that is such a word, and the target of a
+    `>` or `>>` redirection, which is written. A command that cannot be split into words is refused."""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    try:
+        words = list(lex)
+    except ValueError:
+        raise ValueError("the command could not be split into words. Check its quotation marks") from None
+    paths, writes, redirect = [], [], None
+    for w in words:
+        if w and set(w) <= PUNCTUATION:
+            redirect = w if ">" in w else None
+            continue
+        if redirect and "&" in redirect and w.isdigit():  # 2>&1 joins two outputs and names no file
+            redirect = None
+            continue
+        for x in ([w.split("=", 1)[1]] if w.startswith("-") and "=" in w else []) + [w]:
+            if redirect or "/" in x or x.startswith("~") or x in (".", ".."):
+                paths.append(x)
+                if redirect:
+                    writes.append(x)
+                break
+        redirect = None
+    return paths, writes
+
+
+def touched(tool, args):
+    """The paths a tool call names and those it writes, from its input. The paths are every value under
+    an argument whose name suggests a location, at any depth, and those plainly present in a `command`.
+    A built-in tool that writes files writes every path it names. Another tool writes only what its
+    command redirects to: the kit cannot tell what a connector does with a name, so its paths are
+    checked against what is closed and no more. Raises ValueError for input that cannot be read."""
+    if not isinstance(args, dict):
+        return [], []
+    paths = named_paths(args)
+    writes = list(paths) if tool in WRITE_TOOLS else []
+    command = args.get("command")
+    if command is not None and not isinstance(command, str):
+        raise ValueError("the command in the tool's input is not text")
+    if command:
+        more, written = command_paths(command)
+        paths += more
+        writes += written
+    return paths, writes
 
 
 def catalogue(d, seat):

@@ -355,8 +355,10 @@ class Flow(Base):
         self.promote()
         self.assertEqual(self.level(), 2)
 
-        # 9. Senior: internal reversible work proceeds; anything external still waits.
-        self.assertEqual(self.gate(reach="internal", stakes=2)[0], 0)
+        # 9. Senior: internal reversible work proceeds; anything external still waits. The category is
+        # marked as money, so only an action marked as moving no money proceeds alone.
+        self.assertEqual(self.gate(reach="internal", stakes=2)[1]["decision"], "needs_approval")
+        self.assertEqual(self.gate(reach="internal", stakes=2, moves_money=False)[0], 0)
         self.assertEqual(
             self.gate(reach="one_client", correctable=True, stakes=2)[1]["decision"], "needs_approval"
         )
@@ -378,7 +380,7 @@ class Flow(Base):
         self.evaluate()
         self.promote()
         self.assertEqual(self.level(), 3)
-        self.assertEqual(self.gate(reach="one_client", correctable=True, stakes=2)[0], 0)
+        self.assertEqual(self.gate(reach="one_client", correctable=True, stakes=2, moves_money=False)[0], 0)
         self.assertEqual(self.gate(reach="many_clients", stakes=2)[1]["decision"], "needs_approval")
         self.assertEqual(
             self.gate(reach="one_client", correctable=True, stakes=2, in_coverage=False)[1]["decision"],

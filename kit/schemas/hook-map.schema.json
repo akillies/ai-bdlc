@@ -92,6 +92,9 @@
           "tokens": {
             "type": "integer",
             "minimum": 0
+          },
+          "moves_money": {
+            "type": "boolean"
           }
         }
       }

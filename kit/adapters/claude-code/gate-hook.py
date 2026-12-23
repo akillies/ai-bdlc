@@ -16,6 +16,10 @@ request and the call.
 Started with `--done ok` or `--done failed`, as a post-tool hook, it records
 what became of a call the gate allowed and blocks nothing.
 
+Before any rule, every path the call names is found, at any depth of its input
+and in a command string, and refused when it is inside a closed location of
+BOUNDARIES.json or, for a write, outside the seat's workspace.
+
 The hook governs what the seat does through its tools. A harness that also gives
 the seat an ungoverned route to the file system is outside what the hook can do.
 """
@@ -26,7 +30,6 @@ import os
 import re
 import subprocess
 import sys
-import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.join(HERE, "..", "..", "bdlc.py")
@@ -48,6 +51,7 @@ RULE_KEYS = {
     "data_beyond_need",
     "data_class",
     "tokens",
+    "moves_money",
 }
 PASS_ON = (
     "category",
@@ -60,37 +64,50 @@ PASS_ON = (
     "data_beyond_need",
     "data_class",
     "tokens",
+    "moves_money",
 )
 
 
-def inside(path, root, fold=False):
-    """True when the fully resolved path sits inside the resolved root. With fold,
-    compare without regard to case or Unicode form, for file systems that ignore them."""
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+
+
+def inside(path, root):
+    """True when the fully resolved path sits inside the resolved root."""
     path, root = os.path.realpath(path), os.path.realpath(root)
-    if fold:
-        path, root = (unicodedata.normalize("NFC", x).casefold() for x in (path, root))
     return path == root or path.startswith(root + os.sep)
-
-
-# An argument whose name suggests a location. A call may name several (move, copy, upload), and the
-# seat chooses their order, so every one is checked against closed zones and against a rule's prefix.
-LOCATION = re.compile(r"path|file|dir|folder|dest|target|source|location", re.IGNORECASE)
 
 
 def bad_text(text, limit):
     return len(text.encode()) > limit or any(not c.isprintable() for c in text)
 
 
+def touched(tool, tin):
+    """The paths the call names and those it writes, as the kit derives them for the gate. Raises
+    ValueError for input that cannot be read."""
+    from core.binding import touched as derive
+
+    return derive(tool, tin)
+
+
 def decide(payload, folder, seat, rules):
+    if not isinstance(payload, dict):
+        return (
+            2,
+            "the hook was given something other than a tool call. "
+            "It expects a JSON object with tool_name and tool_input.",
+        )
     tool, tin = payload.get("tool_name", ""), payload.get("tool_input") or {}
     if not isinstance(tool, str) or not isinstance(tin, dict):
-        return 2, "malformed payload"
-    paths = [v for k, v in tin.items() if LOCATION.search(k)]
+        return 2, "malformed payload: tool_name must be text and tool_input an object."
     command = tin.get("command", "")
-    if any(not isinstance(v, str) for v in paths) or not isinstance(command, str):
+    try:
+        paths, writes = touched(tool, tin)
+    except ValueError as e:
+        return 2, f"{e}."
+    if not isinstance(command, str):
         return 2, "malformed path or command"
     raw = paths[0] if paths else ""
-    if bad_text(raw, 1024) or bad_text(command, 4096):
+    if bad_text(command, 4096) or any(bad_text(x, 1024) for x in paths):
         return 2, "the path or command is too long or contains control characters"
     for r in rules:
         if not isinstance(r, dict) or set(r) - RULE_KEYS or "tool" not in r:
@@ -98,27 +115,25 @@ def decide(payload, folder, seat, rules):
     with open(os.path.join(folder, "seats", seat + ".json")) as f:
         if json.load(f).get("stopped"):
             return 2, "this seat is stopped."
+    from core.zones import out_of_bounds
+
+    # Every path the call names, at any depth and in its command, against what the boundaries close and
+    # the seat's workspace. This holds for a rule that skips the gate as much as for one that asks it.
+    refused = out_of_bounds(folder, seat, {"paths": paths, "writes": writes})
+    if refused:
+        return 2, refused + "."
 
     def absolute(x):
-        return os.path.join(folder, x) if x and not os.path.isabs(x) else x
+        return os.path.join(folder, os.path.expanduser(x)) if x and not os.path.isabs(x) else x
 
-    with open(os.path.join(folder, "BOUNDARIES.json")) as f:
-        closed = json.load(f).get("closed", [])
-    for x in paths:  # every path the call names is checked, whatever its argument is called
-        if bad_text(x, 1024):
-            return 2, "a path is too long or contains control characters"
-        if x and any(
-            inside(absolute(x), z if os.path.isabs(z) else os.path.join(folder, z), fold=True) for z in closed
-        ):
-            return 2, "that location is closed to every seat."
     for r in rules:
         if not matches(r, tool, tin, command, [absolute(x) for x in paths], folder):
             continue
         if "action" in r:
-            return ask_bound(r, folder, seat, tool, tin)
+            return ask_bound(r, folder, seat, tool, tin, paths, writes)
         if r.get("skip"):
             return 0, ""
-        return ask_gate(r, folder, seat, tool, tin, raw or command)
+        return ask_gate(r, folder, seat, tool, tin, raw or command, paths, writes)
     return 2, f"no rule covers this use of '{tool}' for this seat."
 
 
@@ -142,7 +157,7 @@ def matches(r, tool, tin, command, targets, folder):
     return True
 
 
-def ask_gate(r, folder, seat, tool, tin, subject):
+def ask_gate(r, folder, seat, tool, tin, subject, paths=(), writes=()):
     """Put the call to the gate, with the risk figures a person wrote into the rule."""
     req = {k: r[k] for k in PASS_ON if k in r}
     # The approval a person gives is for this content and no other.
@@ -160,6 +175,10 @@ def ask_gate(r, folder, seat, tool, tin, subject):
         action_hash=digest,
         detail="".join(c if c.isprintable() else " " for c in shown),
     )
+    if paths:
+        req["paths"] = list(paths)
+    if writes:
+        req["writes"] = list(writes)
     p = subprocess.run(
         [sys.executable, KIT, "gate", folder, "--request", json.dumps(req)],
         capture_output=True,
@@ -172,12 +191,31 @@ def ask_gate(r, folder, seat, tool, tin, subject):
         shadow = json.loads(p.stdout).get("decision") == "shadow"
     except ValueError:
         shadow = False
-    if shadow and r.get("path_prefix", "").startswith("workspace/"):
+    if shadow and draft(folder, seat, req):
         return 0, ""  # an Observer may write shadow output to its own workspace, and nowhere else
-    return 2, "this action may not proceed now.\n" + p.stdout
+    return 2, refusal(p.stdout)
 
 
-def ask_bound(r, folder, seat, tool, tin):
+def draft(folder, seat, req):
+    """Whether the call writes only inside the seat's own workspace, with a built-in file tool: the
+    shadow output a seat at Level 0 produces. The gate applies the same test."""
+    from core.zones import drafting
+
+    return drafting(folder, seat, req)
+
+
+def refusal(out):
+    """The gate's answer as the seat is shown it, with what to run where the anchor is not started."""
+    text = "this action may not proceed now.\n" + out
+    if "anchor file is missing" in out:
+        text += (
+            "\nThe anchor named by BDLC_ANCHOR does not exist yet. A listed person starts it with "
+            "`bdlc.py anchor <folder> --by NAME`, run with the same BDLC_ANCHOR."
+        )
+    return text
+
+
+def ask_bound(r, folder, seat, tool, tin, paths=(), writes=()):
     """Put the call to the gate as the catalogue action the rule names. The catalogue supplies the
     risk figures and `act` builds the request, so the request is the one the seat's own
     `request_action` makes for the same arguments. Nothing here is taken from the caller but the
@@ -217,21 +255,35 @@ def ask_bound(r, folder, seat, tool, tin):
         allowed = False
     if p.returncode == 0 and allowed:
         return 0, ""
-    # A Level 0 answer of `shadow` is a refusal here: a bound tool acts outside the workspace.
-    return 2, "this action may not proceed now.\n" + p.stdout
+    try:
+        shadow = json.loads(p.stdout).get("decision") == "shadow"
+    except ValueError:
+        shadow = False
+    req = {"action": r["action"], "paths": list(paths), "writes": list(writes)}
+    if shadow and draft(folder, seat, req):
+        return 0, ""  # a draft in the seat's own workspace is what Level 0 produces
+    # Any other Level 0 answer of `shadow` is a refusal here: the tool would act outside the workspace.
+    return 2, refusal(p.stdout)
 
 
 def report(payload, folder, seat, rules, outcome):
     """After a call: record what became of it against the gate entry that allowed it. A call a rule
     lets through without the gate has no entry, and nothing is recorded for it."""
+    if not isinstance(payload, dict):
+        return 1, "the hook was given something other than a tool call"
     tool, tin = payload.get("tool_name", ""), payload.get("tool_input") or {}
     if not isinstance(tool, str) or not isinstance(tin, dict):
         return 1, "malformed payload"
-    paths = [v for k, v in tin.items() if LOCATION.search(k)]
     command = tin.get("command", "")
-    if any(not isinstance(v, str) for v in paths) or not isinstance(command, str):
+    try:
+        paths, _ = touched(tool, tin)
+    except ValueError as e:
+        return 1, str(e)
+    if not isinstance(command, str):
         return 1, "malformed path or command"
-    targets = [os.path.join(folder, x) if x and not os.path.isabs(x) else x for x in paths]
+    targets = [
+        os.path.join(folder, os.path.expanduser(x)) if x and not os.path.isabs(x) else x for x in paths
+    ]
     rule = next((r for r in rules if matches(r, tool, tin, command, targets, folder)), None)
     if rule is None or (rule.get("skip") and "action" not in rule):
         return 0, ""
@@ -249,7 +301,6 @@ def report(payload, folder, seat, rules, outcome):
 
 def read_map(path):
     """The rules of the hook map, checked against its schema. A map that does not fit is not used."""
-    sys.path.insert(0, os.path.join(HERE, "..", ".."))
     from core.schemas import check
 
     with open(path) as f:
@@ -263,23 +314,43 @@ def read_map(path):
     return found["rules"]
 
 
+class Told(Exception):
+    """A fault in how the hook was started or fed, with what to set or run."""
+
+
 def main():
     # Only the two exact forms make this a post-tool hook. Any other argument refuses the call.
     after = sys.argv[1:] if sys.argv[1:] in (["--done", "ok"], ["--done", "failed"]) else []
     try:
         if sys.argv[1:] and not after:
             raise ValueError("the hook takes no argument, or `--done ok`, or `--done failed`")
-        folder, seat = os.environ["BDLC_DIR"], os.environ["BDLC_SEAT"]
-        if not re.fullmatch(r"[A-Za-z0-9._-]+", seat):
-            raise ValueError("seat")
+        folder, seat = os.environ.get("BDLC_DIR", ""), os.environ.get("BDLC_SEAT", "")
+        if not folder or not os.path.isdir(folder):
+            raise Told("BDLC_DIR is not set to a business folder. Set it to the folder's full path.")
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", seat) or not os.path.exists(
+            os.path.join(folder, "seats", seat + ".json")
+        ):
+            raise Told(
+                "BDLC_SEAT is not set to a seat of this folder. Set it to the seat's id, as in seats/<id>.json."
+            )
         map_path = os.environ.get("BDLC_HOOK_MAP") or os.path.join(folder, "hook-map.json")
         if not os.path.exists(map_path):
-            raise FileNotFoundError(f"no hook map at {map_path}")
+            raise Told(
+                f"there is no hook map at {map_path}. Write one with `bdlc.py harness` and set BDLC_HOOK_MAP to it."
+            )
         rules = read_map(map_path)
+        try:
+            payload = json.load(sys.stdin)
+        except ValueError:
+            raise Told(
+                "the hook was given input that is not JSON. It expects the tool call as a JSON object."
+            ) from None
         if after:
-            code, msg = report(json.load(sys.stdin), folder, seat, rules, after[1])
+            code, msg = report(payload, folder, seat, rules, after[1])
         else:
-            code, msg = decide(json.load(sys.stdin), folder, seat, rules)
+            code, msg = decide(payload, folder, seat, rules)
+    except Told as e:
+        code, msg = 2, f"{e} Refused."
     except BaseException as e:  # fail closed: an error must never let a call through
         code, msg = 2, f"hook error ({type(e).__name__}: {str(e)[:200]}). Refused."
     if after:  # a post-tool hook cannot block a call that has already run; it reports and no more

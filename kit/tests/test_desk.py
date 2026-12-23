@@ -619,7 +619,9 @@ class Desk(Base):
         self.assertEqual(servers["accounts"]["command"], "accounts-mcp")
         self.assertEqual(servers["accounts"]["env"], {"ACCOUNTS_TOKEN": "${ACCOUNTS_TOKEN}"})
         hooks = json.loads(got["hooks"])
-        self.assertEqual(hooks["rules"], [{"tool": "mcp__bdlc__.*", "skip": True}])  # no rule, so refused
+        self.assertEqual(hooks["rules"][0], {"tool": "mcp__bdlc__.*", "skip": True})
+        # No rule names a tool of the server, so it is refused. The rest let the seat read its own files.
+        self.assertTrue(all(r.get("skip") and r["tool"] == "Read" for r in hooks["rules"][1:]))
         self.assertIn("mcp__accounts__.*", hooks["note"])
         self.assertEqual(self.ask(f"/api/harness?seat={seat}", token=False)[0], 403)
         self.assertFalse(json.loads(self.ask("/api/harness?seat=nobody")[1])["ok"])

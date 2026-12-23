@@ -31,6 +31,7 @@ from .deskkeys import (
 from .record import append, read_record
 from .signing import signing_required
 from .terminal import desk_complete_measured, desk_connect, desk_connections, desk_models, place_refusal
+from .zones import READ_TOOLS, WRITE_TOOLS, workspace_of
 
 
 def _count(n):
@@ -121,7 +122,23 @@ REPEATED = (
     "data_beyond_need",
     "data_class",
     "tokens",
+    "moves_money",
 )
+
+# The name the seat's own AI-BDLC server has in the MCP configuration `harness` writes. Its tools reach the
+# harness as `mcp__bdlc__<tool>`, and the hook map lets exactly those through.
+SERVER = "bdlc"
+
+# The files a seat's entry file tells it to read first, relative to the business folder.
+ORIENTATION = ("MAP.md", "BOUNDARIES.json", "COMPASS.json", "PRIORITIES.json", "WORKING-KNOWLEDGE.md")
+
+
+def register_cmd(seat, server="<server>"):
+    """The command that enters a server in the register with this seat named, as a person types it."""
+    return (
+        f"`bdlc.py owns <folder> add --kind=system --id=mcp-{server} --name=<title> --owner=<person> "
+        f"--touches=<what it touches> --outside=yes|no --seat={seat} --by=<person>`"
+    )
 
 
 def bound_rules(d, seat, mine):
@@ -146,18 +163,67 @@ def bound_rules(d, seat, mine):
                 "to one of them. Give each tool to one action."
             )
         by_tool[tool] = x["name"]
-        if tool.startswith("mcp__bdlc__") or not any(
+        figures = {k: x[k] for k in REPEATED if k in x}
+        if tool in WRITE_TOOLS:  # a built-in tool that writes files, limited to the seat's workspace
+            where = workspace_of(d, seat).rstrip("/")
+            rules.append({"tool": re.escape(tool), "action": x["name"], "path_prefix": where, **figures})
+            continue
+        if tool in READ_TOOLS:  # reading past the workspace and the orientation files, as the gate says
+            rules.append({"tool": re.escape(tool), "action": x["name"], **figures})
+            continue
+        if tool.startswith(f"mcp__{SERVER}__") or not any(
             tool.startswith(f"mcp__{t['name']}__") and tool != f"mcp__{t['name']}__" for t in mine
         ):
+            server = tool.split("__")[1] if tool.startswith("mcp__") and tool.count("__") >= 2 else "<server>"
             notes.append(
                 f"The action '{x['name']}' names the tool '{tool}', which is not a tool of a server the "
                 "register lets this seat use. No rule was written for it, so the hook refuses it. Enter the "
-                "server in the register with this seat named, or write a rule for a built-in tool by hand, "
-                "with the path or the exact command it is limited to."
+                f"server in the register with this seat named: {register_cmd(seat, server)}. A tool of the "
+                f"server '{server}' is reached only through a register entry whose id is 'mcp-{server}'. A "
+                "rule for another built-in tool is written by hand, with the exact command it is limited to."
             )
             continue
-        rules.append({"tool": re.escape(tool), "action": x["name"], **{k: x[k] for k in REPEATED if k in x}})
+        rules.append({"tool": re.escape(tool), "action": x["name"], **figures})
     return sorted(rules, key=lambda r: r["tool"]), notes
+
+
+def file_rules(d, seat, bound):
+    """The rules for the harness's built-in file tools. Reading is let through inside the seat's workspace,
+    its entry file, the orientation files and its role pack. Writing goes to the gate through the catalogue
+    action that names the tool, inside the workspace only. The hook refuses a closed path before any rule,
+    and the gate refuses a write outside the workspace. Returns the rules and a note for each write tool
+    no action names, which therefore stays refused."""
+    role = next((s["role"] for s in seats(d) if s["id"] == seat), None)
+    readable = [workspace_of(d, seat).rstrip("/"), f"entry/{seat}.md", *ORIENTATION]
+    if role:
+        readable.append(f"roles/{role}.json")
+    tools = "|".join(re.escape(t) for t in READ_TOOLS)
+    rules = [{"tool": tools, "path_prefix": p, "skip": True} for p in readable]
+    named = set(bound.values())
+    missing = [t for t in WRITE_TOOLS if t not in named]
+    notes = []
+    if len(missing) == len(WRITE_TOOLS):
+        notes.append(
+            f"No action in actions/{seat}.json names a built-in tool that writes files ({', '.join(WRITE_TOOLS)}), "
+            "so the seat cannot write in its workspace through them. To let it, give one action the tool, as "
+            f'"tool": "Write" on an action such as a draft, and run `harness` again.'
+        )
+    return rules, notes
+
+
+def misnamed(d, seat):
+    """Register entries that name this seat and are not in the form `mcp-<server>`, so no server is
+    reached through them."""
+    path = os.path.join(d, "REGISTER.json")
+    entries = load(path).get("entries", []) if os.path.exists(path) else []
+    return [
+        x["id"]
+        for x in entries
+        if isinstance(x, dict)
+        and seat in (x.get("seats") or [])
+        and isinstance(x.get("id"), str)
+        and not (x.get("kind") == "system" and x["id"].startswith("mcp-") and len(x["id"]) > 4)
+    ]
 
 
 def desk_harness(d, seat):
@@ -166,17 +232,36 @@ def desk_harness(d, seat):
     catalogue and the register of tools. The desk and the `harness` command both call this."""
     if seat not in {s["id"] for s in seats(d)}:
         raise DeskRefusal(f"There is no seat called '{seat}'.")
-    mine = [t for t in desk_tools(d) if seat in t["seats"]]
+    taken = [t for t in desk_tools(d) if seat in t["seats"] and t["name"] == SERVER]
+    mine = [t for t in desk_tools(d) if seat in t["seats"] and t["name"] != SERVER]
     bound, unbound = bound_rules(d, seat, mine)
-    servers = {
-        "bdlc": {
-            "command": "python3",
-            "args": [os.path.join(KIT, "bdlc_mcp.py"), "--dir", d, "--seat", seat],
-            "env": {"BDLC_ANCHOR": "/path/outside/the/folder/anchor"},
-        }
+    files, unwritten = file_rules(d, seat, {r["action"]: r["tool"] for r in bound})
+    server = {
+        "command": "python3",
+        "args": [os.path.join(KIT, "bdlc_mcp.py"), "--dir", os.path.abspath(d), "--seat", seat],
     }
-    notes = ["Set BDLC_ANCHOR to a file outside the business folder that the seat's account cannot write."]
-    notes += unbound
+    anchor = os.environ.get("BDLC_ANCHOR")
+    notes = []
+    if anchor:
+        server["env"] = {"BDLC_ANCHOR": os.path.abspath(anchor)}
+    else:
+        notes.append(
+            "No anchor is set, so none was written. Set BDLC_ANCHOR to a file outside the business folder "
+            "that the seat's account cannot write, run `anchor` once, and run `harness` again with it set."
+        )
+    servers = {SERVER: server}
+    notes += unbound + unwritten
+    if taken:
+        notes.append(
+            f"The register names a server '{SERVER}' for this seat. That name belongs to the seat's own "
+            "AI-BDLC server, so the entry was left out. Enter the server under another name."
+        )
+    for x in misnamed(d, seat):
+        notes.append(
+            f"The register entry '{x}' names this seat, and its id is not in the form 'mcp-<server>' with the "
+            "kind 'system', so no server is reached through it. Enter the server again as "
+            f"{register_cmd(seat)}."
+        )
     for t in mine:
         if t["command"]:
             servers[t["name"]] = {"command": t["command"][0], "args": t["command"][1:]}
@@ -202,10 +287,13 @@ def desk_harness(d, seat):
         "tool's input as its arguments, and the catalogue supplies category, reach, stakes and the rest. "
         "The figures repeated here are compared with the catalogue at every call, and a difference is "
         "refused. To change one, change the catalogue and write this file again with `harness`. To let the "
-        "seat use a tool, name the tool in a catalogue action. A rule for a built-in tool, a path or one "
-        "channel is written by hand: see kit/adapters/claude-code/hook-map.example.json. Keep this file "
-        "where the seat cannot write.",
-        "rules": [{"tool": "mcp__bdlc__.*", "skip": True}, *bound],
+        "seat use a tool, name the tool in a catalogue action. Reading is let through inside the seat's "
+        "workspace, its entry file, the orientation files and its role pack. A write with a built-in file "
+        "tool goes to the gate as the catalogue action that names the tool, inside the workspace only. "
+        "Before any rule, the hook refuses a path inside a closed location and a write outside the "
+        "workspace. A rule for a shell command or one channel is written by hand: see "
+        "kit/adapters/claude-code/hook-map.example.json. Keep this file where the seat cannot write.",
+        "rules": [{"tool": f"mcp__{SERVER}__.*", "skip": True}, *files, *bound],
     }
     return {
         "seat": seat,

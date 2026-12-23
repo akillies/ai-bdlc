@@ -103,7 +103,7 @@ Most MCP clients take a server as a command and a list of arguments. The usual f
 ```json
 {
   "mcpServers": {
-    "bdlc-grants-seat": {
+    "bdlc": {
       "command": "python3",
       "args": ["/path/to/ai-bdlc/kit/bdlc_mcp.py", "--dir", "/path/to/society", "--seat", "grants-seat"],
       "env": { "BDLC_ANCHOR": "/path/outside/the/folder/anchor" }
@@ -113,6 +113,8 @@ Most MCP clients take a server as a command and a list of arguments. The usual f
 ```
 
 Use absolute paths, because a harness may start the server from any working folder. The name of the outer key and the file it lives in differ between clients, and the client's own documentation states both. `BDLC_ANCHOR` names a file that holds the count and the head of the record. With it set in every place the kit is run, `verify` detects a removal or a rewrite of the record. Start the anchor once with `python3 kit/bdlc.py anchor society --by "Ada Okafor"`.
+
+Name the server `bdlc`. Its tools then reach the harness as `mcp__bdlc__<tool>`, which is exactly what the hook map lets through, so a seat behind the pre-tool hook can still ask; under another name its own calls are refused. `python3 kit/bdlc.py harness society --seat grants-seat --out DIR` writes this file, with the folder as an absolute path and your anchor where `BDLC_ANCHOR` is set, together with the seat's hook map.
 
 Give each seat its own entry, carrying only its own `--seat`. A person who wants to decide from their own assistant uses a second entry with `--person "Chloe Singh"` in place of `--seat`, kept on that person's own machine. Example files for both are in `kit/adapters/mcp/`.
 

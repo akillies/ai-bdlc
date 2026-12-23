@@ -42,10 +42,11 @@ from . import (
     statement,
     stop,
     terminal,
+    zones,
 )
 
 MODULES = (
-    base, extend, schemas, seal, screen, record, rights, packs, export, ranking, gate, binding, approvals,
+    base, extend, schemas, seal, screen, record, rights, packs, export, ranking, zones, gate, binding, approvals,
     documents, roster,
     engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory, statement,
     signing, deskkeys, terminal, deskfields, desktools, deskstate, desk,

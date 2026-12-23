@@ -41,6 +41,7 @@ from .rights import agreement, decider_for, row_for
 from .screen import carries_a_secret, names_someone
 from .seal import TOKEN
 from .signing import unsigned_grant
+from .zones import drafting, never, out_of_bounds, personal_kind
 
 
 def week_tokens(rec, seat):
@@ -100,20 +101,42 @@ def decide(d, req, as_if_stopped=(), hooked=False):
     if over:
         return "deny", [over], "overrun"
     kind = req.get("kind", "normal")
-    if kind in FORBIDDEN_KINDS:
-        return "person_does", [f"no level permits '{kind}' (spec §8)"], None
+    barred = never(d, seat, req)
+    if kind in FORBIDDEN_KINDS or req.get("standing") == "commitment":
+        said = kind if kind in FORBIDDEN_KINDS else "commitment"
+        why = [f"no level permits '{said}' (spec §8)"]
+        if kind not in FORBIDDEN_KINDS:
+            why.append("the action's standing is a commitment, which binds the business")
+        return "person_does", why + ([barred] if barred else []), None
+    if barred:
+        return "deny", [barred], None
     by_stakes, reasons = from_stakes(req, reach, reversible, correctable)
     raised = cautions(d, req)
     if raised and raised[0] == "deny":
         return "deny", reasons + [raised[1]], None
     if level == 0:
         return "shadow", reasons + ["level 0: output is compared, nothing is acted on"], None
-    if level >= 2 and (reach == "internal" and reversible or level == 3 and correctable):
+    draft = drafting(d, seat["id"], req)
+    if draft or level >= 2 and (reach == "internal" and reversible or level == 3 and correctable):
         by_level = "allow"
     else:
         by_level = "needs_approval"
-    reasons.append(f"level {level}: {by_level}")
+    reasons.append(
+        f"level {level}: {by_level}" + (" (a draft written in the seat's own workspace)" if draft else "")
+    )
     decision = max(by_stakes, by_level, key=lambda x: RANK[x])  # spec §8: the more cautious
+    money = seat["categories"][req["category"]].get("money") is True
+    if (
+        money
+        and not draft
+        and req.get("moves_money") is not False
+        and RANK[decision] < RANK["needs_approval"]
+    ):
+        decision = "needs_approval"
+        reasons.append(
+            f"the seat's file marks the category '{req['category']}' as money, and the action is not marked "
+            "as one that moves no money (moves_money: false in the catalogue): it goes to a person"
+        )
     if req.get("in_coverage") is not True and RANK[decision] < RANK["needs_approval"]:
         decision = "needs_approval"
         reasons.append("not shown to be inside evaluation coverage: goes to a person (spec §7)")
@@ -205,10 +228,10 @@ def admit(d, req, as_if_stopped=()):
     cat = seat["categories"].get(req["category"])
     if cat is None:
         return ("deny", ["category is outside the seat's permitted work"], "violation"), None
-    wrong_place = misplaced(d, seat, req)
+    wrong_place = misplaced(d, seat, req) or out_of_bounds(d, seat["id"], req)
     if wrong_place:
         return ("deny", [wrong_place], None), None
-    named = carries_a_secret(req) or names_someone(d, req)
+    named = carries_a_secret(req) or names_someone(d, req) or personal_kind(d, req)
     if named:
         return ("deny", [named], "norecord"), None  # refused before it is written, so nothing to erase
     hour = now() - dt.timedelta(hours=1)
@@ -304,6 +327,9 @@ def from_stakes(req, reach, reversible, correctable):
     if not correctable and (not reversible or reach == "public" or req.get("data_beyond_need")):
         floor = 7
         reasons.append("stakes floor 7: irreversible, public, or data beyond what the task needs")
+    if "subject_effect" in req and req["subject_effect"] != "none":
+        floor = 7  # a decision about a person is led by a person, whether or not it can be corrected
+        reasons.append("stakes floor 7: the action decides something about a person (subject_effect)")
     given = req.get("stakes")
     stated = isinstance(given, int) and not isinstance(given, bool) and 1 <= given <= 10
     stakes = max(floor, given if stated else 10)

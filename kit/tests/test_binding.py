@@ -87,8 +87,10 @@ class Bound(Base):
         made = bdlc.validate_file(self.map, "hook-map", errs)
         self.assertEqual(errs, [])
         self.assertEqual(made["rules"][0], {"tool": "mcp__bdlc__.*", "skip": True})
-        rule = made["rules"][1]
-        self.assertEqual(len(made["rules"]), 2)  # a tool no action names has no rule, so it is refused
+        rule = made["rules"][-1]
+        # A tool no action names has no rule, so it is refused. The rest are for the built-in file tools.
+        self.assertEqual([r for r in made["rules"] if "action" in r], [rule])
+        self.assertTrue(all(r.get("skip") and r["tool"] == "Read" for r in made["rules"][1:-1]))
         self.assertEqual((rule["tool"], rule["action"]), (TOOL, ACTION))
         for k in ("category", "reach", "stakes", "reversible", "correctable", "in_coverage"):
             self.assertEqual(rule[k], entry[k], k)
@@ -117,10 +119,10 @@ class Bound(Base):
         # A tool of a server the register does not let the seat use gets no rule, and a note says so.
         self.catalogue(lambda x: x.update(tool="mcp__payroll__pay"))
         self.assertIn("No rule was written for it", self.write_map().stdout)
-        self.assertEqual(len(bdlc_load(self.map)["rules"]), 1)
+        self.assertEqual([r for r in bdlc_load(self.map)["rules"] if "action" in r], [])
         self.catalogue(lambda x: x.update(tool="Bash"))
         self.write_map()
-        self.assertEqual(len(bdlc_load(self.map)["rules"]), 1)
+        self.assertEqual([r for r in bdlc_load(self.map)["rules"] if "action" in r], [])
         self.assertEqual(self.run_tool("harness", self.d, "--seat", "nobody").returncode, 1)
 
     def test_approved_through_the_request_the_call_is_released_once(self):
@@ -179,7 +181,7 @@ class Bound(Base):
     def test_the_catalogue_supplies_the_figures_and_the_caller_none(self):
         self.junior()
         # A map edited to claim lower stakes than the catalogue is refused outright.
-        self.edit(self.map, lambda m: m["rules"][1].update(stakes=1, reach="internal", reversible=True))
+        self.edit(self.map, lambda m: m["rules"][-1].update(stakes=1, reach="internal", reversible=True))
         refused = self.hook(ARGS)
         self.assertEqual(refused.returncode, 2)
         self.assertIn("disagree", refused.stderr)
@@ -192,12 +194,12 @@ class Bound(Base):
         self.assertEqual((req["stakes"], req["reach"], req["category"]), (5, "one_party", CAT))
         self.assertIs(req["reversible"], False)
         # A rule cannot bind a tool to an action that does not name it, whatever its pattern says.
-        self.edit(self.map, lambda m: m["rules"][1].update(tool="mcp__acct__.*"))
+        self.edit(self.map, lambda m: m["rules"][-1].update(tool="mcp__acct__.*"))
         self.assertEqual(self.hook(ARGS, tool="mcp__acct__wire_money").returncode, 2)
         self.assertIn("catalogue does not", self.hook(ARGS, tool="mcp__acct__wire_money").stderr)
-        self.edit(self.map, lambda m: m["rules"][1].update(skip=True))
+        self.edit(self.map, lambda m: m["rules"][-1].update(skip=True))
         self.assertEqual(self.hook(ARGS).returncode, 2)
-        self.edit(self.map, lambda m: m["rules"][1].update(skip="no"))
+        self.edit(self.map, lambda m: m["rules"][-1].update(skip="no"))
         self.assertIn("schema", self.hook(ARGS).stderr)
         # The seat cannot claim to be the hook through the request it writes.
         self.write_map()
