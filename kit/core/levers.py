@@ -321,6 +321,8 @@ def cmd_hud(a):
     import http.server
 
     d = a.dir
+    if not any(os.path.exists(os.path.join(d, f)) for f in ("bdlc.json", "COMPASS.json")):
+        fail(f"'{a.dir}' is not a business folder. Check the name, or create one with `init`")
 
     class Page(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
@@ -343,8 +345,15 @@ def cmd_hud(a):
         def log_message(self, *args):
             pass
 
+    try:
+        server = http.server.HTTPServer(("127.0.0.1", a.port), Page)
+    except OSError:
+        fail(f"port {a.port} is in use on this machine. Give another with --port")
     print(f"http://127.0.0.1:{a.port}  (Ctrl-C to stop)")
-    http.server.HTTPServer(("127.0.0.1", a.port), Page).serve_forever()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("stopped")
 
 
 def register(cmd):

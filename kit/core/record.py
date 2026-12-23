@@ -204,29 +204,41 @@ def approved_version(d, path, rel, doc):
 def append(d, type_, **fields):
     """Append one entry. Each entry carries the hash of the one before it,
     so an edit or deletion anywhere in the file is detectable (spec §9)."""
+    return append_many(d, type_, [fields])[0]
+
+
+def append_many(d, type_, many):
+    """Append one entry of this type for each set of fields in `many`, reading the record once, so a
+    long list costs no more than the record's length. Each entry is chained to the one before it."""
     if type_ not in record_types():
         fail(
             f"'{type_}' is not a declared kind of record entry. Declare it in "
             "schemas/record-types.json, or in the layer's RECORD_TYPES"
         )
-    taken = set(ENVELOPE) & set(fields)
-    if taken:  # the record sets these itself; a caller's value would be lost without a word
-        raise TypeError(f"a record entry cannot set {', '.join(sorted(taken))}")
-    held = unwritable(d, type_, fields, record_types(seat_text=True))
-    if held:  # the one screen every entry passes, whichever command wrote it
-        fail("nothing is written to the record: " + held)
+    for fields in many:
+        taken = set(ENVELOPE) & set(fields)
+        if taken:  # the record sets these itself; a caller's value would be lost without a word
+            raise TypeError(f"a record entry cannot set {', '.join(sorted(taken))}")
+        held = unwritable(d, type_, fields, record_types(seat_text=True))
+        if held:  # the one screen every entry passes, whichever command wrote it
+            fail("nothing is written to the record: " + held)
     os.makedirs(os.path.dirname(record_path(d)), exist_ok=True)
+    out = []
     with locked(d), opened(record_path(d), os.O_RDWR | os.O_CREAT | os.O_APPEND) as f:
         rec = parse_lines(f)
         held = anchor_gap(rec)
         if held:  # a write must never re-anchor a record that no longer matches its anchor
             fail("nothing is written: " + held + ". A person must look at the record before work goes on")
-        e, line = made(rec, type_, fields)
-        f.write(line)
+        for fields in many:
+            e, line = made(rec, type_, fields)
+            f.write(line)
+            rec.append(e)
+            out.append(e)
         f.flush()
         os.fsync(f.fileno())  # on disk before the anchor moves
-        move_anchor(rec + [e])
-    return e
+        if out:
+            move_anchor(rec)
+    return out
 
 
 def anchor_gap(rec, checking=False):

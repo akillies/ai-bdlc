@@ -87,7 +87,7 @@ def cmd_brief(a):
     rec = read_record(d)
     who = a.person or os.environ.get("BDLC_PERSON") or (list(people(d)) or [None])[0]
     if who not in people(d):
-        fail("give --person with a listed name")
+        fail("give --person with a listed name. Listed: " + (", ".join(people(d)) or "nobody"))
     for_ = acting_for(rec, who)
     mine = sorted((e for e in pending(rec) if e.get("approver") in for_), key=lambda e: e["ts"])
     asks = sorted((e for e in open_asks(rec) if e["to"] in for_), key=lambda e: e["ts"])

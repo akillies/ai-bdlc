@@ -30,7 +30,8 @@
         "properties": {
           "kind": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 120
           },
           "status": {
             "enum": [
@@ -51,14 +52,17 @@
           },
           "description": {
             "type": "string",
+            "maxLength": 2000,
             "description": "What the kind means, in plain words."
           },
           "also_called": {
             "type": "array",
             "description": "Other names the business or its systems use for the same thing.",
+            "maxItems": 50,
             "items": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "maxLength": 120
             }
           },
           "source": {

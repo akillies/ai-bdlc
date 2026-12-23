@@ -10,6 +10,7 @@ from .base import (
     FORBIDDEN_KINDS,
     KIT,
     SPEC_VERSION,
+    clean,
     fail,
     load,
     now,
@@ -213,6 +214,23 @@ def keep_pack(d, pack):
     save(kept.get(pack["pack"], path), pack)
 
 
+PACK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+
+def pack_name_refused(name, what="the pack's name"):
+    """Refuse a pack name a business could not later use or keep. The rule: 1 to 64 characters, letters
+    and digits of the English alphabet, dots, dashes and underscores, starting with a letter or digit,
+    and not the name of a pack shipped with the kit, in any case."""
+    if not isinstance(name, str) or not PACK_NAME.fullmatch(name):
+        fail(
+            f"{what} '{clean(str(name), 60)}' is not allowed. Use 1 to 64 characters: letters a to z and "
+            "digits, with dots, dashes or underscores inside, starting with a letter or digit"
+        )
+    taken = {os.path.basename(x)[:-5].lower() for x in glob.glob(os.path.join(KIT, "domains", "*.json"))}
+    if name.lower() in taken:
+        fail(f"{what} '{name}' is the name of a pack shipped with the kit. Give the pack a name of its own")
+
+
 def load_pack(ref, d=None):
     """A pack is one JSON file: roles, routines, task categories and kinds for one
     layer of a business. Name a pack shipped with the kit, give the path to
@@ -238,6 +256,11 @@ def load_pack(ref, d=None):
     pack = validate_file(path, "pack", errs)
     if errs:
         fail("that pack is not valid:\n  " + "\n  ".join(errs))
+    homes = [os.path.join(KIT, "domains")] + ([os.path.join(d, "packs")] if d else [])
+    if os.path.dirname(os.path.realpath(path)) not in map(
+        os.path.realpath, homes
+    ):  # the kit's own, or kept here
+        pack_name_refused(pack["pack"])
     return pack
 
 
@@ -468,7 +491,7 @@ def apply_pack(d, pack, owner, by):
                 by="pack:" + name,
                 note="added by a pack at Level 0; a registration and not a person's approval",
             )
-        added["categories"] += new
+        added["categories"] += [c for c in new if c not in added["categories"]]
         return sid
 
     for r in pack.get("roles", []):

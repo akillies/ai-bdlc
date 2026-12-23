@@ -9,7 +9,7 @@ from .base import KIT, load
 # so a rule written into a schema is never silently ignored.
 KEYWORDS = {
     "type", "enum", "const", "minLength", "minimum", "maximum", "exclusiveMinimum", "required", "properties",
-    "additionalProperties", "items", "minItems",
+    "additionalProperties", "items", "minItems", "maxItems", "maxLength",
 }  # fmt: skip
 ANNOTATIONS = {"$schema", "$id", "title", "description", "default", "examples"}
 
@@ -36,8 +36,8 @@ def check(obj, schema, path, errs):
         errs.append(f"{path}: {obj!r} is not one of {schema['enum']}")
     if "const" in schema and obj != schema["const"]:
         errs.append(f"{path}: must be {schema['const']!r}")
-    if isinstance(obj, str) and len(obj) < schema.get("minLength", 0):
-        errs.append(f"{path}: must not be empty")
+    if isinstance(obj, str):
+        check_string(obj, schema, path, errs)
     if isinstance(obj, (int, float)) and not isinstance(obj, bool):
         check_number(obj, schema, path, errs)
     if isinstance(obj, dict):
@@ -55,8 +55,17 @@ def check(obj, schema, path, errs):
     if isinstance(obj, list):
         if len(obj) < schema.get("minItems", 0):
             errs.append(f"{path}: needs at least {schema['minItems']}")
+        if len(obj) > schema.get("maxItems", len(obj)):
+            errs.append(f"{path}: has more than {schema['maxItems']}")
         for i, v in enumerate(obj if "items" in schema else []):
             check(v, schema["items"], f"{path}[{i}]", errs)
+
+
+def check_string(obj, schema, path, errs):
+    if len(obj) < schema.get("minLength", 0):
+        errs.append(f"{path}: must not be empty")
+    if len(obj) > schema.get("maxLength", len(obj)):
+        errs.append(f"{path}: is longer than {schema['maxLength']} characters")
 
 
 def check_number(obj, schema, path, errs):

@@ -8,7 +8,7 @@ import os
 import re
 
 from .base import KIT, fail, load, person, save, seats
-from .packs import apply_pack, keep_pack, load_pack, shipped
+from .packs import apply_pack, keep_pack, load_pack, pack_name_refused, shipped
 from .record import append, read_record
 from .schemas import check
 
@@ -38,20 +38,47 @@ def names_here(d, rm):
 
 def without_names(obj, names, count):
     """The same structure with each of the names taken out of its text."""
+    return name_scrubbed(obj, patterns(names), count)
+
+
+def name_scrubbed(obj, pats, count):
     if isinstance(obj, dict):
-        return {k: without_names(v, names, count) for k, v in obj.items()}
+        return {k: name_scrubbed(v, pats, count) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [without_names(v, names, count) for v in obj]
+        return [name_scrubbed(v, pats, count) for v in obj]
     if isinstance(obj, str):
-        for n in names:
-            obj, found = named(n).subn("[name removed]", obj)
+        for pat in pats:
+            obj, found = pat.subn("[name removed]", obj)
             count["names"] += found
     return obj
 
 
 def named(name):
-    """A name where it stands as a word of its own."""
-    return re.compile(r"(?<!\w)" + re.escape(name) + r"(?!\w)")
+    """A whole name where it stands as a word of its own, in any case and across any run of spaces. A
+    person called Art is found in 'Art says' and 'art says' and not in 'article'."""
+    words = (re.escape(w) for w in name.split())
+    return re.compile(r"(?<!\w)" + r"\s+".join(words) + r"(?!\w)", re.IGNORECASE)
+
+
+def part_of(name):
+    """The first and last names of a listed person, and any other capitalised word of the name, each
+    as a word of its own, in the form it was written and in capitals: 'Dana says' and 'DANA says' are
+    found and 'dana' in lower case is left, which is how identifiers and everyday words are written.
+    Words under three characters, and words written in lower case in the name ('van'), are left."""
+    out = []
+    for w in name.split():
+        w = w.strip(".,;:()'\"")
+        if len(w) >= 3 and w[:1].isupper() and w not in out:
+            out += [w] + ([w.upper()] if w.upper() != w else [])
+    return [re.compile(r"(?<!\w)" + re.escape(w) + r"(?!\w)") for w in out]
+
+
+def patterns(names):
+    """What to look for, longest first: each whole name, then the words of the names that have more
+    than one."""
+    whole = [named(n) for n in names]
+    parts = [pat for n in names if len(n.split()) > 1 for pat in part_of(n)]
+    return whole + parts
 
 
 def carried_roles(d, chosen, categories, carried, left):
@@ -238,10 +265,7 @@ def cmd_pack_export(a):
     person(d, a.by, "export a pack")
     if not a.out or not a.name:
         fail("give --out, the file to write, and --name, the name of the pack")
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", a.name):
-        fail("--name is a short name in letters, digits, dots, dashes or underscores")
-    if shipped(a.name):
-        fail(f"'{a.name}' is the name of a pack shipped with the kit. Give the pack a name of its own")
+    pack_name_refused(a.name, "--name")
     out = os.path.realpath(a.out)
     if os.path.exists(out):
         fail(f"{a.out} already exists. Give the name of a file that does not")
@@ -250,7 +274,8 @@ def cmd_pack_export(a):
     pack, names, carried, left = export_pack(d, a.name, a.role, a.category)
     if not pack["roles"]:
         fail("nothing to export: no role with a role pack was chosen")
-    found = [n for n in names if named(n).search(json.dumps(pack, ensure_ascii=False))]
+    text = json.dumps(pack, ensure_ascii=False)
+    found = [n for n in names if any(p.search(text) for p in patterns([n]))]
     errs = []
     check(pack, load(os.path.join(KIT, "schemas", "pack.schema.json")), os.path.basename(out), errs)
     if found or errs:  # nothing is written unless the pack is free of names and can be loaded
@@ -262,7 +287,10 @@ def cmd_pack_export(a):
                 else "the pack would not be valid:\n  " + "\n  ".join(errs)
             )
         )
-    save(out, pack)
+    try:
+        save(out, pack)
+    except OSError as err:
+        fail(f"{a.out} could not be written: {err.strerror or err}. Give a file in a folder you may write to")
     e = append(d, "pack_exported", pack=a.name, by=a.by, carried={k: v for k, v in carried.items() if v})
     said = left.pop("names", 0)
     print(f"{e['id']}: wrote the pack '{a.name}' to {a.out}.")

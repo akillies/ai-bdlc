@@ -10,7 +10,9 @@ import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_bdlc import CAT, OWNER, SEAT, Base, bdlc_load  # noqa: E402
+from test_bdlc import CAT, KIT, OWNER, SEAT, Base, bdlc_load  # noqa: E402
+
+sys.path.insert(0, KIT)
 
 ROLE = "finance"
 THEIRS = "Cy Lund"  # the person who answers for the second business
@@ -398,3 +400,105 @@ class KnownByName(TwoBusinesses):
             "validate", self.d, ok=1
         )  # the rights now wait for a signature, and nothing else is wrong
         self.assertEqual(self.run_tool("validate", self.d).stdout.count("\n"), 2)
+
+
+class Qa(TwoBusinesses):
+    def test_the_name_scrub_ignores_case_and_finds_first_names_and_possessives(self):
+        self.start()
+        self.learn()
+        role = bdlc_load(os.path.join(self.d, "roles", ROLE + ".json"))
+        routine = next(r for r in role["routines"] if r["category"] == CAT)
+        routine["playbook"] = (
+            "ada rowe signs it. ADA ROWE checks it. Ada Rowe's note. Ada's rule. ADA reviews. "
+            "Rowe: ask first. Ada\nRowe\u2019s view. A Radar reading of the Adage."
+        )
+        self.put(self.d, f"role:{ROLE}", role, OWNER)
+        self.export()
+        with open(self.pack) as f:
+            text = f.read()
+        self.assertNotRegex(text, r"(?i)\bada\b")
+        self.assertNotRegex(text, r"(?i)\browe\b")
+        self.assertIn("[name removed]'s note", text)
+        self.assertIn("A Radar reading of the Adage", text)  # a name inside an ordinary word is left
+
+    def test_a_name_that_is_a_substring_of_an_ordinary_word_does_not_mangle_it(self):
+        from core.export import patterns, without_names
+
+        count = {"names": 0}
+        got = without_names(
+            {"a": ["Art says the article is about art.", "Part of the Artisan's cart"], "n": 3},
+            ["Art"],
+            count,
+        )
+        self.assertEqual(got["a"][0], "[name removed] says the article is about [name removed].")
+        self.assertEqual(got["a"][1], "Part of the Artisan's cart")
+        self.assertEqual(got["n"], 3)
+        self.assertEqual(count["names"], 2)
+        found = without_names("Art Lee and art lee, Lee's desk, ART LEE, Leeds", ["Art Lee"], {"names": 0})
+        self.assertEqual(
+            found, "[name removed] and [name removed], [name removed]'s desk, [name removed], Leeds"
+        )
+        self.assertEqual(len(patterns(["Art"])), 1)
+
+    def test_a_pack_name_follows_one_rule_and_cannot_be_a_shipped_pack(self):
+        self.start()
+        for name in ("core", "Core", "common", "caf\u00e9", "a\x00b", "-x", "x" * 65, "has space"):
+            pack = {"pack": name, "layer": "line", "roles": [], "categories": {}}
+            with open(self.pack, "w") as f:
+                json.dump(pack, f)
+            refused = self.run_tool("pack", self.d, "check", "--domain", self.pack, ok=1)
+            self.assertRegex(refused.stderr, "not allowed|shipped with the kit")
+            self.run_tool("pack", self.d, "add", "--domain", self.pack, "--by", OWNER, ok=1)
+        self.assertEqual(
+            os.listdir(os.path.join(self.d, "packs")) if os.path.isdir(os.path.join(self.d, "packs")) else [],
+            [],
+        )
+        with open(self.pack, "w") as f:
+            json.dump({"pack": "Alder_way-2.1", "layer": "line", "roles": [], "categories": {}}, f)
+        self.run_tool("pack", self.d, "check", "--domain", self.pack, ok=0)
+
+    def test_a_pack_that_is_added_lists_each_category_once_in_what_it_says_and_what_it_records(self):
+        self.run_tool("init", self.d, "--lite", "--owner", OWNER, ok=0)
+        said = self.run_tool(
+            "pack", self.d, "add", "--domain", "software-subscription", "--by", OWNER, ok=0
+        ).stdout
+        listed = said.split("task categories ")[1].split(". Nothing")[0]
+        cats = eval(listed)
+        self.assertEqual(len(cats), len(set(cats)))
+        self.assertIn("content-drafts", cats)
+        applied = [e for e in self.records() if e["type"] == "pack_applied"][-1]
+        self.assertEqual(len(applied["added"]["categories"]), len(set(applied["added"]["categories"])))
+
+    def records(self):
+        with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
+            return [json.loads(x) for x in f if x.strip()]
+
+    def test_an_export_that_cannot_be_written_says_so_and_why(self):
+        self.start()
+        out = os.path.join(self.tmp, "a-file")
+        with open(out, "w") as f:
+            f.write("x")
+        bad = os.path.join(out, "way.json")  # a folder cannot be made under a file
+        p = self.run_tool("pack", self.d, "export", "--out", bad, "--name", "alder-way", "--by", OWNER, ok=1)
+        self.assertIn("could not be written", p.stderr)
+        self.assertNotIn("not in the form", p.stderr)
+        self.assertFalse([e for e in self.records() if e["type"] == "pack_exported"])
+
+    def test_a_person_who_is_not_listed_is_told_who_is(self):
+        self.start()
+        refused = self.run_tool("brief", self.d, "--person", "Ghost", ok=1)
+        self.assertIn(f"Listed: {OWNER}", refused.stderr)
+
+    def test_the_local_page_checks_the_folder_and_the_port_at_the_start(self):
+        import socket
+
+        refused = self.run_tool("hud", os.path.join(self.tmp, "nowhere"), "--port", "0", ok=1)
+        self.assertIn("is not a business folder", refused.stderr)
+        self.assertNotIn("Traceback", refused.stderr)
+        self.start()
+        with socket.socket() as taken:
+            taken.bind(("127.0.0.1", 0))
+            taken.listen()
+            busy = self.run_tool("hud", self.d, "--port", str(taken.getsockname()[1]), ok=1)
+        self.assertIn("is in use", busy.stderr)
+        self.assertNotIn("Traceback", busy.stderr)

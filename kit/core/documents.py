@@ -7,9 +7,9 @@ import os
 import re
 import sys
 
-from .base import KIT, clean, fail, load, local_date, now, people, person, save, today
+from .base import KIT, clean, fail, load, local_date, now, people, person, save, seats, today
 from .checks import validate
-from .record import append, business_id, file_hash, from_elsewhere, read_record, superseded
+from .record import append, append_many, business_id, file_hash, from_elsewhere, read_record, superseded
 from .schemas import check
 
 
@@ -448,6 +448,34 @@ PROPOSABLE = ("kind", "match", "relates", "personal_data", "description", "also_
 DECIDED = ("status", "pack", "proposed_by", "proposed_on", "decided_by", "decided_on", "replaced_by")
 
 
+KIND_MAX, DESCRIPTION_MAX, ALSO_CALLED_MAX, NAMES_MAX = 120, 2000, 120, 50
+
+
+def too_long(k):
+    """What is over a limit in one kind that is proposed, in a sentence, or None."""
+    if len(k["kind"]) > KIND_MAX:
+        return f"a kind's name may be at most {KIND_MAX} characters"
+    text = k.get("description")
+    if isinstance(text, str) and len(text) > DESCRIPTION_MAX:
+        return f"a description may be at most {DESCRIPTION_MAX} characters"
+    names = k.get("also_called")
+    names = names if isinstance(names, list) else []
+    if len(names) > NAMES_MAX or any(isinstance(n, str) and len(n) > ALSO_CALLED_MAX for n in names):
+        return f"a kind may have at most {NAMES_MAX} other names, each at most {ALSO_CALLED_MAX} characters"
+    return None
+
+
+def proposer(d, by):
+    """Who may propose a kind: a listed person, or a seat of this business. Anyone else is refused."""
+    names = sorted(people(d))
+    ids = sorted(s["id"] for s in seats(d))
+    if not by or by not in names + ids:
+        fail(
+            "only a listed person or a seat of this business may propose a kind. Give --by with one of: "
+            + ", ".join(names + ids)
+        )
+
+
 def proposed(given, by):
     """One kind as it is written when proposed. Nothing in what was given can make it approved."""
     k = {
@@ -482,9 +510,13 @@ def kinds_from(path):
 
 def propose_kinds(d, path, onto, given, by):
     """Add each kind as proposed. A kind that exists is left as it is and reported."""
+    proposer(d, by)
     have = {k["kind"] for k in onto["kinds"]}
     new, skipped = [], []
-    for g in given:
+    for i, g in enumerate(given, 1):
+        held = too_long(g)
+        if held:
+            fail(f"entry {i} ({clean(g['kind'], 40)}): {held}. Nothing was proposed")
         if g["kind"] in have:
             skipped.append(g["kind"])
             continue
@@ -497,10 +529,23 @@ def propose_kinds(d, path, onto, given, by):
         fail("nothing was proposed, because the file would not be valid: " + "; ".join(errs[:5]))
     if new:
         save(path, onto)
-    for k in new:
-        e = append(d, "ontology", action="propose", kind=k["kind"], by=by)
-        print(f"{e['id']}: propose {clean(k['kind'], 80)}")
+    entries = append_many(d, "ontology", [{"action": "propose", "kind": k["kind"], "by": by} for k in new])
+    for e in entries:
+        print(f"{e['id']}: propose {clean(e['kind'], 80)}")
     return new, skipped
+
+
+def decision_allowed(a, kinds):
+    """Refuse an approval or a retirement that names no real replacement, or that was made already."""
+    if a.replaced_by and a.action != "retire":
+        fail("--replaced-by is for `retire`")
+    if a.replaced_by and (a.replaced_by == a.kind or a.replaced_by not in kinds):
+        fail(f"'{clean(a.replaced_by, 80)}' is not another kind of this business. See `ontology list`")
+    if a.replaced_by and kinds[a.replaced_by]["status"] == "retired":
+        fail(f"'{clean(a.replaced_by, 80)}' is itself retired, so it cannot take the place of another kind")
+    done = "retired" if a.action == "retire" else "approved"
+    if kinds[a.kind]["status"] == done:
+        fail(f"{clean(a.kind, 80)} is already {done}. Nothing was written")
 
 
 def cmd_ontology(a):
@@ -550,6 +595,7 @@ def cmd_ontology(a):
     person(d, a.by, "approve or retire a kind")
     if a.kind not in kinds:
         fail("no such kind")
+    decision_allowed(a, kinds)
     kinds[a.kind]["status"] = "approved" if a.action == "approve" else "retired"
     kinds[a.kind]["decided_by"], kinds[a.kind]["decided_on"] = a.by, now().isoformat()
     if a.replaced_by:
@@ -568,14 +614,26 @@ def register(cmd):
     )
     p.add_argument("action", choices=["list", "propose", "approve", "retire"])
     p.add_argument("--kind")
-    p.add_argument("--by")
+    p.add_argument(
+        "--by",
+        help="who acts. To approve or retire, a person listed in the role map. To propose, a listed "
+        "person or a seat of this business, and nobody else",
+    )
     p.add_argument(
         "--close-match", action="append", help="a term in an open vocabulary with nearly the same meaning"
     )
-    p.add_argument("--replaced-by")
-    p.add_argument("--description", help="for propose: what the kind means, in plain words")
     p.add_argument(
-        "--also-called", action="append", help="for propose: another name for the same thing; once for each"
+        "--replaced-by", help="for retire: the kind that takes its place. It must exist and not be retired"
+    )
+    p.add_argument(
+        "--description",
+        help=f"for propose: what the kind means, in plain words (at most {DESCRIPTION_MAX} characters; "
+        f"a kind's name at most {KIND_MAX})",
+    )
+    p.add_argument(
+        "--also-called",
+        action="append",
+        help="for propose: another name for the same thing; once for each (at most 50, 120 characters each)",
     )
     p.add_argument(
         "--from",

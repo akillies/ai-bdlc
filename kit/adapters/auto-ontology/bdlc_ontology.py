@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "..", "..", "bdlc.py")
 SYSTEM = "auto-ontology"
 LIMIT = 1000  # the most characters of a description kept on a kind
+NAME_LIMIT = 120  # the most characters in a kind's name, or in another name kept with it
 
 
 def stop(sentence):
@@ -101,9 +102,9 @@ def kind_name(name):
     return "".join(w[:1].upper() + w[1:] for w in re.findall(r"[^\W_]+", name))
 
 
-def one_line(s):
+def one_line(s, limit=LIMIT):
     out = " ".join("".join(c if c.isprintable() else " " for c in s).split())
-    return out[:LIMIT] + ("..." if len(out) > LIMIT else "")
+    return out[:limit] + ("..." if len(out) > limit else "")
 
 
 def term_hash(term, tables, columns):
@@ -136,7 +137,7 @@ def as_kind(term, tables, columns):
     if one_line(text(term.get("description"))):
         out["description"] = one_line(text(term.get("description")))
     if name and name != kind:
-        out["also_called"] = [one_line(name)]
+        out["also_called"] = [one_line(name, NAME_LIMIT - 3)]
     out["source"] = {
         "system": SYSTEM,
         "id": term["id"],
@@ -164,7 +165,7 @@ def compare(folder, doc):
     same       a term imported before and unchanged at the source
     changed    a term imported before whose content at the source now differs
     clash      a term whose name is already a kind that did not come from this term
-    unnamed    a term with no name a kind could take
+    unnamed    a term with no name a kind could take, or one longer than a kind's name may be
     removed    a kind imported before whose term is no longer in the export"""
     kinds = read_kinds(folder)
     tables, columns = names(doc)
@@ -185,7 +186,7 @@ def compare(folder, doc):
         if had:
             where = "same" if had["source"].get("hash") == new["source"]["hash"] else "changed"
             out[where].append((had, new))
-        elif not new["kind"]:
+        elif not new["kind"] or len(new["kind"]) > NAME_LIMIT:
             out["unnamed"].append(term["id"])
         elif new["kind"] in taken:
             out["clash"].append(new)
@@ -235,7 +236,10 @@ def report_moved(found):
         "not proposed, because the folder already has a kind of that name from elsewhere",
         [f"{k['kind']} (term {k['source']['id']})" for k in found["clash"]],
     )
-    report("not proposed, because the term has no name", found["unnamed"])
+    report(
+        f"not proposed, because the term has no name, or a name over {NAME_LIMIT} characters",
+        found["unnamed"],
+    )
 
 
 # ------------------------------------------------------------------ commands

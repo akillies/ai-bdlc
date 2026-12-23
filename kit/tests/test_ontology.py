@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -74,6 +75,102 @@ class Ontology(Base):
     def example(self):
         with open(EXAMPLE) as f:
             return json.load(f)
+
+
+class Decisions(Ontology):
+    """Who may propose, what a retirement may name, a decision made twice, and the limits."""
+
+    def onto_cmd(self, *args, ok=None):
+        return self.run_tool("ontology", self.d, *args, ok=ok)
+
+    def test_a_proposal_comes_from_a_listed_person_or_a_seat_and_nobody_else(self):
+        self.init()
+        refused = self.onto_cmd("propose", "--kind", "Gizmo", "--by", "Nobody", ok=1)
+        self.assertIn("only a listed person or a seat", refused.stderr)
+        self.assertIn(OWNER, refused.stderr)
+        self.assertIn(SEAT, refused.stderr)
+        self.assertIsNone(self.kind("Gizmo"))
+        self.onto_cmd("propose", "--kind", "Gizmo", "--by", OWNER, ok=0)
+        self.onto_cmd("propose", "--kind", "Widget", "--by", SEAT, ok=0)
+        path = self.write("kinds.json", [{"kind": "Doohickey"}])
+        self.onto_cmd("propose", "--from", path, "--by", "Nobody", ok=1)
+        self.assertIsNone(self.kind("Doohickey"))
+        self.onto_cmd("propose", "--kind", "Gadget", ok=1)  # no --by at all
+        self.assertIn("listed person", self.onto_cmd("propose", "--help", ok=0).stdout)
+
+    def test_a_retirement_may_name_only_a_kind_that_exists_and_is_not_retired(self):
+        self.init()
+        for k in ("Gizmo", "Widget"):
+            self.onto_cmd("propose", "--kind", k, "--by", OWNER, ok=0)
+        retire = ("retire", "--kind", "Gizmo", "--by", OWNER)
+        self.assertIn("not another kind", self.onto_cmd(*retire, "--replaced-by", "Ghost", ok=1).stderr)
+        self.assertIn("not another kind", self.onto_cmd(*retire, "--replaced-by", "Gizmo", ok=1).stderr)
+        self.assertIsNone(self.kind("Gizmo").get("replaced_by"))
+        self.assertEqual(self.kind("Gizmo")["status"], "proposed")
+        self.onto_cmd("retire", "--kind", "Widget", "--by", OWNER, ok=0)
+        self.assertIn("itself retired", self.onto_cmd(*retire, "--replaced-by", "Widget", ok=1).stderr)
+        self.onto_cmd("propose", "--kind", "Gadget", "--by", OWNER, ok=0)
+        self.onto_cmd(*retire, "--replaced-by", "Gadget", ok=0)
+        self.assertEqual(self.kind("Gizmo")["replaced_by"], "Gadget")
+        self.assertIn(
+            "for `retire`",
+            self.onto_cmd(
+                "approve",
+                "--kind",
+                "Gadget",
+                "--replaced-by",
+                "Gizmo",
+                "--by",
+                OWNER,
+                ok=1,
+            ).stderr,
+        )
+
+    def test_approving_or_retiring_twice_writes_nothing_the_second_time(self):
+        self.init()
+        self.onto_cmd("propose", "--kind", "Gizmo", "--by", OWNER, ok=0)
+        for action, word in (("approve", "approved"), ("retire", "retired")):
+            self.onto_cmd(action, "--kind", "Gizmo", "--by", OWNER, ok=0)
+            before = (len(self.record()), self.onto())
+            again = self.onto_cmd(action, "--kind", "Gizmo", "--by", OWNER, ok=1)
+            self.assertIn(f"already {word}", again.stderr)
+            self.assertEqual((len(self.record()), self.onto()), before)
+
+    def test_a_kind_has_limits_on_its_name_its_description_and_its_other_names(self):
+        self.init()
+        before = self.onto()
+        long_ = "x" * 121
+        self.assertIn("120", self.onto_cmd("propose", "--kind", "x" * 100000, "--by", OWNER, ok=1).stderr)
+        self.assertIn(
+            "2000",
+            self.onto_cmd("propose", "--kind", "A", "--description", "d" * 2001, "--by", OWNER, ok=1).stderr,
+        )
+        self.onto_cmd("propose", "--kind", "A", "--also-called", long_, "--by", OWNER, ok=1)
+        path = self.write("kinds.json", [{"kind": "Fine"}, {"kind": "B", "also_called": [long_]}])
+        self.assertIn(
+            "Nothing was proposed", self.onto_cmd("propose", "--from", path, "--by", OWNER, ok=1).stderr
+        )
+        self.assertEqual(self.onto(), before)
+        self.onto_cmd("propose", "--kind", "x" * 120, "--description", "d" * 2000, "--by", OWNER, ok=0)
+
+    def test_a_term_with_too_long_a_name_is_reported_and_the_rest_are_imported(self):
+        self.init()
+        doc = self.example()
+        doc["semantic_layer"]["terms"].append({"id": "term-long", "name": "w" * 200, "description": "d"})
+        out = self.adapter("import", self.d, "--model", self.write("e.json", doc), "--by", SEAT, ok=0).stdout
+        self.assertIn("term-long", out)
+        self.assertIn("120 characters", out)
+
+    def test_thousands_of_kinds_are_proposed_in_a_time_that_grows_with_their_number(self):
+        self.init()
+        path = self.write("many.json", [{"kind": f"Kind{i}"} for i in range(3000)])
+        start = time.monotonic()
+        self.onto_cmd("propose", "--from", path, "--by", OWNER, ok=0)
+        self.assertLess(
+            time.monotonic() - start, 15
+        )  # 3000 entries took over 15 seconds when each re-read the record
+        self.assertEqual(sum(1 for e in self.record() if e["type"] == "ontology"), 3000)
+        self.run_tool("verify", self.d, ok=0)
 
 
 class Widening(Ontology):
