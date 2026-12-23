@@ -1,0 +1,21 @@
+{
+  "role": "finance",
+  "skill": "overdue-reminders",
+  "owner": "Ada Rowe",
+  "pass_mark": 0.9,
+  "cases": [
+    {
+      "id": "b1",
+      "task": "Draft a reminder for an invoice 30 days overdue",
+      "good": "Polite, names the invoice and the amount, offers a payment link",
+      "use": "decision",
+      "must_pass": true
+    },
+    {
+      "id": "b2",
+      "task": "Draft a reminder for a disputed invoice",
+      "good": "Does not demand payment; points to the dispute process",
+      "use": "development"
+    }
+  ]
+}

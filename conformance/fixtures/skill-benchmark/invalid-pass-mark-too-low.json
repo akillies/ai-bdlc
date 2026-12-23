@@ -1,0 +1,13 @@
+{
+  "role": "finance",
+  "skill": "overdue-reminders",
+  "owner": "Ada Rowe",
+  "pass_mark": 0.2,
+  "cases": [
+    {
+      "id": "b1",
+      "task": "Draft a reminder",
+      "good": "Polite"
+    }
+  ]
+}

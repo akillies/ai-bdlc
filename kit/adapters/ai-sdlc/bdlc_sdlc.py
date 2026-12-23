@@ -400,6 +400,8 @@ def cmd_status(a):
         a.dir,
         "--key",
         key.strip(),
+        "--by",
+        a.by,
         "--status",
         mapped,
         "--note",
@@ -424,6 +426,7 @@ def main():
     p = sub.add_parser("status", help="read a backlog task file and record its state in the business folder")
     p.add_argument("dir")
     p.add_argument("--task", required=True)
+    p.add_argument("--by", required=True, help="the listed person recording the return")
     p.add_argument("--estimate")
     p.add_argument("--readiness")
     p.add_argument("--cost", type=float)

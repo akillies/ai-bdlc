@@ -16,4 +16,5 @@ Practical guidance that goes with the specification. The requirements that bind 
 | [change.md](change.md) | The work with people: what to say and do before and as agents take on tasks |
 | [decision-rights.md](decision-rights.md) | Who decides what: the six parts of a decision, and how the table reads as RACI, RAPID, DACI, DARE and MOCHA |
 | [situations.md](situations.md) | Nine situations every business meets, and which parts of the framework apply |
+| [operations.md](operations.md) | Running `watch` and `stop-test` on a schedule: a cron example, any other scheduler, and the exit codes |
 | [security-and-privacy.md](security-and-privacy.md) | Data classes, untrusted input, outbound rules and a threat model |

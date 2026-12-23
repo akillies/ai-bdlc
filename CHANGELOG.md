@@ -4,6 +4,8 @@ Changes to the specification. Changes to normative requirements are listed first
 
 ## Unreleased
 
+- `from-engineering` now takes `--by` and refuses a seat or an unlisted name. Its cost appears in `compute` as a separate line per item, a shipped, stopped or clarifying return appears once in the owner's `brief` until acknowledged with `ack`, and a stopped return marks the item in `rank`. The MCP tool for a return accepts `needs_clarification`, and a seat has `report_done` for what became of an allowed action. The AI-SDLC adapter's `status` takes `--by`.
+- `carry` shows the carried items of the week close in place of keeping a second copy, and `week open` shows the retro's change and correct items from the week before. EXTENDING.md and the layer template state the `consumes` and `notes` hooks, `VERSION` and `RECORD_TYPES`. Conformance fixtures now cover decision rights, hook map, ontology and skill benchmark. New tests cover `retire`, `demote`, `ack` and `hud`. A new operations guide says how to schedule `watch` and `stop-test`.
 - One act now needs one approval: `harness` writes a seat's hook map from its action catalogue, the hook asks the gate about the catalogue action that names the tool, an approval given to the seat's request releases the tool call once and the reverse, and `done` records what became of an allowed action.
 - Needle, the desk's helper, is redrawn larger and rounder, with large eyes that look where its marker points, a blink and a smile.
 - The README and AGENTS.md each say where to start: a row for an owner who is not technical, a table that picks between the paper steps, the desk and the command line, the `--lite` form for a small business, and a table from kind of business to line pack.

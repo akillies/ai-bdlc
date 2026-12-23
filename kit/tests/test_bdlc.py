@@ -522,7 +522,17 @@ class Flow(Base):
             0,
         )
         self.run_tool(
-            "from-engineering", d, "--key", "portal-1", "--status", "ready", "--estimate", "M", ok=0
+            "from-engineering",
+            d,
+            "--key",
+            "portal-1",
+            "--by",
+            OWNER,
+            "--status",
+            "ready",
+            "--estimate",
+            "M",
+            ok=0,
         )
 
         # 13. A handoff missing a required field is returned.
@@ -1623,7 +1633,7 @@ class Adapters(Base):
         )  # never overwrites
         with open(path, "w") as f:
             f.write(text.replace("status: To Do", "status: In Progress"))
-        self.adapter(self.SDLC, "status", self.d, "--task", path, "--estimate", "M")
+        self.adapter(self.SDLC, "status", self.d, "--task", path, "--by", OWNER, "--estimate", "M")
         with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
             last = json.loads(f.read().strip().splitlines()[-1])
         self.assertEqual(

@@ -1,0 +1,21 @@
+{
+  "kinds": [
+    {
+      "kind": "Client",
+      "status": "approved",
+      "description": "A person or company the business serves.",
+      "also_called": [
+        "Customer"
+      ],
+      "personal_data": true,
+      "decided_by": "Ada Rowe",
+      "decided_on": "2027-01-04"
+    },
+    {
+      "kind": "Retainer",
+      "status": "proposed",
+      "proposed_by": "Ben Sato",
+      "proposed_on": "2027-01-05"
+    }
+  ]
+}

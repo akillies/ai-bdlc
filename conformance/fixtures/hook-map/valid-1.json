@@ -1,0 +1,17 @@
+{
+  "rules": [
+    {
+      "tool": "mcp__bdlc__.*",
+      "skip": true
+    },
+    {
+      "tool": "mcp__acct__send_reminder",
+      "action": "send-invoice-reminders",
+      "category": "invoice-reminders",
+      "reach": "one_client",
+      "reversible": false,
+      "correctable": true,
+      "stakes": 5
+    }
+  ]
+}

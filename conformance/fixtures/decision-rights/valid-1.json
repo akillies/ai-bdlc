@@ -1,0 +1,25 @@
+{
+  "decisions": [
+    {
+      "id": "refunds",
+      "about": "Refunds above the usual limit",
+      "category": "invoice-reminders",
+      "proposes": [
+        "seat:finance-seat"
+      ],
+      "decides": "Ada Rowe",
+      "must_agree": [
+        "Ben Sato"
+      ],
+      "gives_input": [
+        "role:finance"
+      ],
+      "carries_out": [
+        "seat:finance-seat"
+      ],
+      "is_told": [
+        "Ben Sato"
+      ]
+    }
+  ]
+}

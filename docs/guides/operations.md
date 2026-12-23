@@ -1,0 +1,46 @@
+# Running the scheduled checks
+
+| Status | Version | Date |
+|:--|:--|:--|
+| Informative | 0.8 | 23 December 2026 |
+
+Two commands are meant to run on a schedule and have none of their own: `watch` and `stop-test`. The kit contains no scheduler. Any system that can run a command at a set time will do, and a person answers what the commands report.
+
+## What each command does
+
+`watch` applies the automatic demotions, reports budget overruns and spend with no measured impact, flags lessons and ontology proposals that have waited too long, and prints whatever the loaded layers add. It writes one `watch` entry to the record. Run it at least once each working day.
+
+`stop-test` checks that the gate refuses every seat when it is stopped, and records the result with the name of the person it was run for. The specification asks for it to be run on a schedule. Run it at least weekly. It does not prove that a harness calls the gate, so the same test should also be run through each harness in use.
+
+## Exit codes
+
+| Command | Exit | Meaning |
+|---|---|---|
+| `watch` | 0 | It ran. Standard output holds either `nothing to do` or one finding on each line. Findings do not change the exit code, so the scheduler must send the output to a person |
+| `watch` | 1 | The record failed its integrity check, or `policy.json` could not be read. The gate refuses every action until a person resolves it, and the message says which |
+| `stop-test` | 0 | Every seat was refused as it should be |
+| `stop-test` | 1 | A seat was not refused (`STOP TEST FAILED`), or the person named is not listed |
+
+## Cron
+
+```text
+# Weekdays at 07:00: the daily check. Cron mails the output to the owner of the crontab, or to MAILTO.
+0 7 * * 1-5 BDLC_ANCHOR=/srv/anchor/business.anchor python3 /opt/ai-bdlc/kit/bdlc.py watch /srv/business
+
+# Mondays at 07:15: the weekly stop test, run for a listed person
+15 7 * * 1 BDLC_ANCHOR=/srv/anchor/business.anchor python3 /opt/ai-bdlc/kit/bdlc.py stop-test /srv/business --by "Ada Rowe"
+```
+
+Set `BDLC_ANCHOR` to the same path everywhere the tool runs, so that a scheduled write keeps the anchor current. The account the job runs under must be able to write the business folder and must not be a seat's account.
+
+## Any other scheduler
+
+Run the same command line as a job under a fixed account, at the same times, with these settings:
+
+1. Run `python3 kit/bdlc.py watch FOLDER` from any directory, using the path to the kit and to the business folder.
+2. Pass the environment variables the folder needs, at least `BDLC_ANCHOR` where an anchor is used.
+3. Send standard output to a person, because a finding is printed and does not fail the job.
+4. Treat a non-zero exit as an alert in its own right, and send standard error to the same person.
+5. Do not run two `watch` jobs for one folder at the same moment. A second run waits for the record's lock, but it adds nothing.
+
+Both commands read and write only the business folder and make no network request.

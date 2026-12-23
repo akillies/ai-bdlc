@@ -1,0 +1,8 @@
+{
+  "kinds": [
+    {
+      "kind": "Client",
+      "status": "maybe"
+    }
+  ]
+}

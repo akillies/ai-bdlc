@@ -561,8 +561,10 @@ def watch_seat(d, seat, pol):
 def cmd_ack(a):
     d = a.dir
     person(d, a.by, "acknowledge a flag")
-    if not any(e["id"] == a.id and e["type"] in ("violation", "overrun") for e in read_record(d)):
-        fail("no such flag")
+    if not any(
+        e["id"] == a.id and e["type"] in ("violation", "overrun", "from_engineering") for e in read_record(d)
+    ):
+        fail("no such flag or return from engineering")
     e = append(d, "acknowledged", ref=a.id, by=a.by, note=a.note)
     print(f"{e['id']}: acknowledged {a.id}")
 

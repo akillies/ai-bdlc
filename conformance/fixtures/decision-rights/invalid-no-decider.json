@@ -1,0 +1,8 @@
+{
+  "decisions": [
+    {
+      "id": "refunds",
+      "about": "Refunds above the usual limit"
+    }
+  ]
+}

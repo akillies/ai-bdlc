@@ -91,6 +91,21 @@ def known(d):
     return set(people(d)) | {e["name"] for e in read_record(d) if e["type"] == "person_removed"}
 
 
+def engineering_returns(rec):
+    """The latest return from engineering for each item sent across, with the item and who sent it.
+    Older returns carry no item, so it is read from the item as sent under the same key."""
+    sent = {e["attribution_key"]: e for e in rec if e["type"] == "to_engineering"}
+    latest = {}
+    for e in rec:
+        if e["type"] == "from_engineering":
+            latest[e["attribution_key"]] = e
+    out = []
+    for key, e in latest.items():
+        origin = sent.get(key, {})
+        out.append({**e, "item": e.get("item") or origin.get("item"), "sent_by": origin.get("by")})
+    return out
+
+
 def worth(item, pol):
     """Contribution, and what each week of waiting costs over the weeks the item would wait."""
     return item.get("contribution", 0) + max(0, item.get("urgency_per_week", 0)) * pol["horizon_weeks"]
@@ -171,7 +186,22 @@ def rank(d):
         ranked.sort(key=lambda i: -i["priority"])
     for fn in each("order", d):
         first, ranked, parked = fn(core(), d, first, ranked, parked)
+    # Engineering's word that it stopped an item stays on the item until engineering returns another status.
+    stopped = {r["item"]: r for r in engineering_returns(read_record(d)) if r["status"] == "stopped"}
+    if stopped:
+
+        def mark(i):
+            return {**i, "engineering_stopped": stopped[i["id"]]} if i["id"] in stopped else i
+
+        first, ranked, parked = [mark(i) for i in first], [mark(i) for i in ranked], [mark(i) for i in parked]
     return first, ranked, parked
+
+
+def stopped_line(i, indent):
+    r = i.get("engineering_stopped")
+    if r:
+        said = f": {r['note']}" if r.get("note") else ""
+        print(f"{indent}STOPPED BY ENGINEERING on {str(r['ts'])[:10]}{said}")
 
 
 def cmd_rank(a):
@@ -185,6 +215,7 @@ def cmd_rank(a):
     print("Scheduled first (obligations and must do)")
     for i in first:
         print(f"  {i['id']:<14} {i.get('due', ''):<11} {i['title']}")
+        stopped_line(i, "    ")
 
     def line(n, i):
         score = str(i.get("priority", i.get("size", "")))
@@ -201,6 +232,7 @@ def cmd_rank(a):
         for part in ("; ".join(who), *moved):
             if part:
                 print(f"        {part}")
+        stopped_line(i, "        ")
 
     if any("portfolio" in i for i in ranked):
         # Shares of effort are budgets. Each portfolio has its own ranking, and a place in one says
@@ -219,6 +251,7 @@ def cmd_rank(a):
     print("Parked")
     for i in parked:
         print(f"  {i['id']:<14} {i['why']}  (look again: {i.get('recheck', 'no date set')})")
+        stopped_line(i, "    ")
 
 
 def register(cmd):

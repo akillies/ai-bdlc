@@ -147,7 +147,7 @@ PERSON_COMMANDS = {
     "record_signal": (("signal", "read", "--id", "$id", "--value", "$value", "--by", ME), ("note",)),
     "watch": (("watch",), ()),
     "record_from_engineering": (
-        ("from-engineering", "--key", "$key", "--status", "$status"),
+        ("from-engineering", "--key", "$key", "--status", "$status", "--by", ME),
         ("estimate", "readiness", "cost", "note"),
     ),
 }
@@ -283,6 +283,14 @@ class Kit:
                 False,
             ),
             (
+                "report_done",
+                "Report what became of an action the gate allowed: it was carried out (ok) or the attempt "
+                "failed. Give the id the gate returned with the allow. One report for each allowed action. "
+                "The gate cannot see your tool run, so this is your own account of it and the record says so.",
+                obj({"id": S, "outcome": {"enum": ["ok", "failed"]}, "note": S}, ["id", "outcome"]),
+                False,
+            ),
+            (
                 "report_run",
                 "Report the tokens a piece of work used, so budgets and return on compute can be tracked.",
                 obj({"category": S, "tokens": INT, "cost": N, "routine": S}, ["category", "tokens"]),
@@ -399,6 +407,11 @@ class Kit:
             args = ["lessons", "propose", "--text", a["text"], "--seat", seat, "--by", "seat:" + seat]
             if a.get("category"):
                 args += ["--category", a["category"]]
+            return self.run(*args)
+        if name == "report_done":
+            args = ["done", "--id", a["id"], "--seat", seat, "--outcome", a["outcome"]]
+            if a.get("note"):
+                args += ["--note", a["note"]]
             return self.run(*args)
         if name == "report_run":
             args = ["log", "run", "--seat", seat, "--category", a["category"], "--tokens", a["tokens"]]
@@ -630,7 +643,8 @@ class Kit:
             ),
             (
                 "acknowledge",
-                "Clear a flag raised by the scheduled check after you have looked at it.",
+                "Clear a flag raised by the scheduled check, or a return from engineering "
+                "shown in the brief, after you have looked at it.",
                 obj({"id": S, "note": S}, ["id"]),
                 False,
             ),
@@ -730,7 +744,16 @@ class Kit:
                 obj(
                     {
                         "key": S,
-                        "status": {"enum": ["accepted", "ready", "in_progress", "shipped", "stopped"]},
+                        "status": {
+                            "enum": [
+                                "accepted",
+                                "needs_clarification",
+                                "ready",
+                                "in_progress",
+                                "shipped",
+                                "stopped",
+                            ]
+                        },
                         "estimate": S,
                         "readiness": S,
                         "cost": N,

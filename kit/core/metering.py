@@ -34,8 +34,34 @@ def compute(d, by="seat"):
     return sorted(rows.values(), key=lambda r: -(r["return_on_compute"] or 0))
 
 
+def engineering_rows(d):
+    """Engineering's cost for each item sent across, kept apart from seat inference spend. Each return may
+    restate the running total, so the latest figure stated under a key is the cost of that key."""
+    since = now() - dt.timedelta(days=policy(d)["no_impact_days"])
+    sent = {e["attribution_key"]: e.get("item") for e in read_record(d) if e["type"] == "to_engineering"}
+    cost = {}
+    for e in read_record(d):
+        if e["type"] == "from_engineering" and e.get("cost") is not None and ts(e["ts"]) >= since:
+            cost[e["attribution_key"]] = e["cost"]
+    return [
+        {
+            "key": f"engineering: {sent.get(k) or k}",
+            "source": "engineering",
+            "attribution_key": k,
+            "tokens": 0,
+            "cost": c,
+            "contribution": 0.0,
+            "runs": 0,
+            "return_on_compute": None,
+            "cost_per_run": None,
+            "flag": "",
+        }
+        for k, c in sorted(cost.items())
+    ]
+
+
 def cmd_compute(a):
-    rows = compute(a.dir, a.by)
+    rows = compute(a.dir, a.by) + engineering_rows(a.dir)
     if a.json:
         print(json.dumps(rows, indent=2))
         return

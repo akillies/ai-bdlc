@@ -221,6 +221,17 @@ def cmd_carry(a):
             lines.append(
                 f"- {e['type']}: {e.get('category') or ', '.join(e.get('categories', []))} ({e['id']})"
             )
+    lines += ["", "## Carried from the last closed week (read from the week close, not kept here)", ""]
+    shown = False
+    for sid in sorted(mine):
+        before = carried(d, rec, "seat:" + sid)
+        if before and before["intact"]:
+            shown = True
+            lines += [f"- {sid}, {before['week']}: {i['text']}" for i in before["take"]] or [
+                f"- {sid}, {before['week']}: nothing carried"
+            ]
+    if not shown:
+        lines.append("- nothing: no week of these seats has been closed with a carry forward")
     lines += ["", "## Lessons waiting for a person", ""]
     lines += [
         f"- {x['id']}" + (f", proposed {x['times']} times" if x["times"] > 1 else "")

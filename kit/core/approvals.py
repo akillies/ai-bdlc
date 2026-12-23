@@ -11,6 +11,7 @@ from .base import SCORE, clean, fail, load, now, people, person, policy, seat_pa
 from .extend import core, each
 from .gate import acting_for, edited_hash, open_asks, reach_of
 from .learning import propose, waiting
+from .ranking import engineering_returns
 from .record import append, pending, read_record
 from .rights import agreement, row_for, waiting_on
 
@@ -45,6 +46,41 @@ def risk_line(req):
     return f"{reach}; {undo}{fix}. Stakes {given if stated else '10 (none stated)'} of 10."
 
 
+def returned_items(d, rec, pri, for_):
+    """Returns from engineering that are shipped, stopped or ask a question, for the owner of the item
+    (the person who sent it where the item names no listed owner), until that person acknowledges the return."""
+    cleared = {e.get("ref") for e in rec if e["type"] == "acknowledged"}
+    owners = {i["id"]: i.get("owner") for i in pri["items"]}
+    names = set(people(d))
+    out = []
+    for r in engineering_returns(rec):
+        if r["status"] not in ("shipped", "stopped", "needs_clarification") or not r["item"]:
+            continue
+        # engineering_returns gives the latest return per key, which is the one whose id is acknowledged.
+        owner = owners.get(r["item"])
+        who = owner if owner in names else r["sent_by"]
+        if who in for_ and r["id"] not in cleared:
+            out.append(r)
+    return sorted(out, key=lambda r: r["ts"])
+
+
+def say_returned(returned, k, n, who):
+    """Engineering handed something back: shown until the person acknowledges it."""
+    for r in returned:
+        k += 1
+        what = {
+            "shipped": "SHIPPED. Check it against what you asked for",
+            "stopped": "STOPPED. Decide whether to park the item or send it again",
+            "needs_clarification": "NEEDS AN ANSWER. Answer it on the item, then send it again",
+        }[r["status"]]
+        print(f"\n{k} of {n}  FROM ENGINEERING  {r['id']}   item {r['item']}   key {r['attribution_key']}")
+        print(f"  {what}.")
+        if r.get("note"):
+            print("  Engineering says: " + clean(r["note"], 300))
+        print(f"  Reply: ack --id {r['id']} --by {who}  (clears it from your brief)")
+    return k
+
+
 def cmd_brief(a):
     """What needs one person today, in the order to deal with it, each item ready to decide."""
     d = a.dir
@@ -57,8 +93,9 @@ def cmd_brief(a):
     asks = sorted((e for e in open_asks(rec) if e["to"] in for_), key=lambda e: e["ts"])
     open_lessons = waiting(d, rec, for_)
     to_agree = waiting_on(d, rec, for_, policy(d)["approval_valid_hours"])
-    n = len(mine) + len(asks) + len(open_lessons) + len(to_agree)
     pri = load(os.path.join(d, "PRIORITIES.json"))
+    returned = returned_items(d, rec, pri, for_)
+    n = len(mine) + len(asks) + len(open_lessons) + len(to_agree) + len(returned)
     docs = unapproved(d)
     print(
         f"Brief for {who}, {today().strftime('%a %d %b')}. "
@@ -149,6 +186,7 @@ def cmd_brief(a):
                 f"  This repeats {e['repeats']}, which was left behind. Accepting it is a recorded reversal."
             )
         print("  Reply: accept, as it is or reworded  |  decline  |  leave behind, with a reason")
+    k = say_returned(returned, k, n, who)
     since = now() - dt.timedelta(days=1)
     done = [e for e in rec if e["type"] == "gate" and e["decision"] == "allow" and ts(e["ts"]) >= since]
     sb = pri["scoreboard"]

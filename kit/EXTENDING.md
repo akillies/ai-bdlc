@@ -24,10 +24,16 @@ Copy `layers/_template.py`, rename it without the underscore, and keep the funct
 | `caution(core, d, request)` | The gate decides on a request | Nothing, or a decision and a reason: `deny`, `person_does`, `person_leads` or `needs_approval`. It can make the gate more cautious and never less |
 | `score(core, d, item)` | Each item is ranked | A multiplier, and the inputs it covers with where each came from |
 | `order(core, d, first, ranked, parked)` | After ranking | The three lists, reordered |
+| `consumes(core, d, item)` | Each item is ranked | True where the item uses a binding constraint (a scarce unit such as hours or a licence), so that it is compared with the others that do by yield per unit. Without a layer that says so, no item is |
+| `notes(core, d)` | `rank` prints the list | A list of sentences printed above the list as `NOTE:` lines |
 | `brief(core, d, people)` | A person's brief | Lines to add |
 | `levers(core, d)` | The one-page view | Lines to add |
 
 `bdlc.py layers` lists what is loaded. Loaded is not applied: a layer's functions run on a folder only when that folder declares the layer in `bdlc.json`. A new folder declares every layer the kit has when it is made, and the person who decides adds one later with `bdlc.py modules FOLDER --declare NAME --by NAME`. A folder made before modules were declared runs under whatever is loaded. A layer MAY state a `VERSION`, and a folder that declares the layer with a version whose first number differs is refused.
+
+A layer states its record types in `RECORD_TYPES`, a dictionary from the name of each kind of entry to one line saying what it is. The kit refuses an entry of a kind nobody declared. A layer also states its `VERSION` as a string such as `"1.0"`; the first number is the one a folder's declaration is checked against.
+
+The `log` command accepts a fixed set of types and does not read a layer's `RECORD_TYPES`. A layer therefore writes its own entries from its own commands: register a command with `register`, take `--by` and check it with `core.person`, and call `core.append(d, "your_type", ...)`. The record accepts the entry because the type is declared. A person reaches that command over MCP through `layer_command`.
 
 A layer keeps values of its own in a file only under `ext`, beneath a name with a namespace (`org.example.field`). The kit keeps `ext` and reads nothing in it.
 

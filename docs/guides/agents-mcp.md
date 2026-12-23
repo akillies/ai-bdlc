@@ -20,7 +20,7 @@ The server runs in one of two modes, fixed when it is started.
 
 | Mode | Started with | Tools offered |
 |:--|:--|:--|
-| A seat | `--seat grants-seat` | Seven: `orientation`, `list_actions`, `request_action`, `my_status`, `ask_person`, `propose_lesson`, `report_run` |
+| A seat | `--seat grants-seat` | Eight: `orientation`, `list_actions`, `request_action`, `my_status`, `ask_person`, `propose_lesson`, `report_done`, `report_run` |
 | A person | `--person "Chloe Singh"` | Thirty-one, among them `brief`, `decide`, `agree`, `answer_question` and `stop` |
 
 A seat is offered no tool that approves, agrees, promotes, signs, moves a lever or stops a seat.
@@ -56,7 +56,7 @@ printf '%s\n' \
 {"jsonrpc": "2.0", "id": 2, "result": {"tools": [{"name": "orientation", ...
 ```
 
-The second line is trimmed. It lists the seven seat tools with their input schemas.
+The second line is trimmed. It lists the eight seat tools with their input schemas.
 
 The server speaks the 2026-07-28 revision of the protocol, in which each request carries its protocol version and the server answers `server/discover`, and the earlier `initialize` handshake shown above for clients on 2025-11-25 and before. It keeps no state between requests, so a single `tools/call` line can be piped in for a test:
 
@@ -432,7 +432,7 @@ The record had 89 entries before that request and 89 after it. The screen works 
 
 - It does not carry out the action. An `allow` is permission. The agent's harness does the work with its own tools.
 - It does not bind the agent's other tools. A seat that receives `needs_approval` and then acts through another tool has disobeyed, and the server cannot prevent that. To make the answer binding, gate the other tools as well, with the pre-tool hook or the policy export described under adapters in the kit's [README](../../kit/README.md).
-- It does not confirm that an allowed action was done, or done as stated. The record holds the request and the answer. `report_run` records the tokens a piece of work used, as the seat reports them.
+- It does not confirm that an allowed action was done, or done as stated. The record holds the request and the answer. `report_done` lets the seat report, once for each `allow`, that the action was carried out or that the attempt failed, and the record keeps that as the seat's own account. It is the same report as the command `done`. `report_run` records the tokens a piece of work used, as the seat reports them.
 - It does not authenticate a caller or isolate a seat, as the security section states. Where the folder requires signed acts, it does not sign for a person unless that person's key is within its reach.
 - It does not listen on a network. The transport is standard input and output, and one process serves one seat or one person.
 - It does not notify. No message is sent to a seat when a person decides, or to a person when a seat asks. Each side calls `my_status` or `brief`.

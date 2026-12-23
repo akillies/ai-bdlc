@@ -1,0 +1,8 @@
+{
+  "rules": [
+    {
+      "tool": "mcp__acct__send_reminder",
+      "reach": "everyone"
+    }
+  ]
+}

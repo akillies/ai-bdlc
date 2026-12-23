@@ -7,7 +7,7 @@ import re
 
 from .base import fail, load, now, person, save, today
 from .ranking import rank
-from .record import append, unchanged_since
+from .record import append, read_record, unchanged_since
 
 KINDS = ("website", "back-office", "internal-tool", "integration", "data", "other")
 
@@ -135,8 +135,11 @@ def cmd_to_engineering(a):
 
 
 def cmd_from_engineering(a):
-    """the bridge: what engineering returns to the business record."""
+    """the bridge: what engineering returns to the business record. A person records it, by name,
+    because the record then says who reported the return; a seat may not, since a return moves the
+    brief, the priority list and the compute figures."""
     d = a.dir
+    person(d, a.by, "record what engineering returned")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}", a.key) or not os.path.exists(
         os.path.join(d, "to-engineering", a.key + ".json")
     ):
@@ -144,10 +147,20 @@ def cmd_from_engineering(a):
             os.path.basename(x)[:-5] for x in glob.glob(os.path.join(d, "to-engineering", "*.json"))
         )
         fail("no item was sent with that attribution key. Keys sent: " + (", ".join(known) or "none"))
+    sent = next(
+        (
+            x
+            for x in reversed(read_record(d))
+            if x["type"] == "to_engineering" and x.get("attribution_key") == a.key
+        ),
+        {},
+    )
     e = append(
         d,
         "from_engineering",
         attribution_key=a.key,
+        item=sent.get("item"),
+        by=a.by,
         status=a.status,
         estimate=a.estimate,
         readiness=a.readiness,
@@ -156,7 +169,8 @@ def cmd_from_engineering(a):
     )
     if a.status == "stopped":
         print(
-            "engineering stopped this item. Add it to the parked list so the business can see it (the bridge)"
+            "engineering stopped this item. `rank` now shows it as stopped by engineering and the owner's "
+            "brief lists it. Park it on the priority list if the business agrees (the bridge)"
         )
     print(e["id"])
 
@@ -182,6 +196,7 @@ def register(cmd):
     p.add_argument("--key")
     p = cmd("from-engineering", cmd_from_engineering, "record what engineering returns")
     p.add_argument("--key", required=True)
+    p.add_argument("--by", required=True, help="the listed person recording the return")
     p.add_argument(
         "--status",
         required=True,

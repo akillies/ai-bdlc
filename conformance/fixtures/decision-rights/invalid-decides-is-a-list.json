@@ -1,0 +1,11 @@
+{
+  "decisions": [
+    {
+      "id": "refunds",
+      "decides": [
+        "Ada Rowe",
+        "Ben Sato"
+      ]
+    }
+  ]
+}

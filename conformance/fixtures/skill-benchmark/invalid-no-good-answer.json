@@ -1,0 +1,11 @@
+{
+  "role": "finance",
+  "skill": "overdue-reminders",
+  "owner": "Ada Rowe",
+  "cases": [
+    {
+      "id": "b1",
+      "task": "Draft a reminder"
+    }
+  ]
+}

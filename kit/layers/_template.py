@@ -9,15 +9,27 @@ core.validate_file. A layer never writes the record except through core.append,
 and never accepts a person's name without core.person.
 """
 
+VERSION = "1.0"  # a folder that declares this layer with another first number is refused
+
+# Each kind of record entry this layer writes, with one line saying what it is. The kit refuses an
+# undeclared kind. `bdlc.py log` accepts a fixed set of types, so write these entries from this
+# layer's own commands with core.append.
+RECORD_TYPES = {
+    "hello_said": "The example command greeted the folder",
+}
+
 
 def register(core, cmd):
     """Add commands. `cmd(name, function, help)` returns an argparse parser that
     already takes the business folder as its first argument."""
 
     def hello(a):
+        core.person(a.dir, a.by, "greet the folder")
+        core.append(a.dir, "hello_said", by=a.by)
         print(f"{len(core.people(a.dir))} listed people in {a.dir}")
 
-    cmd("hello", hello, "an example command")
+    p = cmd("hello", hello, "an example command")
+    p.add_argument("--by", required=True)
 
 
 def validate(core, d, errs):
@@ -45,6 +57,17 @@ def score(core, d, item):
 def order(core, d, first, ranked, parked):
     """Reorder or park ranked items. Return the three lists."""
     return first, ranked, parked
+
+
+def consumes(core, d, item):
+    """Return True where this priority item uses a binding constraint (hours, a licence, a seat), so it
+    is compared with the other items that do by yield per unit of the constraint."""
+    return False
+
+
+def notes(core, d):
+    """Return sentences that `rank` prints above the list as NOTE lines."""
+    return []
 
 
 def brief(core, d, people):

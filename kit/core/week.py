@@ -62,6 +62,10 @@ def briefcase(d, name):
     fail('--briefcase is "seat:" and an existing seat, or "person:" and a listed person')
 
 
+def inside_folder(d, path):
+    return os.path.abspath(path).startswith(os.path.abspath(d) + os.sep)
+
+
 def folder(d, name, week):
     return os.path.join(d, "rhythm", re.sub(r"[^\w.-]+", "-", name).strip("-"), week)
 
@@ -80,7 +84,14 @@ def carried(d, rec, name):
     path = os.path.join(d, last["carry_file"]) if last.get("carry_file") else None
     intact = bool(path) and os.path.exists(path) and file_hash(path) == last["carry_hash"]
     body = load(path) if intact else {}
+    # The retro is read the same way: only as it was when the person closed the week.
+    retro_path = os.path.join(d, last["retro_file"]) if last.get("retro_file") else None
+    retro_path = retro_path or os.path.join(folder(d, name, last["week"]), "retro.json")
+    retro = {}
+    if os.path.exists(retro_path) and file_hash(retro_path) == last.get("retro_hash"):
+        retro = load(retro_path)
     return {
+        "retro": retro,
         "week": last["week"],
         "by": last["by"],
         "intact": intact,
@@ -217,13 +228,14 @@ def cmd_week(a):
                 f'"{clean(i["text"], 80)}" has been carried {n} weeks and the most is '
                 f"{pol['max_weeks_carried']}. Do it, park it with its reason, or leave it behind"
             )
-    inside = os.path.abspath(carry_path).startswith(os.path.abspath(d) + os.sep)
+    inside = inside_folder(d, carry_path)
     e = append(
         d,
         "week_closed",
         briefcase=name,
         week=week,
         retro_hash=file_hash(retro_path),
+        retro_file=os.path.relpath(retro_path, d) if inside_folder(d, retro_path) else None,
         carry_hash=file_hash(carry_path),
         carry_file=os.path.relpath(carry_path, d) if inside else None,
         carried=len(carry["take"]),
@@ -252,6 +264,10 @@ def say_open(d, rec, name, week):
         print(f"  {last} is not closed. Close it with `week draft` and `week close`.")
     if not before:
         return
+    # What the person decided to change and to correct comes up again here, so the retro is read once more.
+    for kind in ("change", "correct"):
+        for i in before["retro"].get(kind, []):
+            print(f"  From the retro of {before['week']}, to {kind}: {clean(i['text'], 240)}")
     if before["kept_elsewhere"]:
         print(
             f"  {before['week']} was closed with a carry forward kept outside this folder. It is yours to read."
