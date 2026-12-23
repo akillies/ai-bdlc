@@ -647,7 +647,7 @@ async function showHarness(seat) {
     h('p', { class: 'note' }, 'These two files are for the technical person who connects the agent in this seat. You can read them here. Nothing in them is a secret.'),
     r.notes.map((n) => h('p', { class: 'note' }, n)),
     h('h3', null, 'The connection file'), h('div', { class: 'out', tabindex: '0' }, r.mcp), h('div', { class: 'row' }, file(seat + '.mcp.json', r.mcp)),
-    h('h3', null, 'The starting hook map. As it stands it refuses every tool of every connected server.'), h('div', { class: 'out', tabindex: '0' }, r.hooks), h('div', { class: 'row' }, file(seat + '.hook-map.json', r.hooks))));
+    h('h3', null, 'The hook map, written from this seat\'s action catalogue. A tool that no action names stays refused.'), h('div', { class: 'out', tabindex: '0' }, r.hooks), h('div', { class: 'row' }, file(seat + '.hook-map.json', r.hooks))));
 }
 
 function toolsPanel(root) {

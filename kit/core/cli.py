@@ -7,6 +7,7 @@ import os
 from . import (
     adoption,
     approvals,
+    binding,
     checks,
     desk,
     documents,
@@ -44,6 +45,7 @@ MODULES = (
     adoption,
     ranking,
     gate,
+    binding,
     approvals,
     rights,
     log,

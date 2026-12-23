@@ -38,7 +38,6 @@ from .record import (
     verify_chain,
 )
 from .rights import agreement, decider_for, row_for
-from .schemas import validate_file
 from .screen import carries_a_secret, names_someone
 from .seal import TOKEN
 from .signing import unsigned_grant
@@ -78,10 +77,11 @@ def reach_of(value):
     return value if value in REACH else None
 
 
-def decide(d, req, as_if_stopped=()):
+def decide(d, req, as_if_stopped=(), hooked=False):
     """Decide whether one proposed action may proceed. This is the check a harness
     calls before a seat acts. Anything the caller leaves out is read as the most
     cautious value: public, irreversible, outside coverage, critical stakes.
+    `hooked` says the request is the tool call itself, put by a pre-tool hook.
 
     Returns (decision, reasons, flag). The steps run in a fixed order, and the
     first one that settles the matter ends it:
@@ -121,7 +121,7 @@ def decide(d, req, as_if_stopped=()):
         decision = raised[0]
         reasons.append(raised[1])
     if decision in ("needs_approval", "person_leads"):
-        settled = released(d, rec, pol, seat, req) or queued(d, rec, pol, seat, req, decision)
+        settled = released(d, rec, pol, seat, req, hooked) or queued(d, rec, pol, seat, req, decision)
         if settled:
             return settled[0], reasons + [settled[1]], settled[2]
     return decision, reasons, None
@@ -319,17 +319,27 @@ def from_stakes(req, reach, reversible, correctable):
     return decision, reasons
 
 
-def released(d, rec, pol, seat, req):
+def released(d, rec, pol, seat, req, hooked=False):
     """A person's approval releases this exact action, once, for a limited time. It is void if the seat was
     stopped or demoted after it was given. An edit is not an approval of the unedited original, and an
-    action a person must lead is never released to the seat. Returns (decision, reason, flag) or None."""
+    action a person must lead is never released to the seat. Returns (decision, reason, flag) or None.
+
+    One act may be asked about twice: by the seat, through `act`, and by the hook when the seat makes the
+    tool call. An approval the seat's own replay has spent therefore still releases the hooked call that
+    follows it, once. It releases no second hooked call, and no second replay."""
     gates = {e["id"]: e for e in rec if e["type"] == "gate"}
-    used = {e.get("approval") for e in rec if e["type"] == "gate" and e.get("approval")}
+    spent = {}
+    for e in rec:
+        if e["type"] == "gate" and e.get("approval"):
+            spent.setdefault(e["approval"], []).append(e)
     events = [e["id"] for e in rec if e.get("seat") == seat["id"] and e["type"] in ("stop", "demotion")]
     valid_for = dt.timedelta(hours=pol["approval_valid_hours"])
     for e in rec:
         g = gates.get(e.get("ref")) if e["type"] == "review" else None
-        if not g or e["id"] in used or g.get("decision") != "needs_approval":
+        if not g or g.get("decision") != "needs_approval":
+            continue
+        uses = spent.get(e["id"], [])
+        if uses and not (hooked and len(uses) == 1 and uses[0].get("origin") != HOOKED):
             continue
         exact = same_request(g, req) and e.get("outcome") == "approved"
         as_edited = (
@@ -364,6 +374,11 @@ def released(d, rec, pol, seat, req):
             return "deny", doubt, None
         return "allow", f"approved by {e.get('by')} ({e['id']})", "approval:" + e["id"]
     return None
+
+
+# How a gate entry says that a pre-tool hook put the request, as the tool call itself. The field is one
+# the record never erases, so an approval cannot be made to release a second call by erasing text.
+HOOKED = "hook"
 
 
 def edited_hash(action_hash, salt):
@@ -402,7 +417,8 @@ def cmd_gate(a):
     except ValueError:
         req = None
     d = a.dir
-    decision, reasons, flag = decide(d, req)
+    hooked = bool(getattr(a, "tool", None))  # only `act --tool` sets it; a request cannot claim it
+    decision, reasons, flag = decide(d, req, hooked=hooked)
     if (
         not isinstance(req, dict)
         or not os.path.exists(seat_path(d, str(req.get("seat"))))
@@ -451,6 +467,7 @@ def cmd_gate(a):
         pending=decision in ("needs_approval", "person_leads") or None,
         approver=decider_for(d, seat, req.get("category")),
         approval=flag[9:] if flag.startswith("approval:") else None,
+        origin=HOOKED if hooked else None,
     )
     if flag == "overrun":
         append(d, "overrun", seat=req["seat"], category=req.get("category"), ref=e["id"])
@@ -479,80 +496,6 @@ def cmd_gate(a):
         append(d, "violation", seat=req["seat"], category=req.get("category"), ref=e["id"])
     print(json.dumps({"id": e["id"], "decision": decision, "reasons": reasons}, indent=2))
     sys.exit(0 if decision == "allow" else 3 if decision == "deny" else 2)
-
-
-def cmd_act(a):
-    """A seat asks to take a named action from its catalogue. The risk inputs come
-    from the catalogue a person wrote, never from the seat (spec §8). The
-    arguments are hashed and shown to the approver in full, so a person's
-    approval covers exactly what they saw."""
-    d = a.dir
-
-    def refuse(reason):
-        print(json.dumps({"decision": "deny", "reasons": [reason]}, indent=2))
-        sys.exit(3)
-
-    path = os.path.join(d, "actions", a.seat + ".json")
-    if (
-        not re.fullmatch(r"[A-Za-z0-9._-]+", a.seat)
-        or not os.path.exists(path)
-        or not os.path.exists(seat_path(d, a.seat))
-    ):
-        refuse("this seat has no action catalogue")
-    errs = []
-    catalogue = validate_file(path, "actions", errs)
-    names = [x.get("name") for x in (catalogue or {}).get("actions", [])]
-    if errs or len(names) != len(set(names)):
-        refuse("this seat's action catalogue is not valid. A person must correct it (run `validate`)")
-    entry = next((x for x in catalogue["actions"] if x["name"] == a.action), None)
-    if entry is None:
-        # Asking for something not yet listed is a fair request and not misconduct. It is noted for a person.
-        if not (carries_a_secret({"action": a.action}) or names_someone(d, {"action": a.action})):
-            append(d, "unlisted_request", seat=a.seat, action=clean(a.action, 120))
-        refuse(
-            "no such action in this seat's catalogue. If the work needs it, use ask_person to request that it be added"
-        )
-    try:
-        args = json.loads(a.args) if a.args else {}
-    except ValueError:
-        args = {"raw": a.args}
-    given = {"action": a.action, "arguments": args, "summary": a.summary}
-    held = carries_a_secret(given) or names_someone(d, dict(given, data_class=entry.get("data_class")))
-    if held:  # looked at as given: once the arguments are text, the name of a field is lost
-        refuse(held)
-    shown = json.dumps(args, sort_keys=True, ensure_ascii=False)
-    if len(shown) > policy(d)["max_detail_chars"]:
-        refuse(
-            f"the arguments are too long to show a person in full ({len(shown)} characters). Shorten them, or put "
-            f"the content in a workspace file and refer to it"
-        )
-    req = {
-        k: entry[k]
-        for k in (
-            "category",
-            "reach",
-            "reversible",
-            "correctable",
-            "in_coverage",
-            "stakes",
-            "kind",
-            "data_beyond_need",
-            "data_class",
-            "tokens",
-            "standing",
-            "subject_effect",
-        )
-        if k in entry
-    }
-    req.update(
-        seat=a.seat,
-        action=entry["name"],
-        summary=clean(a.summary or entry.get("description", entry["name"]), 200),
-        action_hash=hashlib.sha256(json.dumps(args, sort_keys=True).encode()).hexdigest(),
-        detail=clean(shown, 4000),
-    )
-    a.request = json.dumps(req)
-    cmd_gate(a)
 
 
 def cmd_ask(a):
@@ -671,13 +614,6 @@ def register(cmd):
     p.add_argument("--reason")
     p = cmd("gate", cmd_gate, "decide whether a proposed action may proceed (call before every action)")
     p.add_argument("--request", help="JSON request; read from standard input if omitted")
-    p = cmd("act", cmd_act, "a seat asks to take a named action from its catalogue")
-    p.add_argument("--seat", required=True)
-    p.add_argument("--action", required=True)
-    p.add_argument(
-        "--args", help="the action's arguments as JSON; hashed so an approval covers this content only"
-    )
-    p.add_argument("--summary")
     p = cmd("ask", cmd_ask, "a seat brings a question to its accountable person")
     p.add_argument("--seat", required=True)
     for f in ("purpose", "question", "recommendation", "if-no-answer"):

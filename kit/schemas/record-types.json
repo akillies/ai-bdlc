@@ -12,6 +12,7 @@
   },
   "carries_seat_text": [
     "gate",
+    "carried_out",
     "unlisted_request",
     "ask",
     "lesson",
@@ -53,6 +54,7 @@
     "review": "A person reviewed a seat's work or decided a waiting item",
     "release": "A held item was released after a demotion",
     "unlisted_request": "A seat asked for an action that is not in its catalogue",
+    "carried_out": "What became of an action the gate allowed: it was carried out, or the attempt failed. Names the gate entry. A report, by a named person or by the harness, which the kit cannot check",
     "violation": "A seat attempted something outside its permitted work",
     "ask": "A seat asked a person a question",
     "answer": "A person answered a seat's question",

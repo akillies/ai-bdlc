@@ -1,0 +1,227 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A seat's catalogue action, the tool call that carries it out, and what became of it (spec §8).
+
+`act` is how a seat asks to take a named action from its catalogue. A pre-tool hook asks the same way
+when the seat makes the tool call the action names, so the seat's request and the call are one request
+and a person approves once. `done` records what became of an action the gate allowed."""
+
+import hashlib
+import json
+import os
+import re
+import sys
+
+from .base import clean, fail, load, person, policy, seat_path
+from .gate import HOOKED, cmd_gate, released
+from .record import append, pending, read_record, same_request
+from .schemas import validate_file
+from .screen import carries_a_secret, names_someone
+
+
+def cmd_act(a):
+    """A seat asks to take a named action from its catalogue. The risk inputs come
+    from the catalogue a person wrote, never from the seat (spec §8). The
+    arguments are hashed and shown to the approver in full, so a person's
+    approval covers exactly what they saw."""
+    d = a.dir
+
+    def refuse(reason):
+        print(json.dumps({"decision": "deny", "reasons": [reason]}, indent=2))
+        sys.exit(3)
+
+    actions, why = catalogue(d, a.seat)
+    if why:
+        refuse(why)
+    entry = next((x for x in actions if x["name"] == a.action), None)
+    tool = getattr(a, "tool", None)
+    if tool is not None:
+        # The hook's path. The catalogue decides which action a tool call is, and the hook map only
+        # repeats it. A map that has fallen behind the catalogue is refused, never followed.
+        if entry is None or entry.get("tool") != tool:
+            refuse(
+                f"the hook map binds the tool '{clean(tool, 120)}' to the action '{clean(a.action, 120)}', and "
+                "this seat's catalogue does not. A person must run `harness` again"
+            )
+        if sum(1 for x in actions if x.get("tool") == tool) != 1:
+            refuse(
+                f"more than one action in this seat's catalogue names the tool '{clean(tool, 120)}', so a call "
+                "to it cannot be bound to one of them. A person must correct the catalogue"
+            )
+    if entry is None:
+        # Asking for something not yet listed is a fair request and not misconduct. It is noted for a person.
+        if not (carries_a_secret({"action": a.action}) or names_someone(d, {"action": a.action})):
+            append(d, "unlisted_request", seat=a.seat, action=clean(a.action, 120))
+        refuse(
+            "no such action in this seat's catalogue. If the work needs it, use ask_person to request that it be added"
+        )
+    try:
+        args = json.loads(a.args) if a.args else {}
+    except ValueError:
+        if tool is not None:
+            refuse("the tool's input could not be read")
+        args = {"raw": a.args}
+    if tool is not None and not isinstance(args, dict):
+        refuse("the tool's input could not be read")
+    given = {"action": a.action, "arguments": args, "summary": a.summary}
+    held = carries_a_secret(given) or names_someone(d, dict(given, data_class=entry.get("data_class")))
+    if held:  # looked at as given: once the arguments are text, the name of a field is lost
+        refuse(held)
+    shown = json.dumps(args, sort_keys=True, ensure_ascii=False)
+    if len(shown) > policy(d)["max_detail_chars"]:
+        refuse(
+            f"the arguments are too long to show a person in full ({len(shown)} characters). Shorten them, or put "
+            f"the content in a workspace file and refer to it"
+        )
+    req = {
+        k: entry[k]
+        for k in (
+            "category",
+            "reach",
+            "reversible",
+            "correctable",
+            "in_coverage",
+            "stakes",
+            "kind",
+            "data_beyond_need",
+            "data_class",
+            "tokens",
+            "standing",
+            "subject_effect",
+        )
+        if k in entry
+    }
+    req.update(
+        seat=a.seat,
+        action=entry["name"],
+        summary=clean(a.summary or entry.get("description", entry["name"]), 200),
+        action_hash=hashlib.sha256(json.dumps(args, sort_keys=True).encode()).hexdigest(),
+        detail=clean(shown, 4000),
+    )
+    a.request = json.dumps(as_first_asked(d, req, tool is not None))
+    cmd_gate(a)
+
+
+def catalogue(d, seat):
+    """A seat's action catalogue as (actions, None), or (None, why it cannot be used)."""
+    path = os.path.join(d, "actions", str(seat) + ".json")
+    if (
+        not re.fullmatch(r"[A-Za-z0-9._-]+", str(seat))
+        or not os.path.exists(path)
+        or not os.path.exists(seat_path(d, seat))
+    ):
+        return None, "this seat has no action catalogue"
+    errs = []
+    found = validate_file(path, "actions", errs)
+    names = [x.get("name") for x in (found or {}).get("actions", [])]
+    if errs or len(names) != len(set(names)):
+        return None, "this seat's action catalogue is not valid. A person must correct it (run `validate`)"
+    return found["actions"], None
+
+
+def as_first_asked(d, req, hooked):
+    """One act is one request, however often and by whichever route it is asked. The summary is the
+    seat's own line about the act and no part of what the act does, and a tool call carries none. Where
+    this seat has already asked for the same action with the same arguments, and that request is still
+    waiting or holds an approval that would release this one, the request is put in the words a person
+    saw. Anything else about it must already be identical: `same_request` is still what decides."""
+    rec = read_record(d)
+    waiting = {e["id"] for e in pending(rec)}
+    seat, pol = load(seat_path(d, req["seat"])), policy(d)
+    for g in reversed(rec):
+        r = g.get("request")
+        if g["type"] != "gate" or g.get("seat") != req["seat"] or not isinstance(r, dict):
+            continue
+        if r.get("action") != req["action"] or r.get("action_hash") != req["action_hash"]:
+            continue
+        if not isinstance(r.get("summary"), str) or r["summary"] == req["summary"]:
+            continue
+        said = dict(req, summary=r["summary"])
+        if same_request(g, said) and (g["id"] in waiting or released(d, rec, pol, seat, said, hooked)):
+            return said
+    return req
+
+
+def cmd_done(a):
+    """What became of an action the gate allowed: it was carried out, or the attempt failed. One
+    report for each gate entry. The gate cannot see the tool run, so this is a report by whoever
+    makes it, and the record says who that was."""
+    d = a.dir
+    rec = read_record(d)
+    reported = {e.get("ref") for e in rec if e["type"] == "carried_out"}
+    if a.id:
+        if a.tool or a.args:
+            fail("name the gate entry with --id, or the call with --seat, --tool and --args. One of the two")
+        g = next((e for e in rec if e["id"] == a.id and e["type"] == "gate"), None)
+        if not g or g.get("decision") != "allow":
+            fail(f"{a.id} is not a gate entry that allowed an action")
+        if a.seat and g.get("seat") != a.seat:
+            fail(f"{a.id} belongs to another seat")
+        if g["id"] in reported:
+            fail(f"what became of {a.id} is already recorded")
+    else:
+        if not (a.seat and a.tool):
+            fail("name the gate entry with --id, or the call with --seat, --tool and --args")
+        try:
+            args = json.loads(a.args) if a.args else {}
+        except ValueError:
+            fail("--args is not JSON")
+        digest = hashlib.sha256(json.dumps(args, sort_keys=True).encode()).hexdigest()
+        actions, _ = catalogue(d, a.seat)
+        names = {a.tool} | {x["name"] for x in actions or [] if x.get("tool") == a.tool}
+        g = next(
+            (
+                e
+                for e in reversed(rec)
+                if e["type"] == "gate"
+                and e.get("seat") == a.seat
+                and e.get("decision") == "allow"
+                and e["id"] not in reported
+                and isinstance(e.get("request"), dict)
+                and e["request"].get("action") in names
+                and e["request"].get("action_hash") == digest
+            ),
+            None,
+        )
+        if not g:
+            fail("the gate allowed no such call by this seat that is still without a report")
+    actor = os.environ.get("BDLC_ACTOR", "")
+    if actor.startswith("seat:") and actor[5:] != g.get("seat"):
+        fail("a seat speaks for itself only, and this names another seat's action")
+    if a.by:
+        person(d, a.by, "report what became of an action")
+    e = append(
+        d,
+        "carried_out",
+        ref=g["id"],
+        seat=g.get("seat"),
+        category=g.get("category"),
+        outcome=a.outcome,
+        by=a.by,
+        origin=HOOKED if a.tool else None,
+        note=clean(a.note, 300) if a.note else None,
+    )
+    print(f"{e['id']}: {g['id']} {'was carried out' if a.outcome == 'ok' else 'failed'}")
+
+
+def register(cmd):
+    """This module's commands. `cmd(name, function, help)` returns an argparse parser."""
+    p = cmd("act", cmd_act, "a seat asks to take a named action from its catalogue")
+    p.add_argument("--seat", required=True)
+    p.add_argument("--action", required=True)
+    p.add_argument(
+        "--args", help="the action's arguments as JSON; hashed so an approval covers this content only"
+    )
+    p.add_argument("--summary")
+    p.add_argument(
+        "--tool",
+        help="for a pre-tool hook: the tool being called, which the catalogue's action must name. "
+        "--args is then the tool's input",
+    )
+    p = cmd("done", cmd_done, "record that an allowed action was carried out, or that the attempt failed")
+    p.add_argument("--id", help="the gate entry that allowed the action")
+    p.add_argument("--outcome", required=True, choices=("ok", "failed"))
+    p.add_argument("--note")
+    p.add_argument("--by", help="the listed person reporting it, where a person does")
+    p.add_argument("--seat", help="with --tool and --args, in place of --id: the seat that made the call")
+    p.add_argument("--tool", help="the tool that was called")
+    p.add_argument("--args", help="the tool's input as JSON, exactly as it was called")

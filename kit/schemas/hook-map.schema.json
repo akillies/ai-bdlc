@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC hook map",
+  "description": "For one seat, which tool calls a pre-tool hook lets through, which it refuses and which it puts to the gate. The first rule that matches a call decides it, and a call no rule matches is refused. The file is kept where the seat cannot write.",
+  "type": "object",
+  "required": [
+    "rules"
+  ],
+  "properties": {
+    "note": {
+      "type": "string"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tool"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "tool": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A regular expression the tool's name must match in full."
+          },
+          "path_prefix": {
+            "type": "string",
+            "description": "Every location the call names must sit under this path of the business folder."
+          },
+          "command": {
+            "type": "string",
+            "description": "A regular expression the exact command string must match in full."
+          },
+          "arg_match": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "description": "For each named argument, a regular expression its value must match in full."
+          },
+          "skip": {
+            "type": "boolean",
+            "description": "Let the call through without asking the gate. For reading, and for the seat's own AI-BDLC server."
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The action in the seat's catalogue that names this tool. The hook then asks the gate about that action with the tool's input as its arguments, and the catalogue supplies the figures. A figure repeated in the rule must equal the catalogue's."
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reach": {
+            "enum": [
+              "internal",
+              "one_party",
+              "many_parties",
+              "one_client",
+              "many_clients",
+              "public"
+            ]
+          },
+          "reversible": {
+            "type": "boolean"
+          },
+          "correctable": {
+            "type": "boolean"
+          },
+          "stakes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "kind": {
+            "type": "string"
+          },
+          "in_coverage": {
+            "type": "boolean"
+          },
+          "data_beyond_need": {
+            "type": "boolean"
+          },
+          "data_class": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tokens": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@ Changes to the specification. Changes to normative requirements are listed first
 
 ## Unreleased
 
+- One act now needs one approval: `harness` writes a seat's hook map from its action catalogue, the hook asks the gate about the catalogue action that names the tool, an approval given to the seat's request releases the tool call once and the reverse, and `done` records what became of an allowed action.
 - Needle, the desk's helper, is redrawn larger and rounder, with large eyes that look where its marker points, a blink and a smile.
 - The README and AGENTS.md each say where to start: a row for an owner who is not technical, a table that picks between the paper steps, the desk and the command line, the `--lite` form for a small business, and a table from kind of business to line pack.
 - `brief` names the founding documents nobody has approved yet, where it used to say that nothing needed the person.

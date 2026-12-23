@@ -21,7 +21,15 @@ import urllib.parse
 from .base import KIT, fail, people
 from .deskfields import DeskRefusal, desk_checked, desk_fields
 from .deskstate import desk_state, is_folder
-from .desktools import desk_harness, desk_local, tool_argv, tool_change_argv, tool_dropped, tool_kept
+from .desktools import (
+    cmd_harness,
+    desk_harness,
+    desk_local,
+    tool_argv,
+    tool_change_argv,
+    tool_dropped,
+    tool_kept,
+)
 from .levers import levers_html, state
 from .terminal import PROTOCOLS, desk_complete, desk_connections, desk_prompt, desk_proposal, place_refusal
 
@@ -510,3 +518,12 @@ def register(cmd):
     p = cmd("desk", cmd_desk, "a desktop on this machine for setting a business up and running it")
     p.add_argument("--person", required=True, help="the person the desk acts as")
     p.add_argument("--port", type=int, default=8770)
+    p = cmd(
+        "harness",
+        cmd_harness,
+        "write a seat's MCP client configuration and its hook map, from its action catalogue and the tools register",
+    )
+    p.add_argument("--seat", required=True)
+    p.add_argument(
+        "--out", metavar="DIR", help="write <seat>.mcp.json and <seat>.hook-map.json here; printed if omitted"
+    )

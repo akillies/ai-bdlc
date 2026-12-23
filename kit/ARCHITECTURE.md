@@ -54,6 +54,7 @@ The MCP server, the adapters and the desk (`bdlc.py desk`, a page served on this
 | `roster` | Seats, people, roles and their briefcases, the stand-in for a role with no person, and the register of what the business depends on | §6 |
 | `ranking` | The priority list, and a second person's confirmation of an item's figures | §5 |
 | `gate` | Whether a proposed action may proceed; a seat's requests and questions | §8 |
+| `binding` | A seat's request for a catalogue action; the same request put by a pre-tool hook for the tool call the action names, so one approval covers both; what became of an allowed action | §8 |
 | `approvals` | A person's brief, and how a waiting item is resolved | §8 |
 | `stop` | Stopping seats, and the recorded test that the stop works | §8 |
 | `levels` | Evaluations, a seat's record, promotion, demotion, the scheduled watch | §7, §8 |

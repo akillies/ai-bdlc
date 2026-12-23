@@ -4,15 +4,18 @@
 A tool here is an MCP server a seat may use. That the business depends on it, who answers for it, what
 it touches, whether it reaches outside the business and which seats may use it are fields of its entry
 in the register of what the business depends on, written through the `owns` command. How this machine
-starts or reaches the server is kept with the machine's settings. From the two the desk writes, for one
-seat, the files a harness needs. The hook map it writes allows nothing: every tool of every connected
-server is refused until a person writes a rule for it."""
+starts or reaches the server is kept with the machine's settings. From the two, and from the seat's
+action catalogue, the desk and the `harness` command write, for one seat, the files a harness needs.
+The hook map has one rule for each tool a catalogue action names, bound to that action, and refuses
+every other tool of every connected server."""
 
 import json
 import os
+import re
 import shlex
 
-from .base import KIT, load, seats
+from .base import KIT, fail, load, seats
+from .binding import catalogue
 from .deskfields import DeskRefusal
 from .deskkeys import (
     KEY_STORES,
@@ -103,12 +106,66 @@ def tool_dropped(d, f):
     return desk_config_change(lambda mine: mine.get("tools", {}).pop(f["name"], None), d)
 
 
+# The fields of a catalogue action that a bound rule of the hook map repeats. The hook compares each
+# with the catalogue before every call, so a map that has fallen behind is refused.
+REPEATED = (
+    "category",
+    "reach",
+    "reversible",
+    "correctable",
+    "stakes",
+    "kind",
+    "in_coverage",
+    "data_beyond_need",
+    "data_class",
+    "tokens",
+)
+
+
+def bound_rules(d, seat, mine):
+    """One rule of the hook map for each action of the seat's catalogue that names a tool. The catalogue
+    is the one place a person writes category, reach, stakes and reversibility; the rule repeats them and
+    names the action. Returns the rules, and a note for each action whose tool is left refused. A
+    catalogue that cannot be bound to tools without a guess is refused."""
+    actions, why = catalogue(d, seat)
+    if why:
+        raise DeskRefusal(f"The hook map for '{seat}' was not written: {why}.")
+    rules, notes, by_tool = [], [], {}
+    for x in actions:
+        tool = x.get("tool")
+        if tool is None:
+            continue
+        said = f"The hook map for '{seat}' was not written. The action '{x['name']}' names the tool '{tool}'"
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", tool):
+            raise DeskRefusal(f"{said}, which is not a plain tool name. Give the tool's exact name.")
+        if tool in by_tool:
+            raise DeskRefusal(
+                f"{said}, and so does the action '{by_tool[tool]}'. A call to that tool could not be bound "
+                "to one of them. Give each tool to one action."
+            )
+        by_tool[tool] = x["name"]
+        if tool.startswith("mcp__bdlc__") or not any(
+            tool.startswith(f"mcp__{t['name']}__") and tool != f"mcp__{t['name']}__" for t in mine
+        ):
+            notes.append(
+                f"The action '{x['name']}' names the tool '{tool}', which is not a tool of a server the "
+                "register lets this seat use. No rule was written for it, so the hook refuses it. Enter the "
+                "server in the register with this seat named, or write a rule for a built-in tool by hand, "
+                "with the path or the exact command it is limited to."
+            )
+            continue
+        rules.append({"tool": re.escape(tool), "action": x["name"], **{k: x[k] for k in REPEATED if k in x}})
+    return sorted(rules, key=lambda r: r["tool"]), notes
+
+
 def desk_harness(d, seat):
     """For one seat, the two files a technical person gives its harness: the MCP client configuration,
-    with the seat's own AI-BDLC server always in it, and a hook map to start from."""
+    with the seat's own AI-BDLC server always in it, and the hook map, written from the seat's action
+    catalogue and the register of tools. The desk and the `harness` command both call this."""
     if seat not in {s["id"] for s in seats(d)}:
         raise DeskRefusal(f"There is no seat called '{seat}'.")
     mine = [t for t in desk_tools(d) if seat in t["seats"]]
+    bound, unbound = bound_rules(d, seat, mine)
     servers = {
         "bdlc": {
             "command": "python3",
@@ -117,6 +174,7 @@ def desk_harness(d, seat):
         }
     }
     notes = ["Set BDLC_ANCHOR to a file outside the business folder that the seat's account cannot write."]
+    notes += unbound
     for t in mine:
         if t["command"]:
             servers[t["name"]] = {"command": t["command"][0], "args": t["command"][1:]}
@@ -135,12 +193,17 @@ def desk_harness(d, seat):
             )
     refused = ", ".join(f"mcp__{t['name']}__.*" for t in mine) or "none connected yet"
     hooks = {
-        "note": f"A starting hook map for the seat '{seat}'. First matching rule wins. Anything with no rule "
-        f"is refused, so every tool of every connected server is refused as this file stands ({refused}). "
-        "A person adds one rule for each tool the seat may use, with its category, reach, stakes and "
-        "whether it is inside evaluation coverage. The seat never supplies those. Keep this file where the "
-        "seat cannot write. See kit/adapters/claude-code/hook-map.example.json for the form of a rule.",
-        "rules": [{"tool": "mcp__bdlc__.*", "skip": True}],
+        "note": f"The hook map for the seat '{seat}', written from its action catalogue (actions/{seat}.json) "
+        "and the register of tools. First matching rule wins. Anything with no rule is refused, so a tool "
+        f"of a connected server ({refused}) is refused unless a rule below names it. Each rule that carries "
+        "'action' is bound to that action of the catalogue: the hook asks the gate about the action with the "
+        "tool's input as its arguments, and the catalogue supplies category, reach, stakes and the rest. "
+        "The figures repeated here are compared with the catalogue at every call, and a difference is "
+        "refused. To change one, change the catalogue and write this file again with `harness`. To let the "
+        "seat use a tool, name the tool in a catalogue action. A rule for a built-in tool, a path or one "
+        "channel is written by hand: see kit/adapters/claude-code/hook-map.example.json. Keep this file "
+        "where the seat cannot write.",
+        "rules": [{"tool": "mcp__bdlc__.*", "skip": True}, *bound],
     }
     return {
         "seat": seat,
@@ -148,7 +211,32 @@ def desk_harness(d, seat):
         "hooks": json.dumps(hooks, indent=2) + "\n",
         "notes": notes,
         "tools": [t["name"] for t in mine],
+        "bound": {r["action"]: r["tool"] for r in bound},
     }
+
+
+def cmd_harness(a):
+    """Write the two files a seat's harness needs, or print them."""
+    try:
+        got = desk_harness(a.dir, a.seat)
+    except DeskRefusal as e:
+        fail(str(e))
+    if not a.out:
+        files = {"mcp": json.loads(got["mcp"]), "hooks": json.loads(got["hooks"]), "notes": got["notes"]}
+        print(json.dumps(files, indent=2))
+        return
+    os.makedirs(a.out, exist_ok=True)
+    for name, text in ((".mcp.json", got["mcp"]), (".hook-map.json", got["hooks"])):
+        with open(os.path.join(a.out, a.seat + name), "w") as f:
+            f.write(text)
+        print("wrote " + os.path.join(a.out, a.seat + name))
+    n = len(got["bound"])
+    print(
+        f"{n} tool{'' if n == 1 else 's'} bound to a catalogue action. Every other tool of a connected "
+        "server is refused. Keep the hook map where the seat cannot write, and point BDLC_HOOK_MAP at it."
+    )
+    for note in got["notes"]:
+        print("note: " + note)
 
 
 def desk_key_list(d):
