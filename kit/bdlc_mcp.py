@@ -126,7 +126,19 @@ PERSON_COMMANDS = {
     "trust": (("trust", "--seat", "$seat", "--category", "$category"), ()),
     "record_evidence": (
         ("log", "$what", "--seat", "$seat", "--category", "$category", "--by", ME),
-        ("outcome", "agreement", "n", "value", "contribution", "rounds", "routine", "note", "kind"),
+        (
+            "on",
+            "result",
+            "outcome",
+            "agreement",
+            "n",
+            "value",
+            "contribution",
+            "rounds",
+            "routine",
+            "note",
+            "kind",
+        ),
     ),
     "get_document": (("get", "$doc"), ()),
     "sign_document": (("sign", "$doc", "--by", ME), ("reason", "mechanism", "money", "trust", "hours")),
@@ -565,11 +577,15 @@ class Kit:
             (
                 "record_evidence",
                 "Record evidence about a seat's work: a review, a shadow run, a counter-measure reading, "
-                "an outcome in dollars, a reversal or an incident.",
+                "an outcome in dollars, a reversal or an incident. A review or a shadow comparison counts "
+                "toward promotion when `on` names the record entry of the item the seat produced, and a "
+                "shadow comparison gives `result`.",
                 obj(
                     {
                         "what": {"enum": ["review", "shadow", "measure", "outcome", "reversal", "incident"]},
                         **sc,
+                        "on": S,
+                        "result": {"enum": ["agree", "differ"]},
                         "outcome": {
                             "enum": ["approved", "minor_edit", "rewritten", "caught_auto", "caught_person"]
                         },

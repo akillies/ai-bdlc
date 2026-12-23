@@ -22,6 +22,7 @@ from . import (
     levers,
     log,
     metering,
+    ontology,
     packs,
     ranking,
     record,
@@ -38,6 +39,7 @@ from .extend import LAYER_COMMANDS, core
 MODULES = (
     packs,
     export,
+    ontology,
     documents,
     roster,
     engineering,

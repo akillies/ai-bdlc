@@ -845,9 +845,9 @@ class Desk(Base):
     def earn_level_two(self):
         """A seat at Level 1 whose record meets every criterion for Level 2, and the desk started as the owner."""
         self.to_junior()
-        self.reviews(30)
+        ids = self.evidence(30)
+        self.shadows(ids=ids)
         self.tick(days=31)
-        self.log("shadow", "--agreement", "0.96", "--n", "40")
         self.log("measure", "--value", "1")
         self.log("outcome", "--contribution", "900")
         self.evaluate()
