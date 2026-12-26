@@ -71,18 +71,42 @@ def reach_of(value):
 
 
 LOWERING = ("reach", "stakes", "reversible", "correctable", "in_coverage", "data_beyond_need")
-LOWERING += ("subject_effect", "kind", "standing")
+LOWERING += ("subject_effect", "standing")
+SAFE_SEAT = re.compile(r"[A-Za-z0-9._-]+")
 
 
-def limited(d, seat_id, req):
-    """The request with what only the catalogue may lower put back, and a line for each field it put back.
-    A request that names an action of the seat's catalogue cannot state it as less risky than the entry
-    does: a reach, stakes, reversibility, coverage, kind, standing, subject effect or data need that
-    would lower the answer is replaced by the entry's value (a value the entry leaves out is read as the
-    most cautious one). `moves_money: false` counts only where the catalogue entry says it, whoever the
+def taken_from(entry, req):
+    """The values of a catalogue entry that replace what a request states: its category, data class and
+    kind, and its token estimate where the request states a smaller one or none."""
+    used = {f: entry.get(f) for f in ("category", "data_class", "kind") if isinstance(entry.get(f), str)}
+    if req.get("kind") in FORBIDDEN_KINDS:
+        used.pop("kind", None)  # a stated forbidden kind only sends the action to a person
+    tokens = entry.get("tokens")
+    if isinstance(tokens, int) and not isinstance(tokens, bool) and tokens >= 0:
+        asked = req.get("tokens")
+        if not (isinstance(asked, int) and not isinstance(asked, bool) and asked >= tokens):
+            used["tokens"] = tokens
+    return used
+
+
+def overlay(d, req):
+    """The request with its catalogue entry laid over it, and a line for each field the entry changed. The
+    gate applies this before any check reads the request, so every check reads the same values. A request
+    that names an action of the seat's catalogue is judged in the entry's category, with the entry's data
+    class, kind and token estimate; a data class the entry leaves out is read as every class. A stated
+    kind the spec forbids, or a larger token estimate, is kept, since it can only make the answer more
+    cautious. A reach, stakes, reversibility, coverage, standing, subject effect or data need that would
+    lower the answer is replaced by the entry's value (a value the entry leaves out is read as the most
+    cautious one). `moves_money: false` counts only where the catalogue entry says it, whoever the
     request is from. A request that names no catalogue action is taken as it states itself, since it
     comes from a harness whose rule a person wrote."""
-    entry = listed_action(d, seat_id, req.get("action")) or {}
+    if (
+        not isinstance(req, dict)
+        or not isinstance(req.get("seat"), str)
+        or not SAFE_SEAT.fullmatch(req["seat"])
+    ):
+        return req, []
+    entry = listed_action(d, req["seat"], req.get("action")) or {}
     out, notes = dict(req), []
 
     def put_back(field, why):
@@ -101,6 +125,21 @@ def limited(d, seat_id, req):
         put_back("moves_money", "the catalogue entry for this action does not say it moves no money")
     if not entry:
         return out, notes
+    used = taken_from(entry, req)
+    if "data_class" not in used and "data_class" in req:
+        out.pop("data_class")  # the entry names no class, so every class is touched
+        notes.append(
+            f"the request stated 'data_class' as {json.dumps(req['data_class'])}, and the catalogue entry "
+            f"'{entry.get('name')}' names none, so the action is read as touching every class"
+        )
+    for f, v in used.items():
+        if req.get(f) != v:
+            out[f] = v
+            if f in req:
+                notes.append(
+                    f"the request stated '{f}' as {json.dumps(req[f])}, and the catalogue entry "
+                    f"'{entry.get('name')}' states {json.dumps(v)}. The catalogue's value was used"
+                )
     why = f"the catalogue entry '{entry.get('name')}' states {{}}. Only the catalogue lowers it"
     for f in LOWERING:
         asked, listed = req.get(f), entry.get(f)
@@ -119,11 +158,9 @@ def limited(d, seat_id, req):
             lower = bool(listed) and not asked
         elif f == "subject_effect":
             lower = listed not in (None, "none") and asked in (None, "none")
-        elif f == "kind":
-            lower = listed in FORBIDDEN_KINDS and asked != listed
         else:
             lower = listed == "commitment" and asked != "commitment"
-        if lower and (f in req or f in ("data_beyond_need", "subject_effect", "kind", "standing")):
+        if lower and (f in req or f in ("data_beyond_need", "subject_effect", "standing")):
             put_back(f, why.format(json.dumps(listed) if f in entry else "nothing"))
     return out, notes
 

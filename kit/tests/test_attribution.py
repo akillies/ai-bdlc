@@ -109,6 +109,25 @@ class Attribution(Base):
         self.assertIn("made with no seat actor", said.stderr)
         self.assertEqual(self.trust()["evidence"]["reviews_of_items_made_by_hand"], 1)
 
+    def test_an_item_counts_only_in_the_category_it_was_made_in(self):
+        self.init()
+        asked = self.inproc(
+            "ask", self.d, "--seat", SEAT, "--purpose", "p", "--question", "q", "--recommendation", "r",
+            "--if-no-answer", "wait", ok=0, actor=SEAT,
+        ).stdout.split(":")[0]  # fmt: skip
+        said = self.inproc(
+            "log", self.d, "review", "--seat", SEAT, "--category", CAT, "--by", OWNER, "--outcome", "approved",
+            "--on", asked, ok=1,
+        )  # fmt: skip
+        self.assertIn("one made in no category counts in none", said.stderr)
+        # A review written into the record some other way does not give the ask a category either.
+        from core.evidence import gathered
+
+        ask = next(e for e in self.entries() if e["id"] == asked)
+        review = {"id": "r999999", "type": "review", "seat": SEAT, "category": CAT, "ref": asked}
+        found = gathered([{"id": "r0", "type": "note"}, ask, review], SEAT, CAT, 0, None)
+        self.assertEqual((found["tied"], found["by_hand"]), ([], []))
+
     def test_the_mark_is_the_records_own_and_survives_an_erasure(self):
         self.init()
         with self.assertRaises(TypeError):

@@ -64,7 +64,7 @@ def gathered(rec, seat_id, category, start, model_version):
         for e in tail
         if e["type"] in PRODUCED
         and e.get("seat") == seat_id
-        and e.get("category") in (category, None)
+        and e.get("category") == category  # an item made in no category counts in none
         and not e.get("approval")
     }
     reviewed, tied, stated, by_hand = set(), [], [], []

@@ -162,8 +162,11 @@ def produced_by(d, a, rec):
     item = next((e for e in rec if e["id"] == a.on), None)
     if not item or item["type"] not in PRODUCED:
         fail(f"--on must name a request, an ask or a run the seat made, by its id. '{a.on}' is none of these")
-    if item.get("seat") != a.seat or item.get("category") not in (a.category, None):
-        fail(f"{a.on} was not produced by {a.seat} in {a.category}")
+    if item.get("seat") != a.seat or item.get("category") != a.category:
+        fail(
+            f"{a.on} was not produced by {a.seat} in {a.category}. An item counts only in the category it "
+            "was made in, and one made in no category counts in none"
+        )
     return item
 
 

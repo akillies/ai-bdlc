@@ -100,8 +100,10 @@ def cmd_act(a):
     except ValueError as e:
         refuse(str(e))
     try:  # a closed location is refused wherever the call names it, whatever the argument is called
-        paths += [x for x in watched(d, a.seat, args) if x not in paths]
-        shaky = unreadable(d, args.get("command") if isinstance(args, dict) else None)
+        inside = watched(d, a.seat, args)
+        paths += [x for x in inside if x not in paths]
+        command = args.get("command") if isinstance(args, dict) else None
+        shaky = unreadable(d, command, a.seat) or encloses(d, args) or (not inside and buried(d, command))
     except ValueError as e:
         refuse(str(e))
     if shaky:
@@ -176,7 +178,6 @@ def command_paths(command):
 MAX_VALUE = 1024  # a value longer than this, or with a line break or other control character, is not a path
 MAX_VALUES = 2000
 UNSURE = re.compile(r"[*?\[\]{}$`\\]")
-CHANGES_PLACE = {"cd", "pushd", "popd", "eval", "source"}
 
 
 def every_text(value):
@@ -263,22 +264,117 @@ def watched(d, seat_id, args):
     return list(dict.fromkeys(found))
 
 
-def unreadable(d, command):
+# Commands that change what a later word of the same command means: a change of directory, a link, a
+# move, a mount, an alias, a shell setting or a command run in the shell's own place.
+CHANGES_PLACE = {"cd", "pushd", "popd", "eval", "source", ".", "exec", "chroot", "mount", "ln", "link", "mv"}
+CHANGES_PLACE |= {"rename", "alias", "unalias", "export", "set", "unset", "declare", "typeset"}
+RELEASE = (
+    "It is refused unless a hook-map rule names exactly this command, written out in full with its special "
+    "characters escaped"
+)
+
+
+def closed_roots(d):
+    """The closed locations of BOUNDARIES.json as written and as the file system resolves them."""
+    closed = [z for z in boundaries_of(d).get("closed") or [] if isinstance(z, str) and z.strip()]
+    return [(z, resolved(d, z)) for z in closed]
+
+
+def above(d, text, bases, roots):
+    """The closed location a text holds when read as a folder above it, or None. `.` in the business folder
+    holds every closed location in it, and so does `..` from the seat's workspace."""
+    for form in as_path(text):
+        for base in bases:
+            got = os.path.realpath(os.path.join(base, os.path.expanduser(form)))
+            for z, root in roots:
+                if contained(root, got, fold=True) and not contained(got, root, fold=True):
+                    return z
+    return None
+
+
+def plain_path(text):
+    """A text as the closed names are looked for in it: Unicode form and letter case folded, a backslash
+    read as a slash, and runs of slashes and `./` steps taken out."""
+    text = unicodedata.normalize("NFKC", text).casefold().replace("\\", "/")
+    text = re.sub(r"/+", "/", text)
+    while "/./" in text:
+        text = text.replace("/./", "/")
+    return text[2:] if text.startswith("./") else text
+
+
+def closed_names(d, roots):
+    """Each closed location as a name to look for inside a word: as written, and relative to the folder."""
+    names, home = set(), os.path.realpath(d)
+    for z, root in roots:
+        names.add(plain_path(z).strip("/"))
+        if contained(root, home):
+            names.add(plain_path(os.path.relpath(root, home)))
+    return {n for n in names if n not in ("", ".")}
+
+
+def unreadable(d, command, seat_id=None):
     """Why a shell command cannot be read with certainty where closed locations exist, or None. A glob
-    character, a variable, a command substitution, a backslash or a change of directory in it can
-    make a word mean something other than what it shows."""
+    character, a variable, a command substitution, a backslash or a command that changes what a later word
+    means can make a word mean something other than what it shows. A word that names a folder holding a
+    closed location (`.` in the business folder, `../..` from the workspace) reaches it as well."""
     if not isinstance(command, str) or not command:
         return None
-    if not [z for z in boundaries_of(d).get("closed") or [] if isinstance(z, str) and z.strip()]:
+    roots = closed_roots(d)
+    if not roots:
         return None
     words = command_words(command)
+    bases = [d] + ([resolved(d, workspace_of(d, seat_id))] if seat_id else [])
+    for w in words:
+        held = above(d, w, bases, roots)
+        if held:
+            return (
+                f"the word '{clean(w, 200)}' in this command names a folder that holds '{clean(held, 200)}', "
+                "which BOUNDARIES.json closes to every seat, so the command could reach it. Name a path inside "
+                "the seat's workspace instead. " + RELEASE
+            )
     if UNSURE.search(command) or CHANGES_PLACE & set(words):
         return (
-            "this command has a glob character, a variable, a command substitution, a backslash or a change "
-            "of directory in it, so what it reaches cannot be read with certainty, and BOUNDARIES.json closes "
-            "locations. It is refused unless a hook-map rule names exactly this command, written out in full "
-            "with its special characters escaped"
+            "this command has a glob character, a variable, a command substitution, a backslash, or a command "
+            "that changes what a later word means (a change of directory, a link, a move, a mount, an alias or "
+            "a shell setting), so what it reaches cannot be read with certainty, and BOUNDARIES.json closes "
+            "locations. " + RELEASE
         )
+    return None
+
+
+def buried(d, command):
+    """The closed location a shell command names inside a larger word, or None. Each name is looked for in
+    every word and in the command as written, as part of a word (`-Cevaluations`, `open("evaluations/x")`),
+    with letter case and separators folded. A word that only mentions the name is refused as well."""
+    if not isinstance(command, str) or not command:
+        return None
+    roots = closed_roots(d)
+    names = closed_names(d, roots)
+    for text in [command] + command_words(command):
+        found = next((n for n in sorted(names) if n in plain_path(text)), None)
+        if found:
+            return (
+                f"this command names the closed location '{clean(found, 200)}' inside a word, so it may reach "
+                "what BOUNDARIES.json closes to every seat. " + RELEASE
+            )
+    return None
+
+
+def encloses(d, args):
+    """Why a tool's input names a folder that holds a closed location, or None. Every text in the input but
+    its command is read as a path from the business folder, so a search or a copy of `.` is refused. The
+    words of a command are read by `unreadable`."""
+    roots = closed_roots(d)
+    if not roots or not isinstance(args, dict):
+        return None
+    for text in every_text({k: v for k, v in args.items() if k != "command"}):
+        held = above(d, text, [d], roots)
+        if held:
+            return (
+                f"the value '{clean(text, 200)}' names a folder that holds '{clean(held, 200)}', which "
+                "BOUNDARIES.json closes to every seat, so the call could reach it. Name a path inside the seat's "
+                "workspace instead"
+            )
     return None
 
 

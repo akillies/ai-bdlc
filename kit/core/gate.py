@@ -41,7 +41,7 @@ from .rights import agreement, decider_for, row_for
 from .screen import carries_a_secret, names_someone
 from .seal import TOKEN
 from .signing import unsigned_grant
-from .zones import drafting, limited, never, out_of_bounds, personal_kind, reach_of
+from .zones import drafting, never, out_of_bounds, overlay, personal_kind, reach_of
 
 
 def week_tokens(rec, seat):
@@ -67,13 +67,14 @@ def week_spend(rec, seat):
 
 
 def decide(d, req, as_if_stopped=(), hooked=False):
-    """Decide the request, with a line about each stated value the catalogue overrides."""
+    """Decide the request, with a line about each stated value the catalogue overrides. The catalogue
+    entry the request names is laid over it first, so no check reads a value the entry contradicts, and
+    the request is recorded and matched to an approval in that form."""
+    req, notes = overlay(d, req)
     refusal, admitted = admit(d, req, as_if_stopped)
     if refusal:
-        return refusal
-    said = req  # what was asked, as the record and a person's approval know it
-    req, notes = limited(d, admitted[0]["id"], req)
-    decision, reasons, flag = judge_request(d, req, admitted, hooked, said)
+        return refusal[0], refusal[1] + notes, refusal[2]
+    decision, reasons, flag = judge_request(d, req, admitted, hooked, req)
     return decision, reasons + notes, flag
 
 
@@ -441,6 +442,7 @@ def cmd_gate(a):
     d = a.dir
     hooked = bool(getattr(a, "tool", None))  # only `act --tool` sets it; a request cannot claim it
     decision, reasons, flag = decide(d, req, hooked=hooked)
+    req = overlay(d, req)[0]  # recorded as the gate judged it
     if (
         not isinstance(req, dict)
         or not os.path.exists(seat_path(d, str(req.get("seat"))))

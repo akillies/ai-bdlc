@@ -486,3 +486,132 @@ class Declared(Base):
         self.tick()
         code, out = self.gate(reach="internal", stakes=1, kind="patient", summary="ann@acme.test")
         self.assertEqual(out["decision"], "deny")
+
+    # 8. The catalogue entry a request names is laid over it before any check reads it
+
+    def test_a_request_naming_a_catalogue_action_cannot_restate_its_category_kind_or_data_class(self):
+        self.init()
+        low = dict(reach="internal", reversible=True, in_coverage=True, stakes=2)
+        self.add_action("schedule-payment", category="payables-prep", **low)  # a money category
+        self.add_action("wire", category="cash-forecast", kind="wire-transfer", **low)
+        self.add_action("crm", category="cash-forecast", data_class="client", **low)
+        self.seat(lambda s: s["may_never"].append("wire-transfer"))
+        gate_module = sys.modules["core.gate"]
+        real, seen = gate_module.admit, []
+
+        def senior(d, req, stopped=()):  # a Senior seat in every category, without the months it takes
+            seen.append(req)
+            refused, admitted = real(d, req, stopped)
+            return (refused, None) if refused else (None, (admitted[0], admitted[1], 2))
+
+        os.environ.update(BDLC_TEST="1", BDLC_NOW=self.clock.isoformat())
+        try:
+            gate_module.admit = senior
+            ask = {"seat": SEAT, "tokens": 10, **low}
+            decision, reasons, _ = bdlc.decide(
+                self.d, dict(ask, action="schedule-payment", category="cash-forecast")
+            )
+            self.assertEqual(seen[-1]["category"], "payables-prep")  # what admit read, and the level with it
+            self.assertEqual(decision, "needs_approval")
+            self.assertTrue(any("marks the category 'payables-prep' as money" in r for r in reasons), reasons)
+            self.assertTrue(any("stated 'category' as \"cash-forecast\"" in r for r in reasons), reasons)
+            for kind in ({}, {"kind": "normal"}):
+                decision, reasons, _ = bdlc.decide(
+                    self.d, dict(ask, action="wire", category="cash-forecast", **kind)
+                )
+                self.assertEqual(decision, "deny", kind)
+                self.assertIn("may never 'wire-transfer'", reasons[0])
+        finally:
+            gate_module.admit = real
+            os.environ.pop("BDLC_NOW", None)
+        self.edit(
+            "BOUNDARIES.json",
+            lambda b: b.update(inference={"classes": {"client": ["local"], "public": ["local", "cloud"]}}),
+        )
+        self.seat(lambda s: s["model"].update(runs_in="cloud"))
+        for stated in ({"data_class": "public"}, {}):
+            self.tick()
+            code, out = self.gate(action="crm", category="cash-forecast", **low, **stated)
+            self.assertEqual((code, out["decision"]), (3, "deny"), stated)
+            self.assertIn("data of class 'client'", out["reasons"][0])
+        # The record keeps the category the gate judged the request in.
+        self.tick()
+        self.gate(action="schedule-payment", category="cash-forecast", **low)
+        self.assertEqual(self.gates()[-1]["category"], "payables-prep")
+        self.assertEqual(self.gates()[-1]["request"]["category"], "payables-prep")
+
+    # 9. A shell word that holds a closed location, links to one or hides one
+
+    def test_a_shell_word_that_holds_hides_or_links_to_a_closed_location_is_refused(self):
+        self.init()
+        self.permissive()
+        with open(os.path.join(self.d, "evaluations", "secret.json"), "w") as f:
+            f.write("{}")
+        os.makedirs(os.path.join(self.d, WS), exist_ok=True)
+        refused = (
+            "grep -r '' .",
+            "grep -r x ../..",
+            "tar cf - .",
+            "find . -type f",
+            "cp -r . " + WS + "/copy",
+            "zip -r out.zip .",
+            "ls " + self.d,
+            "ln -s ../.. " + WS + "/u3 && cat " + WS + "/u3/evaluations/secret.json",
+            "mv " + WS + "/a " + WS + "/b",
+            "alias c=cat",
+            "python3 -c 'print(open(\"evaluations/secret.json\").read())'",
+            "grep -fevaluations/secret.json x",
+            "tar -Cevaluations -cf - .",
+            "cat x/./EVALUATIONS-copy.json",
+        )
+        for cmd in refused:
+            p = self.hook("Bash", {"command": cmd})
+            self.assertEqual(p.returncode, 2, cmd)
+            self.assertIn("names exactly this command", p.stderr, cmd)
+        self.assertIn(
+            "names a folder that holds 'evaluations/'", self.hook("Bash", {"command": "grep -r x ."}).stderr
+        )
+        self.assertIn("inside a word", self.hook("Bash", {"command": "grep -fevaluations/s x"}).stderr)
+        for cmd in ("ls " + WS, "cat " + WS + "/notes.md", "git status", "ls"):
+            self.assertEqual(self.hook("Bash", {"command": cmd}).returncode, 0, cmd)
+        # A connector's or a file tool's value that names a folder above a closed location.
+        for tool, tin in (
+            ("mcp__x__go", {"dir": "."}),
+            ("mcp__x__go", {"dir": self.d}),
+            ("mcp__x__go", {"p": ".."}),
+        ):
+            p = self.hook(tool, tin)
+            self.assertEqual(p.returncode, 2, tin)
+            self.assertIn("names a folder that holds", p.stderr)
+        self.assertEqual(self.hook("mcp__x__go", {"dir": WS}).returncode, 0)
+        # A rule that names exactly one such command releases it, and never a closed path itself.
+        hidden = "python3 -c 'print(open(\"evaluations/secret.json\").read())'"
+        escape = __import__("re").escape
+        self.permissive(
+            *(
+                {"tool": "Bash", "command": escape(c), "skip": True}
+                for c in ("grep -r x .", hidden, "cat evaluations/secret.json")
+            )
+        )
+        with open(self.map) as f:
+            rules = [r for r in json.load(f)["rules"] if r.get("command") != ".*"]
+        with open(self.map, "w") as f:
+            json.dump({"rules": rules}, f)
+        self.assertEqual(self.hook("Bash", {"command": "grep -r x ."}).returncode, 0)
+        self.assertEqual(self.hook("Bash", {"command": hidden}).returncode, 0)
+        self.assertEqual(self.hook("Bash", {"command": "grep -r y ."}).returncode, 2)
+        self.assertEqual(self.hook("Bash", {"command": "cat evaluations/secret.json"}).returncode, 2)
+
+    def test_act_refuses_a_command_that_reaches_a_closed_location_by_a_folder_above_it_or_a_link(self):
+        self.init()
+        self.add_action("shell", tool="Bash")
+        for cmd in (
+            "grep -r x .",
+            "ln -s ../.. " + WS + "/u && cat " + WS + "/u/evaluations/x",
+            "tar -Cevaluations -cf - x",
+        ):
+            self.tick()
+            p = self.run_tool("act", self.d, "--seat", SEAT, "--action", "shell", "--tool", "Bash",
+                              "--args", json.dumps({"command": cmd}), actor=SEAT)  # fmt: skip
+            self.assertNotEqual(p.returncode, 0, cmd)
+            self.assertIn("names exactly this command", p.stdout + p.stderr, cmd)

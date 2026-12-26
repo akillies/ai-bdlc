@@ -115,20 +115,24 @@ def decide(payload, folder, seat, rules):
     with open(os.path.join(folder, "seats", seat + ".json")) as f:
         if json.load(f).get("stopped"):
             return 2, "this seat is stopped."
-    from core.binding import unreadable, watched
+    from core.binding import buried, encloses, unreadable, watched
     from core.zones import out_of_bounds
 
     paths += [
         x for x in watched(folder, seat, tin) if x not in paths
     ]  # a closed place, whatever the argument is named
-    shaky = unreadable(folder, command)
-    if shaky and not any(names_exactly(r, tool, command) for r in rules):
+    exact = any(names_exactly(r, tool, command) for r in rules)
+    shaky = unreadable(folder, command, seat)
+    if shaky and not exact:
         return 2, shaky + "."
     # Every path the call names, at any depth and in its command, against what the boundaries close and
     # the seat's workspace. This holds for a rule that skips the gate as much as for one that asks it.
-    refused = out_of_bounds(folder, seat, {"paths": paths, "writes": writes})
+    refused = out_of_bounds(folder, seat, {"paths": paths, "writes": writes}) or encloses(folder, tin)
     if refused:
         return 2, refused + "."
+    hidden = buried(folder, command)  # a closed name inside a larger word of the command
+    if hidden and not exact:
+        return 2, hidden + "."
 
     def absolute(x):
         return os.path.join(folder, os.path.expanduser(x)) if x and not os.path.isabs(x) else x

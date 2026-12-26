@@ -197,11 +197,14 @@ class Base(unittest.TestCase):
         )
 
     def add_action(self, name, **fields):
-        """A second entry in the seat's catalogue, copied from its first and changed by `fields`. The gate
-        takes `moves_money: false` only from a catalogue entry, so a test that needs it adds one."""
+        """A second entry in the seat's catalogue, copied from its first, in the tests' category and changed
+        by `fields`. The gate takes `moves_money: false` and the category only from a catalogue entry, so a
+        test that needs them adds one."""
 
         def add(c):
-            c["actions"].append({**c["actions"][0], "name": name, "tool": "tool-" + name, **fields})
+            c["actions"].append(
+                {**c["actions"][0], "name": name, "tool": "tool-" + name, "category": CAT, **fields}
+            )
 
         self.edit(f"actions/{SEAT}.json", add)
 
