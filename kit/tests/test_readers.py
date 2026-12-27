@@ -45,6 +45,11 @@ class Lexer(unittest.TestCase):
             with self.assertRaises(ValueError, msg=cmd):
                 bdlc.command_words(cmd)
 
+    def test_a_quoted_sentence_with_an_apostrophe_is_read_by_its_plain_words(self):
+        words = bdlc.command_words('git commit -m "don\'t touch evaluations/secret.json"')
+        self.assertIn("evaluations/secret.json", words)
+        self.assertIn("git", words)
+
     def test_a_program_is_known_by_its_base_name(self):
         self.assertEqual(bdlc.program("/bin/mv"), "mv")
         self.assertEqual(bdlc.program("/usr/bin/LN"), "ln")

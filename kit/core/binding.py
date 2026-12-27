@@ -224,9 +224,11 @@ def as_path(text):
 def command_words(command, depth=2):
     """Every word of a command, with and without a slash, the value of each `name=value` word, and the
     words of any word that is itself a command (`sh -c "cat x"`), to a depth of two. Raises ValueError
-    where the command, or a word of it read as a command, cannot be split."""
+    where the command cannot be split, or where a word handed to a shell or a program to run (`-c`, `-e`,
+    `eval`) cannot. Any other quoted word that cannot be split as a command of its own, such as a sentence
+    with an apostrophe, is read by its plain words."""
     words = split_command(command)
-    out = []
+    out, before = [], ""
     for w in words:
         if not w or set(w) <= PUNCTUATION:
             continue
@@ -234,7 +236,13 @@ def command_words(command, depth=2):
         if "=" in w:
             out.append(w.split("=", 1)[1])
         if depth and re.search(r"\s", w):
-            out += command_words(w, depth - 1)
+            try:
+                out += command_words(w, depth - 1)
+            except ValueError:
+                if before in ("-c", "-lc", "-ic", "-e", "eval", "exec"):
+                    raise  # handed to a shell or a program as its text to run
+                out += w.split()  # quoted prose with an apostrophe: read its plain words
+        before = w
     return out
 
 
