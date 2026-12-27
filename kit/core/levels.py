@@ -49,6 +49,7 @@ from .record import append, by_the_seat, from_elsewhere, level_since, of, read_r
 from .roster import register_flags
 from .signing import unsigned_grant
 from .switches import restricts
+from .waitflag import stalled_lines
 
 
 def wilson(k, n, z=1.96):
@@ -662,6 +663,7 @@ def cmd_watch(a):
                 f"LESSON {x['id']}: proposed {days} days ago and undecided. "
                 f"Tell {x['answers_to'] or 'a listed person'}: accept it, decline it or leave it behind"
             )
+    out += stalled_lines(rec, pol)
     for fn in each("watch", d):
         out += fn(core(), d)
     print("\n".join(out) if out else "nothing to do")

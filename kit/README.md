@@ -14,7 +14,7 @@ kit/
   desk/          the page the `desk` command serves: one HTML file, one stylesheet, one script
   schemas/       JSON Schema for every file in a business folder, and for packs
   domains/       the root ontology, the roles every business has, and one line pack per kind of business
-  adapters/      a pre-tool hook, MCP client examples, an AI-SDLC adapter, an Auto Ontology adapter, a policy export
+  adapters/      a pre-tool hook, MCP client examples, an AI-SDLC adapter, an Auto Ontology adapter, a policy export, a notify adapter
   layers/        optional layers, each one file. The direction layer lives here (see EXTENDING.md)
   ruff.toml      the style the code is held to
   tests/         the test suite: most tests are refusals, and one fails if a requirement has no test
@@ -337,6 +337,7 @@ A first sitting is walked through, with pictures, in the [desk guide](../docs/gu
 | [adapters/mcp/](adapters/mcp) | Example client configurations for a seat and for a person |
 | [adapters/claude-code/](adapters/claude-code) | A pre-tool hook that asks the gate before any tool call, matching by tool, path, exact command or argument, and binding a tool to the catalogue action that names it |
 | [adapters/ai-sdlc/](adapters/ai-sdlc) | Turns a work item sent with `to-engineering` into an AI-SDLC backlog task and reads its state back; exports the record as an AI-SDLC audit chain and verifies one |
+| [adapters/notify/](adapters/notify) | Reads what waits for each person and hands one plain message each to a file or a program the business names, with the command that opens the brief; it sends nothing itself and approves nothing |
 | [adapters/auto-ontology/](adapters/auto-ontology) | Proposes the business terms in an NVIDIA Auto Ontology export as kinds for a person to approve, and reports what has since changed at the source |
 | [adapters/policy/](adapters/policy) | Exports the folder's rules as a plain decision table any policy engine can load, and as illustrative Cedar |
 

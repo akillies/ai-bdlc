@@ -10,6 +10,8 @@ Two commands are meant to run on a schedule and have none of their own: `watch` 
 
 `watch` applies the automatic demotions, reports budget overruns and spend with no measured impact, flags lessons and ontology proposals that have waited too long, and prints whatever the loaded layers add. It writes one `watch` entry to the record. Run it at least once each working day.
 
+`watch` also names each person who has an approval or a question waiting longer than `waiting_days_before_flag` in `policy.json` (2 days by default), with the count past the figure and the age of the oldest, as `WAITING NAME`. It works this out from the record and writes nothing for it, so the line repeats until the items are decided. The decider's `brief` shows the same line for everyone else's queue.
+
 `watch` also reports a seat paused by repeated failure, as `PAUSED seat/category`, with the reason and the command that lifts it. The pause is described below.
 
 `stop-test` checks that the gate refuses every seat when it is stopped, and records the result with the name of the person it was run for. The specification asks for it to be run on a schedule. Run it at least weekly. It does not prove that a harness calls the gate, so the same test should also be run through each harness in use.
@@ -39,6 +41,12 @@ The seat's accountable person sees the pause in `brief`, with the command that l
 
 # Mondays at 07:15: the weekly stop test, run for a listed person
 15 7 * * 1 BDLC_ANCHOR=/srv/anchor/business.anchor python3 /opt/ai-bdlc/kit/bdlc.py stop-test /srv/business --by "Ada Rowe"
+```
+
+A finding printed by `watch` reaches a person only if the scheduler sends it. To tell each approver that work waits for them, run the [notify adapter](../../kit/adapters/notify/README.md) after `watch`. It hands one message to each person to a file or a program of the business's choosing, keeps what it has announced in a file outside the business folder, and writes nothing in the folder:
+
+```text
+5 7 * * 1-5 python3 /opt/ai-bdlc/kit/adapters/notify/bdlc_notify.py /srv/business --since /srv/notify/state.json --command "sh /srv/notify/send.sh"
 ```
 
 Set `BDLC_ANCHOR` to the same path everywhere the tool runs, so that a scheduled write keeps the anchor current. The account the job runs under must be able to write the business folder and must not be a seat's account.

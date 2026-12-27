@@ -45,11 +45,16 @@ DEFAULT_POLICY = {
             "After a serious fault the seat stays at draft and approve, so the cause can be found "
             "and fixed before it is trusted again."
         ),
+        "waiting_days_before_flag": (
+            "A request nobody opens holds up every seat behind it, so work that waits on a person "
+            "is named once it has waited this long."
+        ),
         "cooldown_days_one_level": (
             "After a one level fall the seat stays at its lower level, so the change that caused it "
             "can be seen to hold."
         ),
     },
+    "waiting_days_before_flag": 2,  # an item waiting on a person longer than this is reported by `watch`
     "person_caught_window_days": 30,
     "team_judgment_bound": 0.3,
     "horizon_weeks": 4,  # how long an item waits if it is not started now; never more than a quarter

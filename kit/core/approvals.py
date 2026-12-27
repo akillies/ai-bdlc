@@ -30,6 +30,7 @@ from .ranking import engineering_returns
 from .record import append, pending, read_record
 from .rights import agreement, row_for, waiting_on
 from .rightsparts import input_called_for, say_told, stamp, to_tell
+from .waitflag import say_stalled
 
 
 def waited(e):
@@ -232,6 +233,7 @@ def cmd_brief(a):
             "You approved the last fifteen in under eight minutes with no edits. If you are reading "
             "them, good. If not, lower your cap with `set approval_cap`."
         )
+    say_stalled(d, rec, policy(d), who)
     for fn in each("brief", d):
         for line in fn(core(), d, for_):
             print(line)

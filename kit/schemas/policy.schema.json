@@ -17,7 +17,7 @@
     },
     "reasons": {
       "type": "object",
-      "description": "A plain sentence for each time-based wait, keyed by the figure it explains (min_days_at_level, cooldown_days_level0, cooldown_days_one_level). `trust` prints it beside the criterion while the wait is unmet.",
+      "description": "A plain sentence for each time-based wait, keyed by the figure it explains (min_days_at_level, cooldown_days_level0, cooldown_days_one_level, waiting_days_before_flag). `trust` prints it beside the criterion while the wait is unmet.",
       "additionalProperties": {
         "type": "string"
       }
@@ -118,6 +118,11 @@
     "max_open_lessons_per_seat": {
       "type": "integer",
       "minimum": 0
+    },
+    "waiting_days_before_flag": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Days an approval or question may wait on a person before `watch` names that person and the oldest item."
     },
     "lesson_max_age_days": {
       "type": "integer",
