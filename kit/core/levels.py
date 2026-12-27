@@ -4,7 +4,6 @@
 import datetime as dt
 import glob
 import json
-import math
 import os
 import re
 import sys
@@ -41,6 +40,7 @@ from .evidence import (
     stated_decision,
     unapproved_documents,
     uncounted,
+    wilson,
 )
 from .extend import core, each
 from .freshness import annotate, evaluation_lines
@@ -53,13 +53,6 @@ from .roster import register_flags
 from .signing import unsigned_grant
 from .switches import restricts
 from .waitflag import stalled_lines
-
-
-def wilson(k, n, z=1.96):
-    if n == 0:
-        return 0.0
-    p = k / n
-    return (p + z * z / (2 * n) - z * math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n)
 
 
 def trust(d, seat_id, category):

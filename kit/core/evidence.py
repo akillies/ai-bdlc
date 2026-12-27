@@ -4,6 +4,7 @@ person only stated, and the cases an incident or a lesson adds to an evaluation 
 
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -19,6 +20,14 @@ from .stats import wilson_interval
 PRODUCED = ("gate", "ask", "run")
 # Gate decisions under which the seat proposed something a person can compare with what they did.
 COMPARABLE = ("shadow", "allow", "needs_approval", "person_leads")
+
+
+def wilson(k, n, z=1.96):
+    """The lower bound of the Wilson interval for k successes in n."""
+    if n == 0:
+        return 0.0
+    p = k / n
+    return (p + z * z / (2 * n) - z * math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n)
 
 
 def level_start(rec, seat_id, category):
