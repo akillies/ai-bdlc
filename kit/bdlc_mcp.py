@@ -44,6 +44,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "bdlc.py")
 
 
+def stopped_file(seat):
+    """Whether a seat file says the seat is stopped, read as the gate reads it: only exactly false is running."""
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    from core.switches import seat_is_stopped
+
+    return seat_is_stopped(seat)
+
+
 def halted(rec, seat):
     """Whether the record has this seat stopped. The seat's file says the same, as a copy."""
     state = False
@@ -390,7 +399,7 @@ class Kit:
             return json.dumps(
                 {
                     "seat": seat,
-                    "stopped": s["stopped"] or halted(rec, seat),
+                    "stopped": stopped_file(s) or halted(rec, seat),
                     "accountable_person": s["accountable_person"],
                     "levels (0 Observer, 1 Junior, 2 Senior, 3 Principal)": levels,
                     "limits": s["limits"],

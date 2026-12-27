@@ -465,6 +465,62 @@ def find_task(path):
     sys.exit(f"error: {path} is not there, nor in the completed folder beside its tasks folder")
 
 
+def unquoted(v):
+    """A YAML scalar as plain text: a single-quoted or double-quoted value unquoted, any other as written."""
+    if len(v) > 1 and v[0] == v[-1] == "'":
+        return v[1:-1].replace("''", "'")
+    if len(v) > 1 and v[0] == v[-1] == '"':
+        try:
+            return json.loads(v)
+        except ValueError:
+            return v
+    return v
+
+
+def bdlc_block(front):
+    """The fields of the one `bdlc:` block in a task's front matter, as `task` writes it: each indented
+    `name: value` line under it, with a single-quoted value unquoted. None where there is no such block,
+    or more than one, or a field stated twice in it."""
+    lines, block, seen = front.split("\n"), None, 0
+    for i, line in enumerate(lines):
+        if re.fullmatch(r"bdlc:\s*", line):
+            seen += 1
+            block = {}
+            for inner in lines[i + 1 :]:
+                if not inner.startswith((" ", "\t")):
+                    break
+                f = re.fullmatch(r"\s+([A-Za-z]+):\s*(.*?)\s*", inner)
+                if not f or f.group(1) in block:
+                    return None
+                block[f.group(1)] = unquoted(f.group(2))
+    return block if seen == 1 else None
+
+
+def sent_key(folder, front):
+    """The attribution key a task was sent with, read only from its own `bdlc:` block, once it is checked
+    against what `to-engineering` recorded for that key. A task whose block names another item than the
+    one sent under its key is refused, so one task cannot report on another's item."""
+    block = bdlc_block(front)
+    if block is None or not block.get("key"):
+        sys.exit(
+            "error: that task has no single bdlc block with a key, as `task` writes it, so it did not come "
+            "from a business folder or has been edited. Record the status by hand with from-engineering"
+        )
+    key = block["key"]
+    sent = os.path.join(folder, "to-engineering", key + ".json")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}", key) or not os.path.exists(sent):
+        sys.exit(f"error: nothing was sent to engineering with the key '{key}'. See {folder}/to-engineering")
+    with open(sent) as f:
+        item = plain(json.load(f))
+    if block.get("item") != one_line(item.get("business_item", "")):
+        sys.exit(
+            f"error: that task's bdlc block names the item '{one_line(block.get('item', ''))}', and the key "
+            f"'{key}' was sent for '{one_line(item.get('business_item', ''))}'. Nothing was recorded. Check "
+            "which task this is"
+        )
+    return key
+
+
 def cmd_status(a):
     task = find_task(a.task)
     with open(task) as f:
@@ -473,10 +529,11 @@ def cmd_status(a):
     if not m:
         sys.exit("error: that file has no front matter")
     front = m.group(1)
-    status = (re.search(r"^status:\s*(.+)$", front, re.M) or [None, ""])[1].strip().strip("'\"")
-    key = (re.search(r"^\s+key:\s*'?([^'\n]+)'?", front, re.M) or [None, None])[1]
-    if not key:
-        sys.exit("error: that task carries no bdlc key, so it did not come from a business folder")
+    statuses = re.findall(r"^status:\s*(.+)$", front, re.M)
+    if len(statuses) > 1:
+        sys.exit("error: that task states its status more than once, so which one holds cannot be told")
+    status = (statuses or [""])[0].strip().strip("'\"")
+    key = sent_key(a.dir, front)
     mapped = STATUS.get(status.lower())
     note = f"read from {os.path.basename(task)} (status {status})"
     held = re.search(r"^blocked:", front, re.M) or re.search(r"^dispatchable:\s*false", front, re.M)

@@ -20,7 +20,7 @@ from .record import append, pending, read_record, same_request
 from .rightsparts import outside
 from .schemas import validate_file
 from .screen import carries_a_secret, names_someone
-from .zones import WRITE_TOOLS, boundaries_of, contained, resolved, workspace_of
+from .zones import WRITE_TOOLS, boundaries_of, contained, doubled_actions, resolved, workspace_of
 
 
 def cmd_act(a):
@@ -130,6 +130,20 @@ LOCATION = re.compile(r"path|file|dir|folder|dest|target|source|location", re.IG
 PUNCTUATION = set("<>|&;()")
 
 
+def split_command(command):
+    """A command split into words as a POSIX shell splits it, with its operators as words of their own.
+    The lexer keeps no comment character: a shell treats `#` inside a word (`a#`) as part of the word and
+    runs what follows, so the reader must see it too. A command with a quotation mark left open cannot be
+    split and raises ValueError, so it is refused and never passed."""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    lex.commenters = ""
+    try:
+        return list(lex)
+    except ValueError:
+        raise ValueError("the command could not be split into words. Check its quotation marks") from None
+
+
 def named_paths(value, located=False, out=None):
     """Every text value found under an argument whose name suggests a location, at any depth. A number
     given where a location belongs is refused, since a location is text."""
@@ -152,12 +166,7 @@ def command_paths(command):
     """The paths plainly present in a command string: a word with a slash in it, one that begins with
     `~`, `.` or `..` alone, the value of an `--option=value` that is such a word, and the target of a
     `>` or `>>` redirection, which is written. A command that cannot be split into words is refused."""
-    lex = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lex.whitespace_split = True
-    try:
-        words = list(lex)
-    except ValueError:
-        raise ValueError("the command could not be split into words. Check its quotation marks") from None
+    words = split_command(command)
     paths, writes, redirect = [], [], None
     for w in words:
         if w and set(w) <= PUNCTUATION:
@@ -178,7 +187,7 @@ def command_paths(command):
 
 MAX_VALUE = 1024  # a value longer than this, or with a line break or other control character, is not a path
 MAX_VALUES = 2000
-UNSURE = re.compile(r"[*?\[\]{}$`\\]")
+UNSURE = re.compile(r"[*?\[\]{}$`\\#]")
 
 
 def every_text(value):
@@ -214,13 +223,9 @@ def as_path(text):
 
 def command_words(command, depth=2):
     """Every word of a command, with and without a slash, the value of each `name=value` word, and the
-    words of any word that is itself a command (`sh -c "cat x"`), to a depth of two."""
-    lex = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lex.whitespace_split = True
-    try:
-        words = list(lex)
-    except ValueError:
-        return []  # the caller has refused a command that cannot be split
+    words of any word that is itself a command (`sh -c "cat x"`), to a depth of two. Raises ValueError
+    where the command, or a word of it read as a command, cannot be split."""
+    words = split_command(command)
     out = []
     for w in words:
         if not w or set(w) <= PUNCTUATION:
@@ -269,6 +274,14 @@ def watched(d, seat_id, args):
 # move, a mount, an alias, a shell setting or a command run in the shell's own place.
 CHANGES_PLACE = {"cd", "pushd", "popd", "eval", "source", ".", "exec", "chroot", "mount", "ln", "link", "mv"}
 CHANGES_PLACE |= {"rename", "alias", "unalias", "export", "set", "unset", "declare", "typeset"}
+
+
+def program(word):
+    """A word as the name of the program it would run: its last path step, with Unicode form and letter case
+    folded, so `/bin/mv` and `MV` on a file system that ignores case are both `mv`."""
+    return unicodedata.normalize("NFKC", word.rsplit("/", 1)[-1]).casefold()
+
+
 RELEASE = (
     "It is refused unless a hook-map rule names exactly this command, written out in full with its special "
     "characters escaped"
@@ -317,7 +330,10 @@ def unreadable(d, command, seat_id=None):
     """Why a shell command cannot be read with certainty where closed locations exist, or None. A glob
     character, a variable, a command substitution, a backslash or a command that changes what a later word
     means can make a word mean something other than what it shows. A word that names a folder holding a
-    closed location (`.` in the business folder, `../..` from the workspace) reaches it as well."""
+    closed location (`.` in the business folder, `../..` from the workspace) reaches it as well. A program
+    that changes place is found by its base name wherever it stands, so `/bin/mv`, `command cd` and
+    `env mv` are all read. A `#` is unsure as well, since a shell starts a comment only at the start of a
+    word, and a reader that guessed otherwise would miss what runs after it."""
     if not isinstance(command, str) or not command:
         return None
     roots = closed_roots(d)
@@ -333,9 +349,9 @@ def unreadable(d, command, seat_id=None):
                 "which BOUNDARIES.json closes to every seat, so the command could reach it. Name a path inside "
                 "the seat's workspace instead. " + RELEASE
             )
-    if UNSURE.search(command) or CHANGES_PLACE & set(words):
+    if UNSURE.search(command) or CHANGES_PLACE & {program(w) for w in words}:
         return (
-            "this command has a glob character, a variable, a command substitution, a backslash, or a command "
+            "this command has a glob character, a variable, a command substitution, a backslash, a `#`, or a command "
             "that changes what a later word means (a change of directory, a link, a move, a mount, an alias or "
             "a shell setting), so what it reaches cannot be read with certainty, and BOUNDARIES.json closes "
             "locations. " + RELEASE
@@ -410,8 +426,7 @@ def catalogue(d, seat):
         return None, "this seat has no action catalogue"
     errs = []
     found = validate_file(path, "actions", errs)
-    names = [x.get("name") for x in (found or {}).get("actions", [])]
-    if errs or len(names) != len(set(names)):
+    if errs or doubled_actions((found or {}).get("actions", [])):
         return None, "this seat's action catalogue is not valid. A person must correct it (run `validate`)"
     return found["actions"], None
 

@@ -77,7 +77,10 @@ def table(folder):
         "generated_from": os.path.abspath(folder),
         "head_of_record": (bdlc.read_record(folder) or [{}])[-1].get("hash"),
         "closed_zones": bnd.get("closed", []),
-        "stopped_seats": [s["id"] for s in bdlc.seats(folder) if s["stopped"]],
+        "stopped_seats": sorted(
+            {s["id"] for s in bdlc.seats(folder) if bdlc.seat_is_stopped(s)}
+            | bdlc.stopped_seats(bdlc.read_record(folder))
+        ),
         "default": "deny",
         "rows": rows,
         "effects": {

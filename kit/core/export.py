@@ -7,11 +7,12 @@ import json
 import os
 import re
 
-from .base import KIT, fail, load, person, save, seats
+from .base import KIT, fail, load, person, seats
 from .packs import apply_pack, keep_pack, load_pack, pack_name_refused, shipped
 from .record import append, read_record
 from .schemas import check
 from .switches import restricts
+from .zones import contained
 
 # What an action catalogue entry carries into a pack. Coverage, the tool and the class of data are left
 # behind: they describe one business's evidence, machines and boundaries.
@@ -261,17 +262,36 @@ def export_pack(d, name, roles, categories):
     return pack, names, carried, left
 
 
+def export_target(d, given):
+    """The file a pack is written to: the folder it names resolved, and the file's own name as given. A
+    name that is a link, whether or not it leads anywhere, or that exists, is refused, and so is one inside
+    the business folder, compared without regard to letter case for a file system that ignores it."""
+    name = os.path.basename(given)
+    if name in ("", ".", ".."):
+        fail("give --out as the name of a file, not a folder")
+    if os.path.islink(given) or os.path.lexists(given):
+        fail(f"{given} already exists or is a link. Give the name of a file that does not exist")
+    out = os.path.join(os.path.realpath(os.path.dirname(os.path.abspath(given))), name)
+    if contained(out, os.path.realpath(d), fold=True):
+        fail("write the pack outside the business folder: it is made to be given to another business")
+    return out
+
+
+def write_new(path, obj):
+    """Write a JSON file that must not exist yet, never through a link at its name."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    with os.fdopen(os.open(path, flags, 0o644), "w") as f:
+        json.dump(obj, f, indent=2)
+        f.write("\n")
+
+
 def cmd_pack_export(a):
     d = a.dir
     person(d, a.by, "export a pack")
     if not a.out or not a.name:
         fail("give --out, the file to write, and --name, the name of the pack")
     pack_name_refused(a.name, "--name")
-    out = os.path.realpath(a.out)
-    if os.path.exists(out):
-        fail(f"{a.out} already exists. Give the name of a file that does not")
-    if out.startswith(os.path.realpath(d) + os.sep):
-        fail("write the pack outside the business folder: it is made to be given to another business")
+    out = export_target(d, a.out)
     pack, names, carried, left = export_pack(d, a.name, a.role, a.category)
     if not pack["roles"]:
         fail("nothing to export: no role with a role pack was chosen")
@@ -289,7 +309,9 @@ def cmd_pack_export(a):
             )
         )
     try:
-        save(out, pack)
+        write_new(out, pack)
+    except FileExistsError:
+        fail(f"{a.out} already exists. Give the name of a file that does not")
     except OSError as err:
         fail(f"{a.out} could not be written: {err.strerror or err}. Give a file in a folder you may write to")
     e = append(d, "pack_exported", pack=a.name, by=a.by, carried={k: v for k, v in carried.items() if v})

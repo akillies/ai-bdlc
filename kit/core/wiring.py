@@ -18,7 +18,7 @@ from .deskfields import DeskRefusal
 from .desktools import desk_harness
 from .record import read_record
 from .rights import decider_for
-from .zones import READ_TOOLS, WRITE_TOOLS, personal_kinds, plain_name, tool_names
+from .zones import READ_TOOLS, WRITE_TOOLS, catalogue_fault, personal_kinds, plain_name, tool_names
 
 # Fields a folder may carry that the kit stores and no command reads or acts on yet, as (file pattern, where in
 # the file, field). Each was checked against the source by searching for a use. A field that is read only to be
@@ -421,6 +421,9 @@ def wiring_report(d, seat=None, idle_days=90):
     faults, notices = [], []
     for s in mine:
         xs = actions[s["id"]]
+        unusable = catalogue_fault(d, s["id"])
+        if unusable:
+            faults.append(_item("catalogue-unusable", f"actions/{s['id']}.json", s["id"], unusable))
         _tool_faults(d, s["id"], xs, faults)
         _never_faults(d, s, xs, faults)
         if people:

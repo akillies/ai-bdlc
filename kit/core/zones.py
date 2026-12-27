@@ -13,6 +13,8 @@ from .base import FORBIDDEN_KINDS, clean, load
 from .screen import CONTACT, has_contact
 from .switches import restricts
 
+SAFE_SEAT = re.compile(r"[A-Za-z0-9._-]+")
+
 
 def plain_name(text):
     """A name as the gate compares it: letter case, the Unicode form and any run of spaces, hyphens and
@@ -29,15 +31,65 @@ def tool_names(tool):
     return [tool] + ([tool.rsplit("__", 1)[1]] if tool.startswith("mcp__") and tool.count("__") >= 2 else [])
 
 
+def action_key(name):
+    """An action's name as two names are told apart: Unicode form, letter case and surrounding space do not
+    count, so `Send invoice` and ` send invoice` are one name and a catalogue may not hold both."""
+    return unicodedata.normalize("NFKC", name).strip().casefold() if isinstance(name, str) else None
+
+
+def doubled_actions(actions):
+    """The names that appear more than once in a list of catalogue entries, as `action_key` compares them."""
+    seen, twice = {}, []
+    for x in actions:
+        key = action_key(x.get("name")) if isinstance(x, dict) else None
+        if key is not None and key in seen and seen[key] not in twice:
+            twice.append(seen[key])
+        seen.setdefault(key, x.get("name") if isinstance(x, dict) else None)
+    return twice
+
+
+def catalogue_fault(d, seat_id):
+    """Why the seat's action catalogue cannot be used, or None where it can or there is none. A catalogue
+    that does not fit its schema, or names one action twice, leaves no way to tell which entry a request
+    means, so the gate takes none of its stated values on trust."""
+    from .schemas import validate_file  # the schemas module reads the base module, as this one does
+
+    path = os.path.join(d, "actions", str(seat_id) + ".json")
+    if not SAFE_SEAT.fullmatch(str(seat_id)) or not os.path.exists(path):
+        return None
+    errs = []
+    try:
+        found = validate_file(path, "actions", errs)
+    except OSError as e:
+        errs.append(str(e.strerror or e))
+        found = None
+    twice = doubled_actions(found.get("actions") or [] if isinstance(found, dict) else [])
+    if errs or twice:
+        what = (
+            f"names the action '{clean(twice[0], 100)}' twice"
+            if twice
+            else "is not valid: " + clean(errs[0], 200)
+        )
+        return (
+            f"this seat's action catalogue actions/{seat_id}.json {what}, so the gate cannot tell which entry a "
+            "request means. A person corrects it (run `validate`)"
+        )
+    return None
+
+
 def listed_action(d, seat_id, name):
-    """The entry of the seat's catalogue with this name, or None. A catalogue that cannot be read gives none."""
+    """The entry of the seat's catalogue with this name, as `action_key` compares names, or None. A catalogue
+    that cannot be read, or that holds the name more than once, gives none, and the gate refuses its requests."""
     path = os.path.join(d, "actions", seat_id + ".json")
+    key = action_key(name)
     try:
         found = load(path) if os.path.exists(path) else {}
-        listed = [x for x in found.get("actions", []) if isinstance(x, dict) and x.get("name") == name]
-    except (ValueError, AttributeError, OSError):
+        listed = [
+            x for x in found.get("actions", []) if isinstance(x, dict) and action_key(x.get("name")) == key
+        ]
+    except (ValueError, AttributeError, OSError, TypeError):
         return None
-    return listed[0] if len(listed) == 1 else None
+    return listed[0] if key is not None and len(listed) == 1 else None
 
 
 def never(d, seat, req):
@@ -73,7 +125,6 @@ def reach_of(value):
 
 LOWERING = ("reach", "stakes", "reversible", "correctable", "in_coverage", "data_beyond_need")
 LOWERING += ("subject_effect", "standing")
-SAFE_SEAT = re.compile(r"[A-Za-z0-9._-]+")
 
 
 def taken_from(entry, req):
@@ -272,10 +323,37 @@ def personal_kinds(d):
     }
 
 
+def ontology_fault(d):
+    """Why ONTOLOGY.json exists and cannot be read as a list of kinds, or None. Where it cannot be read, no
+    kind can be shown not to be personal data, so the gate reads every stated kind and class with caution."""
+    path = os.path.join(d, "ONTOLOGY.json")
+    if not os.path.exists(path):
+        return None
+    try:
+        kinds = load(path).get("kinds", [])
+    except (ValueError, AttributeError, OSError):
+        kinds = None
+    if isinstance(kinds, list) and all(isinstance(k, dict) for k in kinds):
+        return None
+    return (
+        "ONTOLOGY.json cannot be read as a list of kinds, so no kind or data class this request states can be "
+        "shown not to be personal data. A person corrects the file (run `validate`)"
+    )
+
+
+def stated_kind(req):
+    """Whether a request states a kind or a data class."""
+    return any(isinstance(req.get(f), str) and req.get(f) for f in ("data_class", "kind"))
+
+
 def personal_kind(d, req):
     """A request whose data class or kind names a kind the ontology marks as personal data is treated as
     data the boundaries name by reference only (spec §9.1): one that carries an email address or a
-    telephone number is refused, and is not written to the record."""
+    telephone number is refused, and is not written to the record. Where ONTOLOGY.json exists and cannot be
+    read, every stated kind and class is read as personal data."""
+    unread = ontology_fault(d)
+    if unread and stated_kind(req) and has_contact(req):
+        return "this request is refused: " + unread + ". " + CONTACT[0].upper() + CONTACT[1:]
     kinds = personal_kinds(d)
     for field in ("data_class", "kind"):
         named = req.get(field)

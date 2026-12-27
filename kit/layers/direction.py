@@ -1014,7 +1014,7 @@ def cmd_allocate(core, a):
     budgets = {}
     if a.currency == "tokens":
         for pf in PORTFOLIOS:
-            mine = [s for s in seats if role_pf.get(s["role"], "run") == pf and not s["stopped"]]
+            mine = [s for s in seats if role_pf.get(s["role"], "run") == pf and not core.seat_is_stopped(s)]
             for s in mine:
                 budgets[s["id"]] = int(split[pf] / len(mine))
     proposal = {

@@ -12,6 +12,7 @@ import sys
 
 from .base import KIT, load, seats
 from .deskfields import DESK_ID, DeskRefusal
+from .switches import restricts
 
 TOOL = os.path.join(KIT, "bdlc.py")
 HEADS = (
@@ -62,7 +63,7 @@ def desk_ontology(d):
         {
             "kind": k["kind"],
             "status": k.get("status", ""),
-            "personal_data": k.get("personal_data") is True,
+            "personal_data": restricts(k, "personal_data"),  # as the gate reads it
             "description": str(k.get("description") or "")[:300],
             "proposed_by": k.get("proposed_by") or "",
         }

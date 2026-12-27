@@ -112,17 +112,22 @@ def decide(payload, folder, seat, rules):
     for r in rules:
         if not isinstance(r, dict) or set(r) - RULE_KEYS or "tool" not in r:
             return 2, "the hook map has a rule with an unknown or missing key. A person must correct it"
-    with open(os.path.join(folder, "seats", seat + ".json")) as f:
-        if json.load(f).get("stopped", False) is not False:  # only exactly false is running
-            return 2, "this seat is stopped."
+    from core.base import load
     from core.binding import buried, encloses, unreadable, watched
+    from core.switches import seat_is_stopped
     from core.zones import out_of_bounds
 
-    paths += [
-        x for x in watched(folder, seat, tin) if x not in paths
-    ]  # a closed place, whatever the argument is named
+    if seat_is_stopped(load(os.path.join(folder, "seats", seat + ".json"))):  # as the gate reads it
+        return 2, "this seat is stopped."
     exact = any(names_exactly(r, tool, command) for r in rules)
-    shaky = unreadable(folder, command, seat)
+    try:  # a word that cannot be split, at any depth of the command, is refused and never passed
+        paths += [
+            x for x in watched(folder, seat, tin) if x not in paths
+        ]  # a closed place, whatever the argument is named
+        shaky = unreadable(folder, command, seat)
+        hidden = buried(folder, command)  # a closed name inside a larger word of the command
+    except ValueError as e:
+        return 2, f"{e}."
     if shaky and not exact:
         return 2, shaky + "."
     # Every path the call names, at any depth and in its command, against what the boundaries close and
@@ -130,7 +135,6 @@ def decide(payload, folder, seat, rules):
     refused = out_of_bounds(folder, seat, {"paths": paths, "writes": writes}) or encloses(folder, tin)
     if refused:
         return 2, refused + "."
-    hidden = buried(folder, command)  # a closed name inside a larger word of the command
     if hidden and not exact:
         return 2, hidden + "."
 
@@ -247,8 +251,13 @@ def ask_bound(r, folder, seat, tool, tin, paths=(), writes=()):
             2,
             "the hook map has a rule that both skips the gate and names an action. A person must correct it",
         )
-    with open(os.path.join(folder, "actions", seat + ".json")) as f:
-        listed = [x for x in json.load(f)["actions"] if x.get("name") == r["action"]]
+    from core.base import load
+
+    listed = [
+        x
+        for x in load(os.path.join(folder, "actions", seat + ".json"))["actions"]
+        if x.get("name") == r["action"]
+    ]
     if len(listed) != 1 or listed[0].get("tool") != tool:
         return 2, (
             f"the hook map binds '{tool}' to the action '{r['action']}', and this seat's catalogue does not. "
@@ -325,10 +334,10 @@ def report(payload, folder, seat, rules, outcome):
 
 def read_map(path):
     """The rules of the hook map, checked against its schema. A map that does not fit is not used."""
+    from core.base import load
     from core.schemas import check
 
-    with open(path) as f:
-        found = json.load(f)
+    found = load(path)  # a key stated twice is refused, as every reader in the kit refuses it
     with open(SCHEMA) as f:
         schema = json.load(f)
     errs = []

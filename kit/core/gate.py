@@ -43,7 +43,17 @@ from .screen import carries_a_secret, names_someone
 from .seal import TOKEN
 from .signing import unsigned_grant
 from .switches import restricts, seat_is_stopped
-from .zones import drafting, never, out_of_bounds, overlay, personal_kind, reach_of
+from .zones import (
+    catalogue_fault,
+    drafting,
+    never,
+    ontology_fault,
+    out_of_bounds,
+    overlay,
+    personal_kind,
+    reach_of,
+    stated_kind,
+)
 
 
 def week_tokens(rec, seat):
@@ -73,6 +83,9 @@ def decide(d, req, as_if_stopped=(), hooked=False, as_if_level=None):
     entry the request names is laid over it first, so no check reads a value the entry contradicts, and
     the request is recorded and matched to an approval in that form. `as_if_level` is for `rehearse`
     alone: it is never read from a request, and no route that records a decision passes it."""
+    fault = catalogue_fault(d, req.get("seat")) if isinstance(req, dict) else None
+    if fault:  # the overlay cannot be laid where the catalogue cannot say which entry is meant
+        return "deny", [fault], None
     req, notes = overlay(d, req)
     refusal, admitted = admit(d, req, as_if_stopped, as_if_level)
     if refusal:
@@ -140,6 +153,10 @@ def judge_request(d, req, admitted, hooked, said):
     if req.get("in_coverage") is not True and RANK[decision] < RANK["needs_approval"]:
         decision = "needs_approval"
         reasons.append("not shown to be inside evaluation coverage: goes to a person (spec §7)")
+    unread = stated_kind(req) and ontology_fault(d)
+    if unread:
+        decision = max(decision, "needs_approval", key=lambda x: RANK[x])
+        reasons.append(unread + ": it goes to a person")
     paused = paused_reason(rec, pol, seat, req["category"])
     if paused:
         decision = max(decision, "needs_approval", key=lambda x: RANK[x])

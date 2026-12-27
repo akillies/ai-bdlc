@@ -5,13 +5,20 @@ When the allowed actions a seat reports as failed (`done --outcome failed`) run 
 `failures_before_pause` in one category with no success between, the gate sends that seat's next requests in the
 category to a person. The pause is not a stop and not a demotion. A listed person lifts it by recording that they
 have looked (`ack`, naming the last failure). It is worked out from the record on each request and kept in no
-other file. The scan runs backward from the end of the record and ends at the first success or acknowledged
-failure for the seat and category, so it reads only that seat's recent reports."""
+other file. The scan runs backward from the end of the record and ends at the first success that may end the
+run, or at an acknowledged failure, for the seat and category, so it reads only that seat's recent reports.
+
+A success ends a run of failures only where it has at least the standing of the failures in it. A report the
+pre-tool hook made (origin `hook`), or one a listed person made under their own name outside the seat's actor,
+ends any run. A report the seat made of itself (`report_done`, or `done` under its own actor) ends only a run
+made wholly of reports the seat made of itself, so a seat cannot report its own successes between the failures
+the hook reports and keep them from adding up. The hook's standing rests on the hook map: a seat that may run
+the kit's own `done --tool` through a rule could report as the hook does."""
 
 import os
 
 from .base import DEFAULT_POLICY, clean, fail, load, person
-from .record import append, read_record
+from .record import append, by_the_seat, read_record
 
 LEAST, MOST = 2, 20
 
@@ -30,17 +37,28 @@ def failed_report(e):
     return e["type"] == "carried_out" and e.get("outcome") == "failed"
 
 
+def standing(e):
+    """Whether a report has the standing of the hook or a person (True), or is the seat's own (False). A
+    report with no person named and no hook origin is read as the seat's own, the more cautious reading."""
+    from .gate import HOOKED  # the gate reads this module, so its name is taken when first needed
+
+    return e.get("origin") == HOOKED or (bool(e.get("by")) and not by_the_seat(e))
+
+
 def scan(rec, seat_id, category):
     """Read the record backward for this seat and category. Returns the failed reports at its end, latest first,
-    since the last success or the last failure a person acknowledged, and the id of the acknowledgement that
-    cleared the scan, if one did."""
+    since the last success that may end them or the last failure a person acknowledged, and the id of the
+    acknowledgement that cleared the scan, if one did. A success the seat reported of itself is passed over
+    while the run holds a failure of higher standing."""
     acks, run = {}, []
     for e in reversed(rec):
         if e["type"] == "acknowledged":
             acks.setdefault(e.get("ref"), e["id"])
         elif e["type"] == "carried_out" and e.get("seat") == seat_id and e.get("category") == category:
             if e.get("outcome") != "failed":
-                return run, None
+                if standing(e) or not any(standing(f) for f in run):
+                    return run, None
+                continue
             if e["id"] in acks:
                 return run, acks[e["id"]]
             run.append(e)
@@ -66,7 +84,7 @@ def paused_reason(rec, pol, seat, category):
         return None
     return (
         f"the last {len(run)} reported actions by this seat in '{category}' failed with no success between "
-        f"them (latest {run[0]['id']}). The seat's requests here go to a person until "
+        f"them that ends the run (latest {run[0]['id']}). The seat's requests here go to a person until "
         f"{seat['accountable_person']} or another listed person looks and runs "
         f"`ack --id {run[0]['id']} --by <name>`"
     )
@@ -114,12 +132,22 @@ def limit_faults(d):
 def cmd_ack(a):
     d = a.dir
     person(d, a.by, "acknowledge a flag")
-    if not any(
-        e["id"] == a.id
-        and (e["type"] in ("violation", "overrun", "from_engineering", "review") or failed_report(e))
-        for e in read_record(d)
-    ):
+    found = next(
+        (
+            e
+            for e in read_record(d)
+            if e["id"] == a.id
+            and (e["type"] in ("violation", "overrun", "from_engineering", "review") or failed_report(e))
+        ),
+        None,
+    )
+    if not found:
         fail("no such flag, return from engineering or decision")
+    if found["type"] == "review" and a.by not in (found.get("told") or []):
+        fail(
+            f"{a.id} is a decision {a.by} was not told of. Each person told of a decision acknowledges it "
+            "for themselves, and their brief shows it until they do"
+        )
     e = append(d, "acknowledged", ref=a.id, by=a.by, note=a.note)
     print(f"{e['id']}: acknowledged {a.id}")
 

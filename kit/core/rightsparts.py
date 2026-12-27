@@ -45,16 +45,16 @@ def input_called_for(d, category):
 
 
 def to_tell(rec, for_):
-    """Decisions that name one of these people as told and that they have not acknowledged, oldest first."""
-    cleared = {e.get("ref") for e in rec if e["type"] == "acknowledged"}
+    """Decisions that name one of these people as told and that one of them has not acknowledged, oldest
+    first. An acknowledgement clears the item for the person who made it and no one else told of it."""
+    cleared = {(e.get("ref"), e.get("by")) for e in rec if e["type"] == "acknowledged"}
     out = []
     for e in rec:
         told = e.get("told")
         if (
             e["type"] == "review"
             and isinstance(told, list)
-            and e["id"] not in cleared
-            and any(n in for_ for n in told)
+            and any(n in for_ and (e["id"], n) not in cleared for n in told)
         ):
             out.append(e)
     return out

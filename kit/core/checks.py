@@ -18,11 +18,30 @@ from .rights import check_rights
 from .rightsparts import outside_notices
 from .schemas import validate_file
 from .signing import check_signing
-from .zones import plain_name, tool_names
+from .zones import doubled_actions, ontology_fault, plain_name, tool_names
+
+
+def doubled_keys(d):
+    """For `validate`: each JSON file in the folder, outside the record and the seats' workspaces, that states
+    a key twice in one object. Every reader in the kit refuses such a file, so these are reported before
+    anything else is read."""
+    out = []
+    for root, dirs, names in os.walk(d):
+        dirs[:] = sorted(x for x in dirs if x not in ("record", "workspace", ".git"))
+        for n in sorted(names):
+            if n.endswith(".json"):
+                try:
+                    load(os.path.join(root, n))
+                except ValueError as e:
+                    if "appears twice" in str(e):
+                        out.append(f"{os.path.relpath(os.path.join(root, n), d)}: {e}")
+                except OSError:
+                    continue  # a file that cannot be opened is reported where it is read
+    return out
 
 
 def cmd_validate(a):
-    errs = validate(a.dir)
+    errs = doubled_keys(a.dir) or validate(a.dir)
     for e in errs:
         print("  " + e)
     if errs:
@@ -357,9 +376,11 @@ def check_actions(d, errs):
         if not catalogue or not os.path.exists(seat_path(d, sid)):
             continue
         cats = load(seat_path(d, sid))["categories"]
-        action_names = [x["name"] for x in catalogue["actions"]]
-        if len(action_names) != len(set(action_names)):
-            errs.append(f"actions/{sid}.json: action names must be unique")
+        for twice in doubled_actions(catalogue["actions"]):
+            errs.append(
+                f"actions/{sid}.json: the action '{twice}' is named twice (letter case and surrounding space "
+                "do not count). Action names must be unique, and the gate refuses this seat's requests until they are"
+            )
         for x in catalogue["actions"]:
             if x["category"] not in cats:
                 errs.append(f"actions/{sid}.json: '{x['name']}' names a category the seat does not have")
@@ -433,7 +454,17 @@ def check_ontology(d, errs):
     """The kinds against their schema, and no kind listed twice."""
     if not os.path.exists(os.path.join(d, "ONTOLOGY.json")):
         return
-    onto = validate_file(os.path.join(d, "ONTOLOGY.json"), "ontology", errs)
+    try:
+        onto = validate_file(os.path.join(d, "ONTOLOGY.json"), "ontology", errs)
+    except OSError as e:
+        errs.append(
+            f"ONTOLOGY.json cannot be read ({e.strerror or e}). The gate sends every request that states a "
+            "kind to a person until it can"
+        )
+        return
+    unread = ontology_fault(d) if onto is not None else None  # a file that is not JSON is reported above
+    if unread:
+        errs.append(unread)
     seen = set()
     for k in (onto or {}).get("kinds", []):
         name = k.get("kind") if isinstance(k, dict) else None

@@ -244,9 +244,20 @@ def locked(d):
             _HELD.discard(key)
 
 
+def once_each(pairs):
+    """A JSON object whose keys each appear once. Readers differ on which of two equal keys holds, so a file
+    a person edits that states one twice is refused as unreadable, never read one way here and another there."""
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"the key '{k}' appears twice in one object. Keep one")
+        out[k] = v
+    return out
+
+
 def load(path):
     with open(path) as f:
-        return json.load(f)
+        return json.load(f, object_pairs_hook=once_each)
 
 
 def save(path, obj):
