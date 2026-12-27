@@ -12,13 +12,22 @@ import os
 import re
 import sys
 
-from .base import FORBIDDEN_KINDS, fail, load, now, seats, ts
+from .base import FORBIDDEN_KINDS, clean, fail, load, now, ts
 from .checks import near
 from .deskfields import DeskRefusal
 from .desktools import desk_harness
 from .record import read_record
+from .rights import FILE as RIGHTS_FILE
 from .rights import decider_for
-from .zones import READ_TOOLS, WRITE_TOOLS, catalogue_fault, personal_kinds, plain_name, tool_names
+from .zones import (
+    READ_TOOLS,
+    WRITE_TOOLS,
+    catalogue_fault,
+    nonprinting,
+    personal_kinds,
+    plain_name,
+    tool_names,
+)
 
 # Fields a folder may carry that the kit stores and no command reads or acts on yet, as (file pattern, where in
 # the file, field). Each was checked against the source by searching for a use. A field that is read only to be
@@ -38,7 +47,7 @@ UNREAD_FIELDS = (
 def _read(path):
     """A file's contents, or None where it is missing or not in its own form (`validate` reports that)."""
     try:
-        return load(path) if os.path.exists(path) else None
+        return load(path) if os.path.lexists(path) else None
     except (ValueError, OSError):
         return None
 
@@ -67,7 +76,11 @@ def _catalogues(d, ids):
     for sid in ids:
         doc = _read(os.path.join(d, "actions", sid + ".json"))
         listed = doc.get("actions") if isinstance(doc, dict) else None
-        out[sid] = [x for x in listed or [] if isinstance(x, dict) and isinstance(x.get("name"), str)]
+        out[sid] = (
+            [x for x in listed if isinstance(x, dict) and isinstance(x.get("name"), str)]
+            if isinstance(listed, list)
+            else []
+        )
     return out
 
 
@@ -85,6 +98,19 @@ def _tool_faults(d, sid, actions, out):
     except DeskRefusal as e:
         out.append(
             _item("harness-refused", f"actions/{sid}.json", sid, f"`harness` cannot write for '{sid}': {e}")
+        )
+        return
+    except (
+        OSError,
+        ValueError,
+    ) as e:  # a governed file it needs cannot be read; `_unreadable` names the file
+        out.append(
+            _item(
+                "harness-refused",
+                f"actions/{sid}.json",
+                sid,
+                f"`harness` cannot write for '{sid}' while a file it reads cannot be read ({clean(e, 120)})",
+            )
         )
         return
     for x in actions:
@@ -202,7 +228,7 @@ def _person_faults(d, rm, people, role_ids, seat_ids, out, notices):
                 )
             )
 
-    for s in seats(d):
+    for s in _seats_readable(d):
         check(f"seats/{s['id']}.json", s["id"], "accountable_person", s.get("accountable_person"))
     for p in sorted(glob.glob(os.path.join(d, "roles", "*.json"))):
         if p.endswith("role-map.json"):
@@ -256,7 +282,7 @@ def _notices(d, actions_by_seat, scoped, out):
                             f"the server '{server}'",
                         )
                     )
-    cats = {c for s in seats(d) for c in (s.get("categories") or {})}
+    cats = {c for s in _seats_readable(d) for c in (s.get("categories") or {})}
     action_names = {x["name"] for x in all_actions}
     for p in sorted(glob.glob(os.path.join(d, "evaluations", "*.json"))):
         s, label = _read(p), "evaluations/" + os.path.basename(p)
@@ -362,7 +388,7 @@ def _idle(d, actions_by_seat, scoped, days):
     if first is None or first > cutoff:
         return None
     out = []
-    for s in seats(d):
+    for s in _seats_readable(d):
         if s["id"] not in seen:
             out.append(
                 _item(
@@ -411,16 +437,66 @@ def _idle(d, actions_by_seat, scoped, days):
     return out
 
 
+def _unreadable(d, out):
+    """A governed file that is there and cannot be read: a link to nothing, a folder, or text that is not JSON.
+    The gate reads such a file the cautious way, so a person needs to know it is not in use."""
+    named = ["ONTOLOGY.json", "BOUNDARIES.json", "policy.json", RIGHTS_FILE, "REGISTER.json"]
+    named.append(os.path.join("roles", "role-map.json"))
+    paths = [os.path.join(d, n) for n in named]
+    paths += sorted(
+        glob.glob(os.path.join(d, "seats", "*.json")) + glob.glob(os.path.join(d, "actions", "*.json"))
+    )
+    for path in paths:
+        if os.path.lexists(path):
+            try:
+                load(path)
+            except (OSError, ValueError) as e:
+                why = e.strerror if isinstance(e, OSError) and e.strerror else "it is not valid JSON"
+                rel = os.path.relpath(path, d)
+                out.append(
+                    _item(
+                        "file-unreadable",
+                        rel,
+                        rel,
+                        f"cannot be read ({clean(why, 80)}), so it is not in use and the gate reads it the "
+                        "cautious way. A person corrects or restores it",
+                    )
+                )
+
+
+def _seats_readable(d):
+    """The seats whose files can be read. A file that cannot be is reported by `_unreadable`."""
+    found = []
+    for path in sorted(glob.glob(os.path.join(d, "seats", "*.json"))):
+        try:
+            found.append(load(path))
+        except (OSError, ValueError):
+            continue
+    return found
+
+
 def wiring_report(d, seat=None, idle_days=90):
     """The report as data: faults, notices, fields the kit stores without acting on, and candidates to retire."""
     rm, people = _people(d)
-    every = seats(d)
+    every = _seats_readable(d)
     ids = [s["id"] for s in every]
     mine = [s for s in every if seat in (None, s["id"])]
     actions = _catalogues(d, [s["id"] for s in mine])
     faults, notices = [], []
+    _unreadable(d, faults)
     for s in mine:
         xs = actions[s["id"]]
+        for x in xs:
+            if nonprinting(x["name"]):
+                faults.append(
+                    _item(
+                        "action-name-nonprinting",
+                        f"actions/{s['id']}.json",
+                        x["name"],
+                        f"the action name '{clean(x['name'], 80)}' holds an invisible or non-printing character, "
+                        "so the gate refuses every request that names it. Retype the name with plain characters",
+                    )
+                )
         unusable = catalogue_fault(d, s["id"])
         if unusable:
             faults.append(_item("catalogue-unusable", f"actions/{s['id']}.json", s["id"], unusable))
@@ -458,8 +534,11 @@ def wiring_report(d, seat=None, idle_days=90):
 
 def cmd_wiring(a):
     """Print what is declared in the folder and reaches nothing. Writes nothing."""
-    if a.seat and a.seat not in {s["id"] for s in seats(a.dir)}:
-        fail(f"there is no seat called '{a.seat}'. Use one of: " + ", ".join(s["id"] for s in seats(a.dir)))
+    if a.seat and a.seat not in {s["id"] for s in _seats_readable(a.dir)}:
+        fail(
+            f"there is no seat called '{a.seat}'. Use one of: "
+            + ", ".join(s["id"] for s in _seats_readable(a.dir))
+        )
     got = wiring_report(a.dir, a.seat, a.idle_days)
     if a.json:
         print(json.dumps(got, indent=2))

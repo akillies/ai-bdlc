@@ -23,7 +23,7 @@ def table(d):
     """The rows in force: the table as last approved. A change that waits for approval adds nothing
     and takes nothing away. Returns (rows, whether the file in place is the approved one)."""
     path = os.path.join(d, FILE)
-    if not os.path.exists(path):
+    if not os.path.lexists(path):
         return [], True
     doc, current = approved_version(d, path, FILE, "rights")
     return (doc or {}).get("decisions", []), current
@@ -61,14 +61,14 @@ def resolves(d, name, names):
     if kind == "role" and ident:
         return any(r["id"] == ident for r in load(os.path.join(d, "roles", "role-map.json"))["roles"])
     if kind == "seat" and ident:
-        return os.path.exists(seat_path(d, ident))
+        return os.path.lexists(seat_path(d, ident))
     return name in names
 
 
 def check_rights(d, names, errs):
     """The rules that span files, on the table as it stands in the folder."""
     path = os.path.join(d, FILE)
-    if not os.path.exists(path):
+    if not os.path.lexists(path):
         return
     seen, categories = set(), set()
     for r in load(path).get("decisions", []):
@@ -117,7 +117,7 @@ def take_up(d, pack, by):
     person who decides for the business named to decide, for that person to change. Rows the table already
     has, by name or by kind of task, are left alone, and the table waits for approval like any change."""
     path = os.path.join(d, FILE)
-    doc = load(path) if os.path.exists(path) else {"decisions": []}
+    doc = load(path) if os.path.lexists(path) else {"decisions": []}
     ids = {r["id"] for r in doc["decisions"]}
     covered = {r.get("category") for r in doc["decisions"]} - {None}
     decider = load(os.path.join(d, "roles", "role-map.json")).get("decider") or by
@@ -169,7 +169,7 @@ def cmd_rights(a):
         )
         return
     rows, current = table(d)
-    if not os.path.exists(os.path.join(d, FILE)):
+    if not os.path.lexists(os.path.join(d, FILE)):
         print(
             "This business has stated no decision rights. Each seat's requests go to its accountable "
             f"person. Write {FILE} with `put rights`, then `sign rights`."

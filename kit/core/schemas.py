@@ -87,13 +87,16 @@ def check_number(obj, schema, path, errs):
 
 
 def validate_file(path, name, errs):
-    if not os.path.exists(path):
+    if not os.path.lexists(path):  # a link to nothing is a file that cannot be read, not a missing one
         errs.append(f"{path}: file missing")
         return None
     try:
         obj = load(path)
     except ValueError as e:
         errs.append(f"{path}: not valid JSON ({e})")
+        return None
+    except OSError as e:
+        errs.append(f"{path}: cannot be read ({e.strerror or e})")
         return None
     check(obj, load(os.path.join(KIT, "schemas", name + ".schema.json")), os.path.basename(path), errs)
     return obj

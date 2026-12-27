@@ -7,7 +7,7 @@ import os
 import re
 import sys
 
-from .base import FORBIDDEN_KINDS, SPEC_VERSION, load, looser, people, policy, seat_path, unread
+from .base import FORBIDDEN_KINDS, SPEC_VERSION, clean, load, looser, people, policy, seat_path, unread
 from .breaker import limit_faults
 from .extend import MARK_NAMES, core, each, lacking
 from .gate import reach_of
@@ -18,7 +18,7 @@ from .rights import check_rights
 from .rightsparts import outside_notices
 from .schemas import validate_file
 from .signing import check_signing
-from .zones import doubled_actions, ontology_fault, plain_name, tool_names
+from .zones import doubled_actions, nonprinting, ontology_fault, plain_name, tool_names
 
 
 def doubled_keys(d):
@@ -83,7 +83,7 @@ def notices(d):
             s = load(p)
             sid = s["id"]
             path = os.path.join(d, "actions", sid + ".json")
-            actions = load(path).get("actions", []) if os.path.exists(path) else []
+            actions = load(path).get("actions", []) if os.path.lexists(path) else []
             names = {plain_name(k) for k in FORBIDDEN_KINDS}
             known = [v for x in actions for v in (x.get("name"), x.get("kind")) if isinstance(v, str)]
             known += [t for x in actions for t in tool_names(x.get("tool"))]
@@ -133,7 +133,7 @@ def validate(d):
     for name, schema in (("COMPASS.json", "compass"), ("BOUNDARIES.json", "boundaries")):
         doc = validate_file(os.path.join(d, name), schema, errs)
         changed_since_signed(d, name, schema, doc, errs)
-    if os.path.exists(os.path.join(d, "policy.json")):
+    if os.path.lexists(os.path.join(d, "policy.json")):
         validate_file(os.path.join(d, "policy.json"), "policy", errs)
         for name, stated, applied in looser(d):  # refused aloud: a figure nobody got is not left looking set
             errs.append(
@@ -154,34 +154,57 @@ def validate(d):
     try:
         names = {p["name"] for p in rm["people"]}
         role_ids = {r["id"] for r in rm["roles"]}
-        check_role_map(d, rm, names, errs)
-        check_decider_and_stand_ins(d, rm, names, errs)
-        check_role_packs(d, role_ids, errs)
-        check_signed_role_packs(d, errs)
-        sets = check_evaluation_sets(d, names, errs)
-        check_seats(d, names, role_ids, sets, errs)
-        check_actions(d, errs)
-        check_inference(d, errs)
-        check_homes(d, errs)
-        check_skill_benchmarks(d, names, errs)
-        check_priorities(d, pri, errs)
-        check_register(d, errs)
-        check_ontology(d, errs)
-        if os.path.exists(os.path.join(d, RIGHTS_FILE)):
+    except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:
+        if not shape:
+            raise
+        return errs[:shape] + [f"fix the problems above first; the remaining checks could not run ({e})"]
+    sets = {}
+
+    def evaluation_sets(d, errs):
+        sets.update(check_evaluation_sets(d, names, errs))
+
+    def rights(d, errs):
+        if os.path.lexists(os.path.join(d, RIGHTS_FILE)):
             before = len(errs)
             validate_file(os.path.join(d, RIGHTS_FILE), "decision-rights", errs)
             if len(errs) == before:  # the rules that span files need the file in its own form
                 check_rights(d, names, errs)
-        check_version(d, errs)
-        check_ext(d, errs)
-        check_signing(d, rm, errs)
-        for fn in each("validate", d):
-            fn(core(), d, errs)
-    except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:
-        # The rules that span files cannot be applied to a file that is not in its own form.
-        if not shape:
-            raise
-        return errs[:shape] + [f"fix the problems above first; the remaining checks could not run ({e})"]
+
+    steps = (
+        lambda d, errs: check_role_map(d, rm, names, errs),
+        lambda d, errs: check_decider_and_stand_ins(d, rm, names, errs),
+        lambda d, errs: check_role_packs(d, role_ids, errs),
+        check_signed_role_packs,
+        evaluation_sets,
+        lambda d, errs: check_seats(d, names, role_ids, sets, errs),
+        check_actions,
+        check_inference,
+        check_homes,
+        lambda d, errs: check_skill_benchmarks(d, names, errs),
+        lambda d, errs: check_priorities(d, pri, errs),
+        check_register,
+        check_ontology,
+        rights,
+        check_version,
+        check_ext,
+        lambda d, errs: check_signing(d, rm, errs),
+        *(lambda d, errs, fn=fn: fn(core(), d, errs) for fn in each("validate", d)),
+    )
+    skipped = 0
+    for step in steps:
+        # One file in the wrong form cannot stop the report: a rule that spans files and meets such a file is
+        # left out, and the rest still run. Where no file was reported wrong, the failure is the kit's own.
+        try:
+            step(d, errs)
+        except (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError):
+            if not errs:
+                raise
+            skipped += 1
+    if skipped:
+        errs.append(
+            f"{skipped} check(s) that read across files could not run on the files reported above. "
+            "Fix those first, and run `validate` again"
+        )
     ok, msg = verify_chain(d)
     if not ok:
         errs.append("record: " + msg)
@@ -197,7 +220,7 @@ def check_decider_and_stand_ins(d, rm, names, errs):
         errs.append("roles/role-map.json: no listed person is named to decide (decider)")
     for r in rm["roles"]:
         for s in (r.get("stand_in") or {}).get("seats", []):
-            if s not in r["held_by"] or not os.path.exists(seat_path(d, s)):
+            if s not in r["held_by"] or not os.path.lexists(seat_path(d, s)):
                 errs.append(
                     f"roles/role-map.json: role '{r['id']}' names a stand-in seat '{s}' it does not have"
                 )
@@ -276,7 +299,7 @@ def check_evaluation_sets(d, names, errs):
     """Returns the sets by category, for the seat check that follows."""
     sets = {}
     bounds = os.path.join(d, "BOUNDARIES.json")
-    closed = (load(bounds).get("closed") or []) if os.path.exists(bounds) else []
+    closed = (load(bounds).get("closed") or []) if os.path.lexists(bounds) else []
     if glob.glob(os.path.join(d, "history", "evaluations", "*")):
         errs.append(
             "history/evaluations: earlier versions of evaluation sets, with their held-back cases, are kept "
@@ -371,10 +394,19 @@ def check_inference(d, errs):
 
 def check_actions(d, errs):
     for p in files(d, "actions"):
+        before = len(errs)
         catalogue = validate_file(p, "actions", errs)
         sid = os.path.basename(p)[:-5]
-        if not catalogue or not os.path.exists(seat_path(d, sid)):
-            continue
+        if len(errs) > before or not catalogue or not os.path.lexists(seat_path(d, sid)):
+            continue  # a catalogue not in its own form is reported above, and has no entries to compare
+        for x in catalogue["actions"]:
+            if nonprinting(x["name"]):
+                errs.append(
+                    f"actions/{sid}.json: the action name '{clean(x['name'], 80)}' holds an invisible or "
+                    "non-printing character (a zero-width mark, a non-breaking space or a control character). "
+                    "The gate refuses a request that names it, so the entry cannot be used. Retype the name "
+                    "with plain characters"
+                )
         cats = load(seat_path(d, sid))["categories"]
         for twice in doubled_actions(catalogue["actions"]):
             errs.append(
@@ -437,7 +469,7 @@ def check_priorities(d, pri, errs):
 
 
 def check_register(d, errs):
-    if not os.path.exists(os.path.join(d, "REGISTER.json")):
+    if not os.path.lexists(os.path.join(d, "REGISTER.json")):
         return
     reg = validate_file(os.path.join(d, "REGISTER.json"), "register", errs)
     for x in (reg or {}).get("entries", []):
@@ -446,13 +478,13 @@ def check_register(d, errs):
                 f"REGISTER: {x['kind']} '{x['id']}' is owned by '{x['owner']}', who is not a listed person"
             )
         for s in x.get("seats", []):
-            if not os.path.exists(os.path.join(d, "seats", s + ".json")):
+            if not os.path.lexists(os.path.join(d, "seats", s + ".json")):
                 errs.append(f"REGISTER: {x['kind']} '{x['id']}' names the seat '{s}', which does not exist")
 
 
 def check_ontology(d, errs):
     """The kinds against their schema, and no kind listed twice."""
-    if not os.path.exists(os.path.join(d, "ONTOLOGY.json")):
+    if not os.path.lexists(os.path.join(d, "ONTOLOGY.json")):
         return
     try:
         onto = validate_file(os.path.join(d, "ONTOLOGY.json"), "ontology", errs)
@@ -466,7 +498,7 @@ def check_ontology(d, errs):
     if unread:
         errs.append(unread)
     seen = set()
-    for k in (onto or {}).get("kinds", []):
+    for k in (onto or {}).get("kinds") or []:
         name = k.get("kind") if isinstance(k, dict) else None
         if isinstance(name, str) and name in seen:
             errs.append(f"ONTOLOGY: the kind '{name}' is listed twice")
@@ -481,7 +513,7 @@ def check_skill_benchmarks(d, names, errs):
         if not b:
             continue
         pack = os.path.join(d, "roles", b["role"] + ".json")
-        held = [k["id"] for k in load(pack).get("skills", [])] if os.path.exists(pack) else []
+        held = [k["id"] for k in load(pack).get("skills", [])] if os.path.lexists(pack) else []
         if b["skill"] not in held:
             errs.append(f"{n}: the role '{b['role']}' holds no skill called '{b['skill']}'")
         if b["owner"] not in names:
@@ -540,7 +572,7 @@ def check_ext(d, errs):
 
 def check_version(d, errs):
     mark = os.path.join(d, "bdlc.json")
-    if not os.path.exists(mark):
+    if not os.path.lexists(mark):
         return
     for name in sorted(set(load(mark)) - set(MARK_NAMES)):
         errs.append(

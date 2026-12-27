@@ -284,7 +284,7 @@ def reopened(doc, name, why):
 def policy(d):
     p = dict(DEFAULT_POLICY)
     path = os.path.join(d, "policy.json")
-    stated = load(path) if os.path.exists(path) else {}
+    stated = load(path) if os.path.lexists(path) else {}
 
     def number(x):
         return isinstance(x, (int, float)) and not isinstance(x, bool)
@@ -327,7 +327,7 @@ def unread(d):
     and change nothing. A value of the business's own goes under `ext`, which no rule reads."""
     path = os.path.join(d, "policy.json")
     try:
-        stated = load(path) if os.path.exists(path) else {}
+        stated = load(path) if os.path.lexists(path) else {}
     except (OSError, ValueError):
         return []
     with open(os.path.join(KIT, "schemas", "policy.schema.json")) as f:
@@ -341,7 +341,7 @@ def looser(d):
     The applied figure is the specification's: a looser one is refused, and `validate` says so."""
     path = os.path.join(d, "policy.json")
     try:
-        stated = load(path) if os.path.exists(path) else {}
+        stated = load(path) if os.path.lexists(path) else {}
     except (OSError, ValueError):
         return []
     if not isinstance(stated, dict):

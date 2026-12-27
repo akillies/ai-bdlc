@@ -148,6 +148,10 @@ def cmd_ack(a):
             f"{a.id} is a decision {a.by} was not told of. Each person told of a decision acknowledges it "
             "for themselves, and their brief shows it until they do"
         )
+    if any(
+        x["type"] == "acknowledged" and x.get("ref") == a.id and x.get("by") == a.by for x in read_record(d)
+    ):
+        fail(f"{clean(a.id, 80)} was already acknowledged by {clean(a.by, 80)}. Nothing was written")
     e = append(d, "acknowledged", ref=a.id, by=a.by, note=a.note)
     print(f"{e['id']}: acknowledged {a.id}")
 

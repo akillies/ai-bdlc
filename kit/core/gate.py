@@ -210,8 +210,14 @@ def admit(d, req, as_if_stopped=(), as_if_level=None):
     ):
         return ("deny", ["the request must name a seat and a category"], None), None
     p = seat_path(d, req["seat"])
-    if not re.fullmatch(r"[A-Za-z0-9._-]+", req["seat"]) or not os.path.exists(p):
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", req["seat"]) or not os.path.lexists(p):
         return ("deny", ["unknown seat"], None), None
+    if not os.path.exists(p):  # a link to nothing: the seat is there and cannot be read
+        return (
+            "deny",
+            ["the seat's file cannot be read (a link to nothing). A person corrects it"],
+            None,
+        ), None
     actor = os.environ.get("BDLC_ACTOR", "")
     if actor.startswith("seat:") and actor[5:] != req["seat"]:
         # A seat speaks for itself only: it cannot spend, stop or discredit another seat by naming it.
@@ -276,7 +282,7 @@ def misplaced(d, seat, req):
     business that names no places is held to none. A class the request leaves out, or one the
     boundaries do not name, is read as every class."""
     path = os.path.join(d, "BOUNDARIES.json")
-    rules = load(path).get("inference") if os.path.exists(path) else None
+    rules = load(path).get("inference") if os.path.lexists(path) else None
     if not rules:
         return None
     if not isinstance(rules, dict) or not isinstance(rules.get("classes"), dict):

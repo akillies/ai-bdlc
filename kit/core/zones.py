@@ -23,6 +23,13 @@ def plain_name(text):
     return re.sub(r"[\s_-]+", "-", text).strip("-")
 
 
+def nonprinting(text):
+    """Whether a name holds a character that does not print: a zero-width mark, a non-breaking space or a
+    control character. The gate refuses a request that carries one (`has_control`), so a catalogue entry
+    named with one can never be asked for."""
+    return isinstance(text, str) and any(not c.isprintable() for c in text)
+
+
 def tool_names(tool):
     """The names a tool is known by: its full name, and for a tool of an MCP server the part after the
     server's name, as `send_reminder` for `mcp__accounts__send_reminder`."""
@@ -40,7 +47,7 @@ def action_key(name):
 def doubled_actions(actions):
     """The names that appear more than once in a list of catalogue entries, as `action_key` compares them."""
     seen, twice = {}, []
-    for x in actions:
+    for x in actions if isinstance(actions, list) else []:
         key = action_key(x.get("name")) if isinstance(x, dict) else None
         if key is not None and key in seen and seen[key] not in twice:
             twice.append(seen[key])
@@ -55,7 +62,7 @@ def catalogue_fault(d, seat_id):
     from .schemas import validate_file  # the schemas module reads the base module, as this one does
 
     path = os.path.join(d, "actions", str(seat_id) + ".json")
-    if not SAFE_SEAT.fullmatch(str(seat_id)) or not os.path.exists(path):
+    if not SAFE_SEAT.fullmatch(str(seat_id)) or not os.path.lexists(path):
         return None
     errs = []
     try:
@@ -83,7 +90,7 @@ def listed_action(d, seat_id, name):
     path = os.path.join(d, "actions", seat_id + ".json")
     key = action_key(name)
     try:
-        found = load(path) if os.path.exists(path) else {}
+        found = load(path) if os.path.lexists(path) else {}
         listed = [
             x for x in found.get("actions", []) if isinstance(x, dict) and action_key(x.get("name")) == key
         ]
@@ -226,7 +233,7 @@ WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 
 def boundaries_of(d):
     path = os.path.join(d, "BOUNDARIES.json")
-    found = load(path) if os.path.exists(path) else {}
+    found = load(path) if os.path.lexists(path) else {}
     return found if isinstance(found, dict) else {}
 
 
@@ -310,7 +317,7 @@ def personal_kinds(d):
     approved by a person. A kind still proposed, or retired, has no effect."""
     path = os.path.join(d, "ONTOLOGY.json")
     try:
-        kinds = load(path).get("kinds") if os.path.exists(path) else []
+        kinds = load(path).get("kinds") if os.path.lexists(path) else []
     except (ValueError, AttributeError, OSError):
         return {}
     return {
@@ -327,7 +334,7 @@ def ontology_fault(d):
     """Why ONTOLOGY.json exists and cannot be read as a list of kinds, or None. Where it cannot be read, no
     kind can be shown not to be personal data, so the gate reads every stated kind and class with caution."""
     path = os.path.join(d, "ONTOLOGY.json")
-    if not os.path.exists(path):
+    if not os.path.lexists(path):  # a link to nothing is a file that cannot be read, not no file
         return None
     try:
         kinds = load(path).get("kinds", [])

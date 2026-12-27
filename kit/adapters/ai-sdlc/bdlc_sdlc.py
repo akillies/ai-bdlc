@@ -523,12 +523,17 @@ def sent_key(folder, front):
 
 def cmd_status(a):
     task = find_task(a.task)
-    with open(task) as f:
+    with open(
+        task, newline=None
+    ) as f:  # a file written with CRLF line endings is read as it would be with LF
         text = f.read()
-    m = re.match(r"---\n(.*?)\n---", text, re.S)
+    m = re.match(r"---\n(?:(.*?)\n)?---[ \t]*(?:\n|\Z)", text, re.S)
     if not m:
-        sys.exit("error: that file has no front matter")
-    front = m.group(1)
+        sys.exit(
+            "error: that file has no closed front matter. It must begin with a line holding only --- and "
+            "end the block with another line holding only ---"
+        )
+    front = m.group(1) or ""
     statuses = re.findall(r"^status:\s*(.+)$", front, re.M)
     if len(statuses) > 1:
         sys.exit("error: that task states its status more than once, so which one holds cannot be told")

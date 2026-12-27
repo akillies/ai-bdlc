@@ -367,7 +367,7 @@ def main():
                 "BDLC_SEAT is not set to a seat of this folder. Set it to the seat's id, as in seats/<id>.json."
             )
         map_path = os.environ.get("BDLC_HOOK_MAP") or os.path.join(folder, "hook-map.json")
-        if not os.path.exists(map_path):
+        if not os.path.lexists(map_path):
             raise Told(
                 f"there is no hook map at {map_path}. Write one with `bdlc.py harness` and set BDLC_HOOK_MAP to it."
             )
