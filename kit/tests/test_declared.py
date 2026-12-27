@@ -430,7 +430,7 @@ class Declared(Base):
         self.assertTrue(seat["categories"][CAT]["money"])
         real = gate_module.admit
         try:  # a Senior seat, without the months of evidence it takes to make one
-            gate_module.admit = lambda d, req, stopped=(): (None, (seat, bdlc.read_record(d), 2))
+            gate_module.admit = lambda d, req, stopped=(), level=None: (None, (seat, bdlc.read_record(d), 2))
             ask = {"seat": SEAT, "category": CAT, "reach": "internal", "reversible": True, "stakes": 2,
                    "in_coverage": True}  # fmt: skip
             self.add_action(
@@ -499,7 +499,9 @@ class Declared(Base):
         gate_module = sys.modules["core.gate"]
         real, seen = gate_module.admit, []
 
-        def senior(d, req, stopped=()):  # a Senior seat in every category, without the months it takes
+        def senior(
+            d, req, stopped=(), level=None
+        ):  # a Senior seat in every category, without the months it takes
             seen.append(req)
             refused, admitted = real(d, req, stopped)
             return (refused, None) if refused else (None, (admitted[0], admitted[1], 2))

@@ -194,6 +194,8 @@ python3 kit/bdlc.py set society stated_evidence --value on --by "Ada Okafor" \
 
 The decision is in the record, `trust` shows which figures rest on stated evidence, and a promotion made on it says so in its own entry.
 
+To see what a level would change before the evidence exists, rehearse it. `python3 kit/bdlc.py rehearse society --seat grants-seat` prints, for each action in the seat's catalogue, what the gate would answer at each level from 0 to the category's cap. It records nothing and permits nothing, and the seat stays where it is until `promote`.
+
 ## The same hour for another kind of organization
 
 Replace `--domain nonprofit` with the pack that fits: `professional-services`, `product`, `software-subscription` or `field-service`, or the path to a pack you have written. Give `--domain` once for each line of work. For the smallest possible start, `init --lite` makes one role, one seat and one kind of task. Step 5 applies wherever a pack offers rows for the decision rights. Where it offers none, write the table by hand, as the decision rights guide shows.

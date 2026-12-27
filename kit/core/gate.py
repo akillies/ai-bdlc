@@ -66,12 +66,13 @@ def week_spend(rec, seat):
     )
 
 
-def decide(d, req, as_if_stopped=(), hooked=False):
+def decide(d, req, as_if_stopped=(), hooked=False, as_if_level=None):
     """Decide the request, with a line about each stated value the catalogue overrides. The catalogue
     entry the request names is laid over it first, so no check reads a value the entry contradicts, and
-    the request is recorded and matched to an approval in that form."""
+    the request is recorded and matched to an approval in that form. `as_if_level` is for `rehearse`
+    alone: it is never read from a request, and no route that records a decision passes it."""
     req, notes = overlay(d, req)
-    refusal, admitted = admit(d, req, as_if_stopped)
+    refusal, admitted = admit(d, req, as_if_stopped, as_if_level)
     if refusal:
         return refusal[0], refusal[1] + notes, refusal[2]
     decision, reasons, flag = judge_request(d, req, admitted, hooked, req)
@@ -176,7 +177,7 @@ def cautious(req):
     return reach, reversible, correctable
 
 
-def admit(d, req, as_if_stopped=()):
+def admit(d, req, as_if_stopped=(), as_if_level=None):
     """Refusals that come before any judgment of the action itself. Returns (verdict, None) to refuse,
     or (None, (seat, record, level)) to go on, so the seat and the record are read once."""
     if (
@@ -240,7 +241,7 @@ def admit(d, req, as_if_stopped=()):
     level = recorded_levels(rec).get((seat["id"], req["category"]))
     if level not in (0, 1, 2, 3) or isinstance(level, bool) or level != cat["level"]:
         return ("deny", ["the seat file and the record disagree about this seat's level"], None), None
-    return None, (seat, rec, level)
+    return None, (seat, rec, level if as_if_level is None else as_if_level)  # after the real check above
 
 
 def misplaced(d, seat, req):
