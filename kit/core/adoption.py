@@ -21,6 +21,7 @@ from .record import (
     unchanged_since,
     verify_chain,
 )
+from .switches import restricts
 
 
 def conformance(d):
@@ -211,7 +212,7 @@ def enforced(d, rec, bnd, names, pol):
     """Level 3: boundaries hold outside the agent, the stop works, and autonomy rests on evaluation."""
     out = []
     eo = bnd["enforced_outside_agent"]
-    if not eo.get("enforced") or not eo.get("mechanism") or eo.get("attested_by") not in names:
+    if eo.get("enforced") is not True or not eo.get("mechanism") or eo.get("attested_by") not in names:
         out.append(
             "no named person has attested that zones are enforced outside the agent, with the mechanism"
         )
@@ -264,7 +265,7 @@ def cmd_data(a):
         "kinds": [
             {
                 "kind": k["kind"],
-                "personal_data": bool(k.get("personal_data")),
+                "personal_data": restricts(k, "personal_data"),
                 "match": k.get("match", {}),
                 "relates": k.get("relates", {}),
                 **{f: k[f] for f in ("description", "also_called") if k.get(f)},

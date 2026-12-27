@@ -10,9 +10,17 @@ Two commands are meant to run on a schedule and have none of their own: `watch` 
 
 `watch` applies the automatic demotions, reports budget overruns and spend with no measured impact, flags lessons and ontology proposals that have waited too long, and prints whatever the loaded layers add. It writes one `watch` entry to the record. Run it at least once each working day.
 
+`watch` also reports a seat paused by repeated failure, as `PAUSED seat/category`, with the reason and the command that lifts it. The pause is described below.
+
 `stop-test` checks that the gate refuses every seat when it is stopped, and records the result with the name of the person it was run for. The specification asks for it to be run on a schedule. Run it at least weekly. It does not prove that a harness calls the gate, so the same test should also be run through each harness in use.
 
 `wiring` reads across the folder and lists what a person declared that nothing reaches. It writes nothing and exits 1 when it finds a fault. Run it before a seat goes live, and on the same schedule as `watch`, so a limit, a catalogue entry or a rule that stopped biting is seen. Its list of candidates to retire is for a person to read; nothing is removed by it.
+
+## A pause after repeated failure
+
+When a seat's allowed actions are reported failed (`done --outcome failed`, or the hook's `--done failed`) several times in a row in one category with no success between, the gate answers that seat's next requests in the category with `needs_approval` and says in its reason how many failed and which entry was last. The number is `failures_before_pause` in `policy.json`: from 2 to 20, 3 when it is absent or 0, and a value of 1 is read as 2 and reported by `validate`. A pause is not a stop and not a demotion: the seat keeps its level, and a person may approve each request that waits. It is worked out from the record on each request and kept in no file of its own.
+
+The seat's accountable person sees the pause in `brief`, with the command that lifts it: `ack --id <last failed report> --by NAME`. Any listed person may run it, a seat may not, and where signed acts are required it is signed like any other act. After it, the count starts again from the next failure.
 
 ## Exit codes
 

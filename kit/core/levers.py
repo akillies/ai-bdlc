@@ -14,6 +14,7 @@ from .learning import lessons
 from .metering import compute
 from .ranking import rank
 from .record import append, pending, read_record, stopped_seats
+from .switches import seat_is_stopped, switch_word
 
 LEVERS = {  # name: (where, tighter means lower?)
     "tokens_per_run": ("seat", True),
@@ -89,12 +90,13 @@ def decider_of(d):
 def set_stated_evidence(d, a):
     """Whether evidence that is only stated counts toward promotion. Turning it on is a recorded decision
     by a named person, with a reason, and the decider's where one is named. Turning it off needs neither."""
-    if a.value not in ("on", "off"):
-        fail("--value must be on or off")
+    value = switch_word(a.value, ("on", "off"))  # trimmed and lower-cased; any other word is refused
+    if value is None:
+        fail("--value must be on or off. Nothing was changed")
     path = os.path.join(d, "policy.json")
     obj = load(path) if os.path.exists(path) else {}
     old = "on" if policy(d)["stated_evidence_counts"] else "off"
-    if a.value == "on":
+    if value == "on":
         decider = decider_of(d)
         if decider and a.by != decider:
             fail(f"letting stated evidence count is decided by {decider}, who decides for this business")
@@ -103,12 +105,12 @@ def set_stated_evidence(d, a):
                 "letting stated evidence count needs --reason: say why this business records work outside "
                 "the gate. Each promotion made on it will say so"
             )
-    obj["stated_evidence_counts"] = a.value == "on"
+    obj["stated_evidence_counts"] = value == "on"
     save(path, obj)
-    e = append(d, "lever", lever="stated_evidence", old=old, new=a.value, by=a.by, reason=a.reason)
+    e = append(d, "lever", lever="stated_evidence", old=old, new=value, by=a.by, reason=a.reason)
     print(
-        f"{e['id']}: stated evidence {'counts' if a.value == 'on' else 'does not count'} toward promotion."
-        + (" Every promotion that rests on it says so in its record entry." if a.value == "on" else "")
+        f"{e['id']}: stated evidence {'counts' if value == 'on' else 'does not count'} toward promotion."
+        + (" Every promotion that rests on it says so in its record entry." if value == "on" else "")
     )
 
 
@@ -126,7 +128,7 @@ def state(d):
             {
                 "seat": s["id"],
                 "accountable": s["accountable_person"],
-                "stopped": s["stopped"] or s["id"] in halted,  # the record decides; the file is a copy
+                "stopped": seat_is_stopped(s) or s["id"] in halted,  # the record decides; the file is a copy
                 "tier": s["model"].get("tier", ""),
                 "tokens_week": used,
                 "budget_week": s["limits"]["tokens_per_week"],

@@ -41,6 +41,7 @@ AUTHORITY_TYPES = frozenset(
     {
         "absence",
         "absence_ended",
+        "acknowledged",
         "agreement",
         "answer",
         "attestation",

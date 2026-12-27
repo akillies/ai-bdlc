@@ -648,7 +648,12 @@ def register(cmd):
     )
     p.add_argument("action", choices=["list", "add", "change", "remove"])
     p.add_argument("--touches", help="what it touches, in plain words")
-    p.add_argument("--outside", choices=["yes", "no"], help="whether it reaches outside the business")
+    p.add_argument(
+        "--outside",
+        type=lambda x: x.strip().lower(),
+        choices=["yes", "no"],
+        help="whether it reaches outside the business",
+    )
     p.add_argument("--seat", dest="seats", action="append", help="a seat that may use it; once for each")
     p.add_argument("--kind", choices=list(REGISTER_KINDS))
     for f in ("id", "name", "owner", "line", "review-by", "note", "by"):

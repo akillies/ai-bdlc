@@ -8,6 +8,7 @@ import re
 import sys
 
 from .base import FORBIDDEN_KINDS, SPEC_VERSION, load, looser, people, policy, seat_path, unread
+from .breaker import limit_faults
 from .extend import MARK_NAMES, core, each, lacking
 from .gate import reach_of
 from .ranking import WEIGHTS, confirmations, confirmed, known
@@ -120,6 +121,7 @@ def validate(d):
                 f"policy.json: {name} is stated as {stated}, looser than the specification's {applied}. "
                 f"A figure may be stricter and never looser (R-AUT-14), so {applied} applies. Correct the file"
             )
+        errs += limit_faults(d)
         errs += [
             f"policy.json: '{name}' is not a figure this kit reads, so it changes nothing. Check the "
             "spelling, or keep a value of your own under `ext`"

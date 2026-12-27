@@ -11,6 +11,7 @@ from .base import KIT, fail, load, person, save, seats
 from .packs import apply_pack, keep_pack, load_pack, pack_name_refused, shipped
 from .record import append, read_record
 from .schemas import check
+from .switches import restricts
 
 # What an action catalogue entry carries into a pack. Coverage, the tool and the class of data are left
 # behind: they describe one business's evidence, machines and boundaries.
@@ -155,8 +156,8 @@ def carried_standards(d, kinds, used, carried, left):
         left["cases"] += len(cases)
         left["fields naming an accountable person or owner"] += bool(es.get("owner"))
         out[c] = {
-            "external": bool(cat.get("external")),
-            "money": bool(cat.get("money")),
+            "external": restricts(cat, "external"),
+            "money": restricts(cat, "money"),
             "outcome_period_days": cat.get("outcome_period_days") or 0,
             "counter_measure": (cat.get("counter_measure") or {}).get("name") or "",
             "fixed_rule_checks": [x["check"] for x in es.get("fixed_rule_checks", [])],

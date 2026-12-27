@@ -33,6 +33,7 @@ from .learning import lessons, role_of, waiting
 from .levels import trust
 from .record import level_since, pending, read_record, stopped_seats
 from .rights import waiting_on
+from .switches import seat_is_stopped
 from .terminal import PROTOCOLS, desk_connections, place_refusal
 
 DESK_LEVELS = {0: "not yet conforming", 1: "Compass", 2: "Record", 3: "Governed", 4: "Compounding"}
@@ -430,7 +431,7 @@ def _folder(d, me):
                 "id": s["id"],
                 "role": s["role"],
                 "accountable": s["accountable_person"],
-                "stopped": bool(s.get("stopped")) or s["id"] in halted,
+                "stopped": seat_is_stopped(s) or s["id"] in halted,
                 "runs_in": s["model"].get("runs_in", ""),
                 "categories": {c: v["level"] for c, v in s["categories"].items()},
             }

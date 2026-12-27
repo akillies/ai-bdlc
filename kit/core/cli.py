@@ -122,7 +122,7 @@ def main():
         with locked(a.dir):
             a.fn(a)
     except (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError) as e:
-        if os.environ.get("BDLC_DEBUG"):
+        if os.environ.get("BDLC_DEBUG") == "1":
             raise
         # A fault the kit did not foresee: almost always a file, a date or a figure in a shape it cannot read.
         fail(

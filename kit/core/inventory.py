@@ -13,6 +13,7 @@ from .learning import lessons
 from .record import append, file_hash, from_elsewhere, read_record, unchanged_since, verify_chain
 from .schemas import validate_file
 from .stats import holm, mcnemar_exact, paired_difference, wilson_interval
+from .switches import restricts
 
 
 def quality(d):
@@ -158,7 +159,7 @@ def decision_cases(bench):
 def set_hash(bench):
     """A digest of the decision cases and the mark. Adding or changing a decision case makes it a new
     set; a change to a development case does not."""
-    body = [[c["id"], c["task"], c["good"], bool(c.get("must_pass"))] for c in decision_cases(bench)]
+    body = [[c["id"], c["task"], c["good"], restricts(c, "must_pass")] for c in decision_cases(bench)]
     body = {"cases": sorted(body), "pass_mark": bench.get("pass_mark", 0.9)}
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
@@ -259,7 +260,7 @@ def export_cases(a, bench, bench_path):
                 "id": c["id"],
                 "input": c["task"],
                 "target": c["good"],
-                "metadata": {"use": c.get("use", "decision"), "must_pass": bool(c.get("must_pass"))},
+                "metadata": {"use": c.get("use", "decision"), "must_pass": restricts(c, "must_pass")},
             }
             f.write(json.dumps(line) + "\n")
     e = append(
@@ -287,7 +288,7 @@ def judge(d, a, bench, variants, mark, model, place):
     count = {name: sum(v) for name, v in won.items()}
     steady = {name: sum(all(got[c]) for c in ids) for name, got in variants.items()}
     rates = {name: round(k / n, 4) for name, k in count.items()}
-    must = [c["id"] for c in decision_cases(bench) if c.get("must_pass")]
+    must = [c["id"] for c in decision_cases(bench) if restricts(c, "must_pass")]
     failed_must = {name: [c for c in must if not all(got[c])] for name, got in variants.items()}
     low, high = wilson_interval(count[INCUMBENT], n)
 

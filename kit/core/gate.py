@@ -24,6 +24,7 @@ from .base import (
     seat_path,
     ts,
 )
+from .breaker import lifting, paused_reason
 from .extend import core, each
 from .learning import propose
 from .record import (
@@ -41,6 +42,7 @@ from .rights import agreement, decider_for, row_for
 from .screen import carries_a_secret, names_someone
 from .seal import TOKEN
 from .signing import unsigned_grant
+from .switches import restricts, seat_is_stopped
 from .zones import drafting, never, out_of_bounds, overlay, personal_kind, reach_of
 
 
@@ -123,7 +125,7 @@ def judge_request(d, req, admitted, hooked, said):
         f"level {level}: {by_level}" + (" (a draft written in the seat's own workspace)" if draft else "")
     )
     decision = max(by_stakes, by_level, key=lambda x: RANK[x])  # spec §8: the more cautious
-    money = seat["categories"][req["category"]].get("money") is True
+    money = restricts(seat["categories"][req["category"]], "money")  # only exactly false reads as off
     if (
         money
         and not draft
@@ -138,6 +140,10 @@ def judge_request(d, req, admitted, hooked, said):
     if req.get("in_coverage") is not True and RANK[decision] < RANK["needs_approval"]:
         decision = "needs_approval"
         reasons.append("not shown to be inside evaluation coverage: goes to a person (spec §7)")
+    paused = paused_reason(rec, pol, seat, req["category"])
+    if paused:
+        decision = max(decision, "needs_approval", key=lambda x: RANK[x])
+        reasons.append(paused)
     if raised and RANK[raised[0]] > RANK[decision]:
         decision = raised[0]
         reasons.append(raised[1])
@@ -204,10 +210,14 @@ def admit(d, req, as_if_stopped=(), as_if_level=None):
         return ("deny", ["the decision record is not intact: " + msg], None), None
     seat, rec = load(p), read_record(d)
     relied = ("seat_registered", "promotion", "resume", "lever")  # what this seat's level and budgets rest on
-    doubt = unsigned_grant(rec, {e["id"] for e in rec if e.get("seat") == seat["id"] and e["type"] in relied})
+    doubt = unsigned_grant(
+        rec,
+        {e["id"] for e in rec if e.get("seat") == seat["id"] and e["type"] in relied}
+        | lifting(rec, seat["id"], req["category"]),
+    )
     if doubt:
         return ("deny", [doubt], None), None
-    if seat["stopped"] or seat["id"] in stopped_seats(rec) or seat["id"] in as_if_stopped:
+    if seat_is_stopped(seat) or seat["id"] in stopped_seats(rec) or seat["id"] in as_if_stopped:
         return ("deny", ["seat is stopped"], None), None
     budgets = recorded_limits(rec, seat["id"])
     if budgets is not None and budgets != {k: v for k, v in seat["limits"].items() if v is not None}:
@@ -322,7 +332,7 @@ def from_stakes(req, reach, reversible, correctable):
     """What the stakes alone allow (spec §8). Fixed rules set a floor the caller cannot lower."""
     reasons = []
     floor = 1
-    if not correctable and (not reversible or reach == "public" or req.get("data_beyond_need")):
+    if not correctable and (not reversible or reach == "public" or restricts(req, "data_beyond_need")):
         floor = 7
         reasons.append("stakes floor 7: irreversible, public, or data beyond what the task needs")
     if "subject_effect" in req and req["subject_effect"] != "none":

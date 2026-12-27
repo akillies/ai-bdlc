@@ -25,6 +25,7 @@ from .base import (
     signed_by,
     ts,
 )
+from .breaker import failed_report, paused_reason
 from .entry import refresh_entry
 from .evidence import (
     demoted_by_incident,
@@ -47,6 +48,7 @@ from .metering import compute
 from .record import append, by_the_seat, from_elsewhere, level_since, of, read_record, verify_chain
 from .roster import register_flags
 from .signing import unsigned_grant
+from .switches import restricts
 
 
 def wilson(k, n, z=1.96):
@@ -95,7 +97,7 @@ def trust(d, seat_id, category):
     score = sum(SCORE.get(r.get("outcome"), 0) for r in reviews)
     if reviews:
         score -= (now() - ts(reviews[-1]["ts"])).days // 7  # spec §8: decays when idle
-    strict = target == 3 or cat.get("external") or cat.get("money")
+    strict = target == 3 or restricts(cat, "external") or restricts(cat, "money")
     acc_need = pol["acceptance_strict"] if strict else pol["acceptance"]
     rev_need = pol["reversal_level3"] if target == 3 else pol["reversal"]
     acc = accepted / n if n else 0.0
@@ -106,7 +108,7 @@ def trust(d, seat_id, category):
     set_version = load(set_path)["version"] if os.path.exists(set_path) else None
     period = (
         pol["revalidation_days"]
-        if (cat.get("external") or cat.get("money"))
+        if (restricts(cat, "external") or restricts(cat, "money"))
         else pol["revalidation_days_internal"]
     )
     fresh = now() - dt.timedelta(days=period)
@@ -278,7 +280,7 @@ def trust(d, seat_id, category):
                 not worse,
                 f"{cm['name']}: {v} against {cm['baseline']}",
             )
-        elif cat.get("external") and level > 0:
+        elif restricts(cat, "external") and level > 0:
             add("counter-measure reading on record", False, "outbound work needs a reading (spec §8)")
     else:
         add("counter-measure defined", False, "none set for this category")
@@ -547,7 +549,7 @@ def watch_seat(d, seat, pol):
         cm, ms = cat.get("counter_measure"), of(rec, "measure", seat["id"], c, since)
         if not trig and cm and cm["baseline"] is not None and ms:
             delta = ms[-1]["value"] - cm["baseline"]
-            if (delta if cm.get("lower_is_better", True) else -delta) > cm["margin"]:
+            if (delta if cm.get("lower_is_better", True) is not False else -delta) > cm["margin"]:
                 trig = "counter_measure"
         if trig and cat["level"] > 0:
             e = demote(d, seat["id"], c, trig)
@@ -577,6 +579,11 @@ def watch_seat(d, seat, pol):
             f"REVIEW {seat['id']}: one attempt outside its permitted work ({tries[0]['id']}). If it was a fair "
             f"request for something not yet in its catalogue, clear it with `ack --id {tries[0]['id']}`"
         )
+    out += [
+        f"PAUSED {seat['id']}/{c}: {why}"
+        for c in seat["categories"]
+        if (why := paused_reason(rec, pol, seat, c))
+    ]
     week = now() - dt.timedelta(days=7)
     unlisted = [
         e for e in rec if e["type"] == "unlisted_request" and e["seat"] == seat["id"] and ts(e["ts"]) >= week
@@ -616,7 +623,8 @@ def cmd_ack(a):
     d = a.dir
     person(d, a.by, "acknowledge a flag")
     if not any(
-        e["id"] == a.id and e["type"] in ("violation", "overrun", "from_engineering", "review")
+        e["id"] == a.id
+        and (e["type"] in ("violation", "overrun", "from_engineering", "review") or failed_report(e))
         for e in read_record(d)
     ):
         fail("no such flag, return from engineering or decision")

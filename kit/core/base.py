@@ -82,6 +82,7 @@ DEFAULT_POLICY = {
     # Whether evidence a person only stated (a review tied to no item in the record, a shadow figure
     # typed as a total) counts toward promotion. Off unless a recorded decision turns it on (levers.py).
     "stated_evidence_counts": False,
+    "failures_before_pause": 3,  # failed reports in a row, in one category, before its requests go to a person
 }
 
 
@@ -299,6 +300,9 @@ def policy(d):
     p["stated_evidence_counts"] = (
         stated.get("stated_evidence_counts") is True if isinstance(stated, dict) else False
     )
+    # Signed acts are required unless the file says exactly false (or says nothing): a value in the wrong
+    # form must not switch the requirement off. `validate` reports it.
+    p["signed_acts"] = isinstance(stated, dict) and stated.get("signed_acts", False) is not False
     return p
 
 

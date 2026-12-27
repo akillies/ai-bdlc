@@ -7,7 +7,22 @@ import json
 import os
 import secrets
 
-from .base import SCORE, clean, fail, load, now, people, person, policy, seat_path, seat_text, today, ts
+from .base import (
+    SCORE,
+    clean,
+    fail,
+    load,
+    now,
+    people,
+    person,
+    policy,
+    seat_path,
+    seat_text,
+    seats,
+    today,
+    ts,
+)
+from .breaker import paused_now, say_paused
 from .extend import core, each
 from .gate import acting_for, edited_hash, open_asks, reach_of
 from .learning import propose, say_mechanisms, waiting
@@ -98,7 +113,8 @@ def cmd_brief(a):
     pri = load(os.path.join(d, "PRIORITIES.json"))
     returned = returned_items(d, rec, pri, for_)
     told = to_tell(rec, for_)
-    n = len(mine) + len(asks) + len(open_lessons) + len(to_agree) + len(returned) + len(told)
+    paused = paused_now(rec, policy(d), seats(d), for_)
+    n = len(mine) + len(asks) + len(open_lessons) + len(to_agree) + len(returned) + len(told) + len(paused)
     docs = unapproved(d)
     print(
         f"Brief for {who}, {today().strftime('%a %d %b')}. "
@@ -193,6 +209,7 @@ def cmd_brief(a):
                 f"  This repeats {e['repeats']}, which was left behind. Accepting it is a recorded reversal."
             )
         print("  Reply: accept, as it is or reworded  |  decline  |  leave behind, with a reason")
+    k = say_paused(paused, k, n, who)
     k = say_returned(returned, k, n, who)
     k = say_told(rec, for_, who, k, n)
     since = now() - dt.timedelta(days=1)

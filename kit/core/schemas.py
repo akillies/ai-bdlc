@@ -14,6 +14,13 @@ KEYWORDS = {
 ANNOTATIONS = {"$schema", "$id", "title", "description", "default", "examples"}
 
 
+def wrong_form(obj, types):
+    """What to add to a type fault. A switch written as text or a number is read as its more cautious setting."""
+    if "boolean" in types:
+        return f", found {obj!r}. Write true or false without quotes. The more cautious setting applies until then"
+    return ""
+
+
 def check(obj, schema, path, errs):
     """A small validator for the subset of JSON Schema the kit uses."""
     t = schema.get("type")
@@ -30,7 +37,7 @@ def check(obj, schema, path, errs):
             for x in types
         )
         if not ok:
-            errs.append(f"{path}: expected {'/'.join(types)}")
+            errs.append(f"{path}: expected {'/'.join(types)}{wrong_form(obj, types)}")
             return
     if "enum" in schema and obj not in schema["enum"]:
         errs.append(f"{path}: {obj!r} is not one of {schema['enum']}")

@@ -11,6 +11,7 @@ import unicodedata
 
 from .base import FORBIDDEN_KINDS, clean, load
 from .screen import CONTACT, has_contact
+from .switches import restricts
 
 
 def plain_name(text):
@@ -266,7 +267,7 @@ def personal_kinds(d):
         for k in kinds or []
         if isinstance(k, dict)
         and isinstance(k.get("kind"), str)
-        and k.get("personal_data") is True
+        and restricts(k, "personal_data")
         and k.get("status") in ("preloaded", "approved")
     }
 

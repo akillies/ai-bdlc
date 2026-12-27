@@ -113,7 +113,7 @@ def decide(payload, folder, seat, rules):
         if not isinstance(r, dict) or set(r) - RULE_KEYS or "tool" not in r:
             return 2, "the hook map has a rule with an unknown or missing key. A person must correct it"
     with open(os.path.join(folder, "seats", seat + ".json")) as f:
-        if json.load(f).get("stopped"):
+        if json.load(f).get("stopped", False) is not False:  # only exactly false is running
             return 2, "this seat is stopped."
     from core.binding import buried, encloses, unreadable, watched
     from core.zones import out_of_bounds

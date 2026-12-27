@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A pause after repeated failure.
+
+When the allowed actions a seat reports as failed (`done --outcome failed`) run to the policy's
+`failures_before_pause` in one category with no success between, the gate sends that seat's next requests in the
+category to a person. The pause is not a stop and not a demotion. A listed person lifts it by recording that they
+have looked (`ack`, naming the last failure). It is worked out from the record on each request and kept in no
+other file. The scan runs backward from the end of the record and ends at the first success or acknowledged
+failure for the seat and category, so it reads only that seat's recent reports."""
+
+import os
+
+from .base import DEFAULT_POLICY, clean, load
+
+LEAST, MOST = 2, 20
+
+
+def failure_limit(pol):
+    """The run of failures that pauses a seat. A figure that is absent, zero, or not a whole number is the
+    default. One outside the range is brought to its nearest end, which for a low figure is the more cautious."""
+    v = pol.get("failures_before_pause")
+    if isinstance(v, bool) or not isinstance(v, int) or v == 0:
+        return DEFAULT_POLICY["failures_before_pause"]
+    return max(LEAST, min(MOST, v))
+
+
+def failed_report(e):
+    """Whether a record entry is a report that an allowed action failed."""
+    return e["type"] == "carried_out" and e.get("outcome") == "failed"
+
+
+def scan(rec, seat_id, category):
+    """Read the record backward for this seat and category. Returns the failed reports at its end, latest first,
+    since the last success or the last failure a person acknowledged, and the id of the acknowledgement that
+    cleared the scan, if one did."""
+    acks, run = {}, []
+    for e in reversed(rec):
+        if e["type"] == "acknowledged":
+            acks.setdefault(e.get("ref"), e["id"])
+        elif e["type"] == "carried_out" and e.get("seat") == seat_id and e.get("category") == category:
+            if e.get("outcome") != "failed":
+                return run, None
+            if e["id"] in acks:
+                return run, acks[e["id"]]
+            run.append(e)
+    return run, None
+
+
+def failure_run(rec, seat_id, category):
+    """The failed reports at the end of the record for this seat and category, latest first."""
+    return scan(rec, seat_id, category)[0]
+
+
+def lifting(rec, seat_id, category):
+    """The acknowledgement, as a set of one id or none, that a pause on this seat and category rests on being
+    lifted. The gate checks that it is signed where signed acts are required."""
+    lifted = scan(rec, seat_id, category)[1]
+    return {lifted} if lifted else set()
+
+
+def paused_reason(rec, pol, seat, category):
+    """Why this seat's requests in the category go to a person, or None when they do not."""
+    run = failure_run(rec, seat["id"], category)
+    if len(run) < failure_limit(pol):
+        return None
+    return (
+        f"the last {len(run)} reported actions by this seat in '{category}' failed with no success between "
+        f"them (latest {run[0]['id']}). The seat's requests here go to a person until "
+        f"{seat['accountable_person']} or another listed person looks and runs "
+        f"`ack --id {run[0]['id']} --by <name>`"
+    )
+
+
+def paused_now(rec, pol, seats, people_for):
+    """For `brief`: (seat id, category, reason, last failure id) for each seat whose accountable person is
+    among `people_for`, in a pause now."""
+    out = []
+    for s in seats:
+        if s.get("accountable_person") not in people_for:
+            continue
+        for c in s.get("categories", {}):
+            why = paused_reason(rec, pol, s, c)
+            if why:
+                out.append((s["id"], c, why, failure_run(rec, s["id"], c)[0]["id"]))
+    return out
+
+
+def say_paused(paused, k, n, who):
+    """For `brief`: each pause as an item to look at, with the command that lifts it. Returns the count so far."""
+    for seat_id, category, why, last in paused:
+        k += 1
+        print(f"\n{k} of {n}  PAUSED    {seat_id} / {category}")
+        print("  " + clean(why, 600))
+        print(f"  After you have looked: ack --id {last} --by {who}")
+    return k
+
+
+def limit_faults(d):
+    """For `validate`: what is wrong with the figure as policy.json states it."""
+    try:
+        stated = load(os.path.join(d, "policy.json"))
+    except (OSError, ValueError):
+        return []  # the file itself is reported elsewhere
+    v = stated.get("failures_before_pause") if isinstance(stated, dict) else None
+    if isinstance(v, int) and not isinstance(v, bool) and v == 1:
+        return [
+            f"policy.json: failures_before_pause is 1, below the least of {LEAST}. {LEAST} applies. "
+            "Zero or no entry means the default"
+        ]
+    return []

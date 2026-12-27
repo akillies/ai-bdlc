@@ -7,6 +7,7 @@ import sys
 from .base import fail, load, person, save, seat_path, seats
 from .gate import decide
 from .record import append, read_record, stopped_seats
+from .switches import seat_is_stopped
 
 
 def cmd_stop(a):
@@ -18,7 +19,7 @@ def cmd_stop(a):
     held = stopped_seats(read_record(d))  # the record says which seats are stopped; the file is a copy
     for s in targets:
         was = s["id"] in held
-        if was != a.resume and bool(s.get("stopped")) == was:
+        if was != a.resume and seat_is_stopped(s) == was:
             print(f"{s['id']}: already {'stopped' if was else 'running'}")
             continue  # nothing to change, so nothing is written to the record
         s["stopped"] = not a.resume

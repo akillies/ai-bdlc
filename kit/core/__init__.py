@@ -12,6 +12,7 @@ from . import (
     approvals,
     base,
     binding,
+    breaker,
     checks,
     desk,
     deskfields,
@@ -43,16 +44,17 @@ from . import (
     signing,
     statement,
     stop,
+    switches,
     terminal,
     wiring,
     zones,
 )
 
 MODULES = (
-    base, extend, schemas, seal, screen, record, rights, packs, export, ranking, zones, gate, binding, approvals,
-    rehearse, documents, ontology, roster,
+    base, extend, schemas, seal, screen, record, rights, packs, export, ranking, zones, gate, binding, breaker,
+    approvals, rehearse, documents, ontology, roster,
     engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory, statement,
-    signing, deskkeys, terminal, deskfields, desktools, deskstate, desk, wiring,
+    signing, deskkeys, switches, terminal, deskfields, desktools, deskstate, desk, wiring,
 )  # fmt: skip
 
 for _module in MODULES:

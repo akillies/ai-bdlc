@@ -180,6 +180,12 @@
       "type": "integer",
       "minimum": 1
     },
+    "failures_before_pause": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20,
+      "description": "How many failed reports (`done --outcome failed`) in a row, in one category of one seat with no success between, send that seat's next requests in the category to a person. From 2 to 20; the default is 3, and 0 or no entry means the default. A person lifts the pause by recording that they have looked (`ack` with the last failure). It is a pause that sends work to a person, not a stop and not a demotion. Reason: a run of failures says something is wrong with the tool, the access or the instructions, and more attempts at the same level of trust add cost and risk without information."
+    },
     "signed_acts": {
       "type": "boolean",
       "description": "When true, an act by a person is accepted only with a signature made by a key registered for that person (the `keys` command). Once a key is registered the record keeps the requirement, and setting this to false does not lift it."
