@@ -51,6 +51,61 @@ def stated_decision(d, rec):
     return (policy(d)["stated_evidence_counts"] and on), (last["id"] if on else None)
 
 
+# The words a count of imported verdicts is kept under, and the outcome each is scored as.
+IMPORT_KEYS = ("accepted", "minor_edit", "rejected", "unmapped")
+IMPORT_OUTCOMES = {"accepted": "approved", "minor_edit": "minor_edit", "rejected": "rejected"}
+
+
+def imported_evidence(tail, seat_id, category):
+    """The verified outside chains imported for this seat and category at the current level, and the
+    reviews they stand for: one for each verdict the chain stated that maps to an outcome, none for a
+    verdict that did not map. They were not witnessed by this record and tie to no item in it, so they
+    are kept apart from everything else and count only as stated evidence does."""
+    chains = of(tail, "evidence_imported", seat_id, category)
+    reviews = [
+        {
+            "type": "review",
+            "ts": c["ts"],
+            "outcome": word,
+            "seat": seat_id,
+            "category": category,
+            "imported": c["id"],
+        }
+        for c in chains
+        for key, word in IMPORT_OUTCOMES.items()
+        for _ in range(max(0, int((c.get("verdicts") or {}).get(key) or 0)))
+    ]
+    return chains, reviews
+
+
+def imported_summary(chains):
+    """What `trust` reports of the imported chains: how many, their verdict counts as the chains stated
+    them, who imported them and the entries that say so."""
+    verdicts = {k: sum(int((c.get("verdicts") or {}).get(k) or 0) for c in chains) for k in IMPORT_KEYS}
+    return {
+        "chains": len(chains),
+        "entries": sum(int(c.get("entries") or 0) for c in chains),
+        "verdicts": verdicts,
+        "imported_by": sorted({c.get("by") for c in chains if c.get("by")}),
+        "ids": [c["id"] for c in chains],
+    }
+
+
+def imported_line(summary, counts, decision):
+    """The one line `trust` prints about imported evidence."""
+    v = summary["verdicts"]
+    return (
+        f"Imported from a verified outside chain, not witnessed by this record: {summary['chains']} "
+        f"chain(s), {v['accepted']} accepted, {v['minor_edit']} minor edit, {v['rejected']} rejected, "
+        f"{v['unmapped']} unmapped, imported by {', '.join(summary['imported_by'])}. "
+        + (
+            f"Counted here by the decision {decision}, as stated evidence is."
+            if counts
+            else "Shown and not counted."
+        )
+    )
+
+
 def gathered(rec, seat_id, category, start, model_version):
     """The reviews and shadow comparisons at the current level, each sorted into evidence tied to an
     item the seat produced in the record, each item once, and evidence a person only stated. An item
@@ -85,7 +140,10 @@ def gathered(rec, seat_id, category, start, model_version):
         elif g and g["type"] == "gate" and g.get("decision") in COMPARABLE and g["id"] not in compared:
             compared.add(g["id"])
             (comparisons if by_the_seat(g) else hand_compared).append(s)
+    imported, imported_reviews = imported_evidence(tail, seat_id, category)
     return {
+        "imported": imported,
+        "imported_reviews": imported_reviews,
         "tied": tied,
         "stated": stated,
         "by_hand": by_hand,

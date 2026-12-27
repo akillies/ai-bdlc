@@ -8,6 +8,7 @@ it writes files in formats that project publishes, and changes nothing in it.
   status        read a backlog task file and record its state with `from-engineering`
   audit-export  write the decision record as an AI-SDLC audit chain (schemaVersion "2")
   audit-verify  check an audit chain written to that rule
+  audit-import  bring a verified chain of reviewed verdicts in as outside evidence, as counts and hashes
 
 The audit chain follows AI-SDLC specification section 12: SHA-256 over the
 RFC 8785 (JCS) form of each entry, the first entry carrying no previousHash.
@@ -212,6 +213,120 @@ def cmd_audit_verify(a):
     ok, msg = verify(entries)
     print(msg)
     sys.exit(0 if ok else 1)
+
+
+# Words a foreign chain may use for a verdict, and the outcome each stands for. Anything else is unmapped.
+VERDICTS = {
+    "accepted": ["approved", "approve", "accepted", "accept", "allowed", "allow", "pass", "passed"],
+    "minor_edit": ["minor_edit", "minor edit", "edited", "overridden", "override", "approved_with_edits"],
+    "rejected": ["rejected", "reject", "denied", "deny", "refused", "failed", "fail"],
+}
+
+
+def verdict_table(path):
+    """The built-in table of verdict words, with a person's file laid over it. The file is one JSON
+    object from a word to accepted, minor_edit or rejected."""
+    table = {w: k for k, words in VERDICTS.items() for w in words}
+    if path:
+        with open(path) as f:
+            given = json.load(f)
+        if not isinstance(given, dict) or any(v not in VERDICTS for v in given.values()):
+            sys.exit("error: --map must be a JSON object from a word to accepted, minor_edit or rejected")
+        table.update({str(k).strip().lower(): v for k, v in given.items()})
+    return table
+
+
+def verdict_word(e):
+    """The word an entry states as its verdict, where it is a review: the outcome the chain names in its
+    details, else its decision. None where the entry is not a review."""
+    if str(e.get("action", "")).strip().lower() != "review":
+        return None
+    d = e.get("details")
+    inner = (d.get("bdlc") if isinstance(d, dict) else None) or {}
+    for word in (inner.get("outcome") if isinstance(inner, dict) else None, e.get("decision")):
+        if isinstance(word, str) and word.strip():
+            return word.strip().lower()
+    return ""
+
+
+def day(e):
+    """The date of an entry as YYYY-MM-DD where its timestamp begins with one, else None."""
+    t = e.get("timestamp")
+    return t[:10] if isinstance(t, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", t[:10]) else None
+
+
+def cmd_audit_import(a):
+    """Bring a chain of reviewed verdicts kept elsewhere in as outside evidence. One entry is written,
+    holding counts and hashes and nothing the chain says in words. A chain proves its entries were not
+    altered after they were written. It does not prove who wrote them or that the reviews happened."""
+    sys.path.insert(0, os.path.join(HERE, "..", ".."))
+    from core import signing  # noqa: F401  (its check on a named person is registered when it loads)
+    from core.base import load, locked, person, seat_path
+    from core.record import append, read_record
+
+    d = a.dir
+    if not any(os.path.exists(os.path.join(d, f)) for f in ("bdlc.json", "COMPASS.json")):
+        sys.exit(f"error: '{d}' is not a business folder. Check the name, or create one with `init`")
+    with open(a.chain, "rb") as f:
+        raw = f.read()
+    entries = []
+    for n, line in enumerate(raw.decode("utf-8").splitlines(), 1):
+        if line.strip():
+            try:
+                entries.append(json.loads(line))
+            except ValueError:
+                sys.exit(f"error: line {n} of the chain is not JSON. Nothing was imported")
+    for n, e in enumerate(entries, 1):
+        if not isinstance(e, dict):
+            sys.exit(f"error: entry {n} of the chain is not an object. Nothing was imported")
+    if not entries:
+        sys.exit("error: the chain holds no entries. Nothing was imported")
+    ok, msg = verify(entries)
+    if not ok:
+        sys.exit(f"error: the chain does not verify: {msg}. Nothing was imported")
+    table = verdict_table(a.map)
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", a.seat) or not os.path.exists(seat_path(d, a.seat)):
+        sys.exit("error: no such seat. Name a seat of this folder with --seat")
+    if a.category not in load(seat_path(d, a.seat)).get("categories", {}):
+        sys.exit(f"error: {a.seat} has no kind of task '{a.category}'")
+    person(d, a.by, "import evidence")
+    counts = {"accepted": 0, "minor_edit": 0, "rejected": 0, "unmapped": 0}
+    for e in entries:
+        word = verdict_word(e)
+        if word is not None:
+            counts[table.get(word, "unmapped")] += 1
+    days = sorted(x for x in map(day, entries) if x)
+    hashes = {e["hash"] for e in entries}
+    with locked(d):
+        for old in (x for x in read_record(d) if x["type"] == "evidence_imported"):
+            if old.get("head_hash") == entries[-1]["hash"]:
+                sys.exit(f"error: this chain was already imported as {old['id']}. Nothing was imported")
+            if {old.get("head_hash"), old.get("first_hash")} & hashes:
+                sys.exit(
+                    f"error: this chain shares entries with the one imported as {old['id']}, so some of its "
+                    "verdicts would count twice. Nothing was imported"
+                )
+        e = append(
+            d,
+            "evidence_imported",
+            seat=a.seat,
+            category=a.category,
+            by=a.by,
+            source="audit-chain",
+            chain_file_hash=hashlib.sha256(raw).hexdigest(),
+            first_hash=entries[0]["hash"],
+            head_hash=entries[-1]["hash"],
+            entries=len(entries),
+            first_date=days[0] if days else None,
+            last_date=days[-1] if days else None,
+            verdicts=counts,
+        )
+    print(
+        f"{e['id']}: imported {len(entries)} entries, {sum(counts.values())} verdicts "
+        f"({counts['accepted']} accepted, {counts['minor_edit']} minor edit, {counts['rejected']} rejected, "
+        f"{counts['unmapped']} unmapped). This is outside evidence and counts toward promotion only where "
+        "stated evidence does"
+    )
 
 
 # ------------------------------------------------------------------ work items
@@ -594,6 +709,18 @@ def main():
     p = sub.add_parser("audit-verify", help="check an audit chain")
     p.add_argument("file")
     p.set_defaults(fn=cmd_audit_verify)
+    p = sub.add_parser(
+        "audit-import", help="import a verified chain of reviewed verdicts as outside evidence"
+    )
+    p.add_argument("dir")
+    p.add_argument("--chain", required=True, help="the audit chain file")
+    p.add_argument("--seat", required=True)
+    p.add_argument("--category", required=True)
+    p.add_argument("--by", required=True, help="the listed person importing it")
+    p.add_argument(
+        "--map", help="a JSON file from the chain's verdict words to accepted, minor_edit or rejected"
+    )
+    p.set_defaults(fn=cmd_audit_import)
     a = ap.parse_args()
     if a.cmd == "task" and not (a.repo or a.out):
         ap.error("give --repo or --out")

@@ -30,6 +30,8 @@ from .entry import refresh_entry
 from .evidence import (
     demoted_by_incident,
     gathered,
+    imported_line,
+    imported_summary,
     level_start,
     made_by_hand,
     named_errors,
@@ -79,7 +81,7 @@ def trust(d, seat_id, category):
     mv = seat["model"]["version"]
     ev = gathered(rec, seat_id, category, start, mv)
     counts_stated, decision = stated_decision(d, rec)
-    reviews = ev["tied"] + (ev["stated"] + ev["by_hand"] if counts_stated else [])
+    reviews = ev["tied"] + (ev["stated"] + ev["by_hand"] + ev["imported_reviews"] if counts_stated else [])
     n = len(reviews)
     accepted = sum(1 for r in reviews if r.get("outcome") in ("approved", "minor_edit"))
     reversals = len(of(tail, "reversal", seat_id, category))
@@ -130,7 +132,9 @@ def trust(d, seat_id, category):
         sh_ok += told["agreement"] * told["n"]
         sh_n += told["n"]
     sh_agreement = sh_ok / sh_n if sh_n else None
-    rests_on_stated = counts_stated and bool(ev["stated"] or told or ev["by_hand"] or ev["hand_compared"])
+    rests_on_stated = counts_stated and bool(
+        ev["stated"] or told or ev["by_hand"] or ev["hand_compared"] or ev["imported"]
+    )
     review_note, shadow_note = uncounted(ev, counts_stated, seat_id)
     incidents = of(tail, "incident", seat_id, None)
     cm = cat.get("counter_measure")
@@ -327,6 +331,7 @@ def trust(d, seat_id, category):
             if told
             else None,
             **made_by_hand(ev),
+            "imported": imported_summary(ev["imported"]),
             "stated_counts": counts_stated,
             "stated_decision": decision,
             "rests_on_stated": rests_on_stated,
@@ -368,6 +373,8 @@ def cmd_trust(a):
         )
     elif ev["reviews_stated"] or told or ev["items_made_by_hand"]:
         print("  Stated evidence is shown and not counted.")
+    if ev["imported"]["chains"]:
+        print("  " + imported_line(ev["imported"], ev["stated_counts"], ev["stated_decision"]))
     if ev["items_made_by_hand"]:
         print(
             f"  Made by hand, with no seat actor: {ev['items_made_by_hand']} items, of which "

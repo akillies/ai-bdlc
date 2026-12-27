@@ -49,6 +49,7 @@ AUTHORITY_TYPES = frozenset(
         "document_changed",
         "erased",
         "evaluation",
+        "evidence_imported",
         "key_registered",
         "lesson_decided",
         "lever",

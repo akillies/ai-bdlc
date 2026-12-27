@@ -7,6 +7,7 @@ python3 bdlc_sdlc.py task <folder> --key portal-1 --id APP-12 --repo /path/to/co
 python3 bdlc_sdlc.py status <folder> --task "/path/to/code-repo/backlog/tasks/APP-12 - client portal.md" --estimate M
 python3 bdlc_sdlc.py audit-export <folder> --out audit.jsonl
 python3 bdlc_sdlc.py audit-verify audit.jsonl
+python3 bdlc_sdlc.py audit-import <folder> --chain audit.jsonl --seat SEAT --category CAT --by NAME [--map words.json]
 ```
 
 ## A work item becomes a backlog task
@@ -47,6 +48,16 @@ A waiting task is held on a precondition and is not stopped. The owner's `brief`
 `audit-export` writes the business decision record as an AI-SDLC audit chain: schemaVersion "2", SHA-256 over the RFC 8785 form of each entry, the first entry carrying no `previousHash`. The implementation reproduces the expected hashes in AI-SDLC's `conformance/audit-chain/fixture.json` and verifies that project's sample chains. Set `AI_SDLC_AUDIT_FIXTURE` to that file's path and the kit's tests check it.
 
 Only final outcomes are exported, because the audit format records decisions that were made: an allowed or refused action, a person's review (an edit is `overridden`), a promotion, a demotion, a stop, an approved document, a moved lever. Holds and questions stay in the business record. Each exported entry carries the id and hash of the entry it came from, so the two can be reconciled. The export is a second file. The business record remains the source.
+
+## An outside chain as evidence
+
+`audit-import` brings in a hash-chained log of reviewed verdicts kept elsewhere. It checks the chain with `audit-verify` first and refuses one that does not verify, naming the first bad entry. It refuses a chain already imported, and one that shares entries with a chain imported before, so no verdict counts twice. `--by` must be a listed person and never a seat. Where the folder requires signed acts, the import is an authority act and needs that person's signature like other acts, and an entry of this kind typed into the record without one is reported by `verify`.
+
+It writes one record entry, `evidence_imported`, holding the chain file's hash, its first and head hashes, the number of entries, the first and last dates, and counts of the entries that are reviews, by outcome: accepted, minor edit, rejected, and unmapped. A review is an entry whose `action` is `review`; its word is `details.bdlc.outcome` where present, else `decision`. A small built-in table maps the common words (approved, allowed, overridden, rejected, denied and similar), `--map` lays a JSON file of `"word": "accepted|minor_edit|rejected"` over it, and any other word is counted as unmapped, never as accepted. No title, comment, name or other text from the chain is copied into the record, because a foreign log may hold personal data or secrets.
+
+`trust` shows imported evidence on a line of its own: imported from a verified outside chain, not witnessed by this record, with the counts and the importer's name. It counts toward promotion only where `stated_evidence_counts` is true in policy and the decider has recorded `set stated_evidence --value on`, the same choice that lets stated evidence count. Then the accepted, minor edit and rejected verdicts are added to the reviews at the seat's current level, unmapped ones are not counted at all, and a promotion that relied on them carries `on_stated_evidence`. With the choice off, nothing about promotion changes. A promotion counts reviews tied to items this seat made in this record, and an imported chain ties to none, so the rule is not weakened.
+
+The reason for the rule: a chain proves that its entries were not altered after they were written. It does not prove who wrote them or that the reviews happened. Imported evidence is therefore weighed as a person's stated evidence is, by a recorded decision, and not as work this record witnessed. Like other evidence it counts from the entry that set the seat's current level, so a chain imported before a level change does not count toward the next level.
 
 ## A seat's question as a Decision
 
