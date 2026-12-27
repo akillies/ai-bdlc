@@ -17,6 +17,7 @@ from urllib.parse import unquote
 from .base import clean, fail, load, person, policy, seat_path
 from .gate import HOOKED, cmd_gate, released
 from .record import append, pending, read_record, same_request
+from .rightsparts import outside
 from .schemas import validate_file
 from .screen import carries_a_secret, names_someone
 from .zones import WRITE_TOOLS, boundaries_of, contained, resolved, workspace_of
@@ -486,6 +487,7 @@ def cmd_done(a):
         fail("a seat speaks for itself only, and this names another seat's action")
     if a.by:
         person(d, a.by, "report what became of an action")
+    off = outside(d, g.get("category"), a.by, g.get("seat"))
     e = append(
         d,
         "carried_out",
@@ -496,8 +498,14 @@ def cmd_done(a):
         by=a.by,
         origin=HOOKED if a.tool else None,
         note=clean(a.note, 300) if a.note else None,
+        **({"outside_carries_out": True} if off else {}),
     )
     print(f"{e['id']}: {g['id']} {'was carried out' if a.outcome == 'ok' else 'failed'}")
+    if off:
+        print(
+            f"Notice: the decision rights name others to carry out '{g.get('category')}', and this was "
+            "reported by someone they do not name. It is recorded as it is, and `validate` lists it."
+        )
 
 
 def register(cmd):

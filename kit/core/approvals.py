@@ -14,6 +14,7 @@ from .learning import propose, waiting
 from .ranking import engineering_returns
 from .record import append, pending, read_record
 from .rights import agreement, row_for, waiting_on
+from .rightsparts import input_called_for, say_told, stamp, to_tell
 
 
 def waited(e):
@@ -95,7 +96,8 @@ def cmd_brief(a):
     to_agree = waiting_on(d, rec, for_, policy(d)["approval_valid_hours"])
     pri = load(os.path.join(d, "PRIORITIES.json"))
     returned = returned_items(d, rec, pri, for_)
-    n = len(mine) + len(asks) + len(open_lessons) + len(to_agree) + len(returned)
+    told = to_tell(rec, for_)
+    n = len(mine) + len(asks) + len(open_lessons) + len(to_agree) + len(returned) + len(told)
     docs = unapproved(d)
     print(
         f"Brief for {who}, {today().strftime('%a %d %b')}. "
@@ -129,6 +131,9 @@ def cmd_brief(a):
         if req.get("detail"):
             print("  In full: " + seat_text(req["detail"], 4000))
         print("  Risk: " + risk_line(req))
+        asked = input_called_for(d, e["category"])
+        if asked:  # the decision rights name people whose input this kind of decision calls for
+            print("  The decision rights call for input from: " + ", ".join(asked) + ".")
         if e["decision"] == "person_leads":
             print(
                 "  This one is yours to lead. Approving records that you handled it. It is never released to the seat."
@@ -187,6 +192,7 @@ def cmd_brief(a):
             )
         print("  Reply: accept, as it is or reworded  |  decline  |  leave behind, with a reason")
     k = say_returned(returned, k, n, who)
+    k = say_told(rec, for_, who, k, n)
     since = now() - dt.timedelta(days=1)
     done = [e for e in rec if e["type"] == "gate" and e["decision"] == "allow" and ts(e["ts"]) >= since]
     sb = pri["scoreboard"]
@@ -257,6 +263,7 @@ def cmd_approve(a):
         edited_salt=salt,
         edited_action_hash=edited,
         on_behalf_of=item.get("approver") if item.get("approver") != a.by else None,
+        **stamp(d, item["category"]),
     )
     if a.reason and a.outcome in ("minor_edit", "rewritten", "rejected", "caught_person"):
         # A person's correction, with its reason, is the raw material of guidance (spec §10).

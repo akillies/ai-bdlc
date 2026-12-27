@@ -51,6 +51,8 @@ A services firm sends payment reminders through a seat. The practice manager ans
 
 Because the row names a task category, it governs the seat. A reminder that needs a person goes to Dana Whitfield. When she approves it, it is released only once Luis Ortega has also agreed to that exact text. If he objects, the request is stopped and the seat asks again with different content. If she edits the text, his agreement to the earlier text does not carry over.
 
+Three of the other parts are read as well, and none of them refuses anything. Dana Whitfield's `brief` lists bookkeeping beside the request as input the row calls for. Once she decides, each holder of the account-management role sees the decision in their `brief` until they acknowledge it with `ack`. If someone the row does not name reports with `done` that the reminder was carried out, the entry is recorded with `outside_carries_out` and `validate` lists it as a notice, so a folder that already runs is not stranded. The `proposes` part is recorded and exported and no command reads it yet.
+
 A row without a task category governs no seat. It records how people decide something among themselves, such as accepting a grant or hiring, and it is checked for the same three rules.
 
 ## 3. Reading the table in a scheme you already use

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Checks across the whole business folder: every file against its schema, and the rules that span files."""
 
+import contextlib
 import glob
 import os
 import re
@@ -13,6 +14,7 @@ from .ranking import WEIGHTS, confirmations, confirmed, known
 from .record import from_elsewhere, read_record, recorded_levels, unchanged_since, verify_chain
 from .rights import FILE as RIGHTS_FILE
 from .rights import check_rights
+from .rightsparts import outside_notices
 from .schemas import validate_file
 from .signing import check_signing
 from .zones import plain_name, tool_names
@@ -84,6 +86,10 @@ def notices(d):
                     )
         except (ValueError, KeyError, TypeError, AttributeError, OSError):
             continue  # a file not in its own form is reported by `validate` itself
+    with contextlib.suppress(
+        ValueError, KeyError, TypeError, OSError
+    ):  # `validate` reports an unreadable record
+        out += outside_notices(d, read_record(d))
     return out
 
 
