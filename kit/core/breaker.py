@@ -10,7 +10,8 @@ failure for the seat and category, so it reads only that seat's recent reports."
 
 import os
 
-from .base import DEFAULT_POLICY, clean, load
+from .base import DEFAULT_POLICY, clean, fail, load, person
+from .record import append, read_record
 
 LEAST, MOST = 2, 20
 
@@ -108,3 +109,24 @@ def limit_faults(d):
             "Zero or no entry means the default"
         ]
     return []
+
+
+def cmd_ack(a):
+    d = a.dir
+    person(d, a.by, "acknowledge a flag")
+    if not any(
+        e["id"] == a.id
+        and (e["type"] in ("violation", "overrun", "from_engineering", "review") or failed_report(e))
+        for e in read_record(d)
+    ):
+        fail("no such flag, return from engineering or decision")
+    e = append(d, "acknowledged", ref=a.id, by=a.by, note=a.note)
+    print(f"{e['id']}: acknowledged {a.id}")
+
+
+def register_ack(cmd):
+    """The `ack` command, registered by the module that holds the flags it clears."""
+    p = cmd("ack", cmd_ack, "a person clears a flag after looking at it")
+    p.add_argument("--id", required=True)
+    p.add_argument("--by", required=True)
+    p.add_argument("--note")

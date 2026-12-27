@@ -25,7 +25,7 @@ from .base import (
     signed_by,
     ts,
 )
-from .breaker import failed_report, paused_reason
+from .breaker import paused_reason, register_ack
 from .entry import refresh_entry
 from .evidence import (
     demoted_by_incident,
@@ -619,19 +619,6 @@ def watch_seat(d, seat, pol):
     return out
 
 
-def cmd_ack(a):
-    d = a.dir
-    person(d, a.by, "acknowledge a flag")
-    if not any(
-        e["id"] == a.id
-        and (e["type"] in ("violation", "overrun", "from_engineering", "review") or failed_report(e))
-        for e in read_record(d)
-    ):
-        fail("no such flag, return from engineering or decision")
-    e = append(d, "acknowledged", ref=a.id, by=a.by, note=a.note)
-    print(f"{e['id']}: acknowledged {a.id}")
-
-
 def cmd_watch(a):
     """Run on a schedule. Applies the automatic demotion triggers and reports
     budget overruns and spend with no measured impact (spec §8, spec §11)."""
@@ -697,8 +684,5 @@ def register(cmd):
     p.add_argument("--category")
     p.add_argument("--trigger", required=True, choices=list(DEMOTIONS))
     p.add_argument("--by", required=True)
-    p = cmd("ack", cmd_ack, "a person clears a flag after looking at it")
-    p.add_argument("--id", required=True)
-    p.add_argument("--by", required=True)
-    p.add_argument("--note")
+    register_ack(cmd)
     cmd("watch", cmd_watch, "scheduled check: automatic demotions, overruns, spend without impact")
