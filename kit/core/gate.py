@@ -27,6 +27,7 @@ from .base import (
 from .breaker import lifting, paused_reason
 from .extend import core, each
 from .learning import propose
+from .ramp import ramp_judged
 from .record import (
     append,
     pending,
@@ -90,8 +91,9 @@ def decide(d, req, as_if_stopped=(), hooked=False, as_if_level=None):
     refusal, admitted = admit(d, req, as_if_stopped, as_if_level)
     if refusal:
         return refusal[0], refusal[1] + notes, refusal[2]
+    admitted, ramped = ramp_judged(d, req, admitted, as_if_level is not None)  # the level the draw gives
     decision, reasons, flag = judge_request(d, req, admitted, hooked, req)
-    return decision, reasons + notes, flag
+    return decision, reasons + ramped + notes, flag
 
 
 def judge_request(d, req, admitted, hooked, said):

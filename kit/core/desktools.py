@@ -244,6 +244,8 @@ def desk_harness(d, seat):
     notes = []
     if anchor:
         server["env"] = {"BDLC_ANCHOR": os.path.abspath(anchor)}
+    if os.environ.get("BDLC_RAMP_KEY"):  # the gate reads the ramp key; the seat must not be able to
+        server.setdefault("env", {})["BDLC_RAMP_KEY"] = os.path.abspath(os.environ["BDLC_RAMP_KEY"])
     else:
         notes.append(
             "No anchor is set, so none was written. Set BDLC_ANCHOR to a file outside the business folder "

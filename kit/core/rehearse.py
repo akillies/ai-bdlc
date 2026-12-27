@@ -12,6 +12,8 @@ import sys
 from .base import fail, load, seat_path
 from .binding import catalogue
 from .gate import decide
+from .ramp import ramp_state
+from .record import read_record
 
 # The catalogue fields that make a request, as `act` copies them from an entry.
 FROM_ENTRY = (
@@ -65,6 +67,24 @@ def rehearse_one(d, req, level):
     return {"level": level, "decision": decision, "reasons": reasons}
 
 
+def ramp_note(ramp, shown):
+    """What a rehearsal says about a ramp in force. It never says which answer a request draws, since a
+    rehearsal records nothing and a seat could otherwise try requests until one draws the new level."""
+    old, new = ramp["from_level"], ramp["to_level"]
+    both = old in shown and new in shown
+    return (
+        f"In its ramp until {ramp['ends_on']}: about {ramp['fraction']:.0%} of requests are judged at level {new} "
+        f"and the rest at level {old}. "
+        + (
+            f"Both answers are shown above, at levels {old} and {new}."
+            if both
+            else f"Shown here is level {', '.join(map(str, shown))} only."
+        )
+        + " Which one a request gets is decided by the gate and not shown here."
+        + ("" if ramp["drawn"] else f" For now every request is judged at level {old}: {ramp['why']}.")
+    )
+
+
 def cmd_rehearse(a):
     d = a.dir
     if not os.path.exists(seat_path(d, str(a.seat))):
@@ -83,12 +103,14 @@ def cmd_rehearse(a):
                 f"level {a.level} is outside 0 to {cap}, the cap for '{req['category']}' in this seat's file"
             )
         levels = [a.level] if a.level is not None else list(range(cap + 1))
+        ramp = ramp_state(d, read_record(d), a.seat, req["category"])
         rows.append(
             {
                 "action": label,
                 "category": req["category"],
                 "current_level": cat["level"],
                 "answers": [rehearse_one(d, req, n) for n in levels],
+                **({"ramp": ramp} if ramp else {}),
             }
         )
     out = {"rehearsal": True, "recorded": False, "seat": a.seat, "rows": rows}
@@ -107,6 +129,8 @@ def cmd_rehearse(a):
                 dict.fromkeys(r for r in x["reasons"] if r is x["reasons"][0] or r.startswith("level "))
             )
             print(f"  level {x['level']}: {x['decision']:<14} {first}")
+        if r.get("ramp"):
+            print("  " + ramp_note(r["ramp"], [x["level"] for x in r["answers"]]))
     sys.stdout.flush()
 
 

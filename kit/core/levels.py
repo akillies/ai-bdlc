@@ -45,6 +45,7 @@ from .freshness import annotate, evaluation_lines
 from .gate import week_tokens
 from .learning import waiting
 from .metering import compute
+from .ramp import ramp_lines, ramp_state, ramp_terms, ramp_watch
 from .record import append, by_the_seat, from_elsewhere, level_since, of, read_record, verify_chain
 from .roster import register_flags
 from .signing import unsigned_grant
@@ -303,7 +304,9 @@ def trust(d, seat_id, category):
         for e in of(tail, "second_opinion", seat_id, category)
     ]
     time_only = annotate(d, rec, checks, seat_id, category)
+    ramp = ramp_state(d, rec, seat_id, category)
     return {
+        **({"ramp": ramp} if ramp else {}),
         "seat": seat_id,
         "category": category,
         "level": level,
@@ -376,7 +379,7 @@ def cmd_trust(a):
             f"  [{'ok' if c['ok'] else '--'}] {c['check']}: {c['detail']}"
             + (f" Why: {c['reason']}" if c.get("reason") else "")
         )
-    for line in t["evaluation_freshness"]:
+    for line in t["evaluation_freshness"] + ramp_lines(a.dir, t.get("ramp")):
         print("  " + line)
     if t["waiting_on_time_only"]:
         print(
@@ -458,6 +461,7 @@ def cmd_promote(a):
         tell=rm.get("outside_person") if waived else None,
         # A promotion that stated evidence carried names the decision that let it count.
         on_stated_evidence=t["evidence"]["stated_decision"] if t["evidence"]["rests_on_stated"] else None,
+        ramp=ramp_terms(d),  # stamped here and read from here, so a later edit to policy.json changes no ramp
     )
     if t["evidence"]["rests_on_stated"]:
         print(
@@ -663,7 +667,7 @@ def cmd_watch(a):
                 f"LESSON {x['id']}: proposed {days} days ago and undecided. "
                 f"Tell {x['answers_to'] or 'a listed person'}: accept it, decline it or leave it behind"
             )
-    out += stalled_lines(rec, pol)
+    out += stalled_lines(rec, pol) + ramp_watch(d, rec)
     for fn in each("watch", d):
         out += fn(core(), d)
     print("\n".join(out) if out else "nothing to do")

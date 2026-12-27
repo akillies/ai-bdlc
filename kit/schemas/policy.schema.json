@@ -17,7 +17,7 @@
     },
     "reasons": {
       "type": "object",
-      "description": "A plain sentence for each time-based wait, keyed by the figure it explains (min_days_at_level, cooldown_days_level0, cooldown_days_one_level, waiting_days_before_flag). `trust` prints it beside the criterion while the wait is unmet.",
+      "description": "A plain sentence for each time-based wait, keyed by the figure it explains (min_days_at_level, cooldown_days_level0, cooldown_days_one_level, waiting_days_before_flag, ramp). `trust` prints it beside the criterion while the wait is unmet.",
       "additionalProperties": {
         "type": "string"
       }
@@ -194,6 +194,29 @@
     "signed_acts": {
       "type": "boolean",
       "description": "When true, an act by a person is accepted only with a signature made by a key registered for that person (the `keys` command). Once a key is registered the record keeps the requirement, and setting this to false does not lift it."
+    },
+    "ramp": {
+      "type": "object",
+      "required": [
+        "fraction",
+        "days"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "fraction": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1,
+          "description": "The share of requests judged at the new level during the ramp, from 0.05 to 1."
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90,
+          "description": "How many days the ramp lasts after the promotion, from 1 to 90."
+        }
+      },
+      "description": "A step after each promotion: for `days`, a request is judged at the new level only when a keyed draw for it falls inside `fraction`, and otherwise at the level the seat left. No entry means no ramp. The terms are stamped on the promotion entry, so an edit here changes no ramp in force. Terms in any other form are read as the most cautious ones (0.05 for 90 days). The draw needs the key named by BDLC_RAMP_KEY (`ramp key`); without it every request in the ramp is judged at the earlier level."
     }
   }
 }

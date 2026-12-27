@@ -53,6 +53,10 @@ DEFAULT_POLICY = {
             "After a one level fall the seat stays at its lower level, so the change that caused it "
             "can be seen to hold."
         ),
+        "ramp": (
+            "After a promotion only a share of requests is judged at the new level for a while, so a mistake "
+            "the evidence window missed shows on a few requests before it can reach them all."
+        ),
     },
     "waiting_days_before_flag": 2,  # an item waiting on a person longer than this is reported by `watch`
     "person_caught_window_days": 30,

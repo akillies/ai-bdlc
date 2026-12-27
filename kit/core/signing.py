@@ -59,6 +59,7 @@ AUTHORITY_TYPES = frozenset(
         "person_removed",
         "promotion",
         "promotion_approval",
+        "ramp_ended",
         "release",
         "resume",
         "review",

@@ -1,0 +1,270 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The ramp after a promotion: for a set number of days, only a share of a seat's requests in the category
+are judged at its new level, and the rest at the level it left.
+
+The terms come from `ramp` in policy.json (`fraction`, from 0.05 to 1, and `days`, from 1 to 90). They are
+stamped on the promotion entry when it is written and read from there, so an edit to policy.json after a
+promotion changes no ramp in force. Terms in a form the kit cannot read are a `validate` fault and are read
+as the most cautious terms (the smallest fraction for the longest period), never as no ramp. A ramp ends on
+its day, at a demotion, at the next promotion, or when the decider ends it early with a recorded act
+(`ramp end`), which where the folder requires signed acts counts only with a valid signature.
+
+The draw. Each request gets a number from 0 to 1, and is judged at the new level when the number falls
+below the fraction. The number is an HMAC-SHA256, under a key the seat cannot read, of the promotion's
+entry id and the digest of the request as the gate judges it (the catalogue entry laid over it). The key is
+a file named by BDLC_RAMP_KEY, outside the business folder, kept where only the gate's account can read it,
+as the anchor is kept where a seat cannot write; `ramp key` makes one. The promotion records the key's id
+(a digest of the key, from which the key cannot be found) and never the key. The same request asked twice
+gets the same answer, and a request a person has approved keeps its approval at either level.
+
+Where no key is set, the key cannot be read, it lies inside the folder, or it is not the key whose id the
+promotion recorded, nothing is drawn: every request during the ramp is judged at the earlier level, and
+`trust` says why.
+
+The limit. Without the key, a seat cannot tell beforehand which of two requests lands inside the fraction,
+because every field it chooses (a summary, a figure) only changes the input of a keyed hash it cannot
+compute. It can still learn afterwards: each request it sends is answered, so a seat that changes its
+request and asks again gets a fresh draw each time. Every such try is a request in the record, counted
+against the hourly limit, and `trust` shows how many requests in the ramp were judged at the earlier
+level. The key protects nothing from an account that can read it, which is why it belongs to the gate's
+account and not to the seat's. `rehearse` shows both answers and never says which one a request draws."""
+
+import datetime as dt
+import hashlib
+import hmac
+import os
+import re
+import secrets
+
+from .base import fail, load, local_date, now, person, policy, seat_path, seats, ts
+from .evidence import level_start
+from .record import append, read_record, request_hash
+from .signing import unsigned_grant
+
+RAMP_KEY_ENV = "BDLC_RAMP_KEY"
+RAMP_CAUTIOUS = {"fraction": 0.05, "days": 90}  # how terms the kit cannot read are taken
+RAMP_LINE = "the seat is in its ramp after promotion, and this request was judged at the earlier level"
+
+
+def ramp_read(value):
+    """Ramp terms as (terms, read_cautiously). Anything but an object holding exactly a fraction from
+    0.05 to 1 and a whole number of days from 1 to 90 is read as the most cautious terms."""
+    if isinstance(value, dict) and set(value) == {"fraction", "days"}:
+        f, n = value["fraction"], value["days"]
+        number = isinstance(f, (int, float)) and not isinstance(f, bool)
+        whole = isinstance(n, int) and not isinstance(n, bool)
+        if number and 0.05 <= f <= 1 and whole and 1 <= n <= 90:
+            return {"fraction": f, "days": n}, False
+    return dict(RAMP_CAUTIOUS), True
+
+
+def ramp_key(d):
+    """The key the draw is made with, as (key, key id, why there is none)."""
+    path = os.environ.get(RAMP_KEY_ENV)
+    if not path:
+        return None, None, f"no ramp key is set ({RAMP_KEY_ENV})"
+    if os.path.realpath(path).startswith(os.path.realpath(d) + os.sep):
+        return None, None, "the ramp key is inside the business folder, where a seat can read it"
+    try:
+        with open(path) as f:
+            text = f.read().strip()
+    except OSError:
+        return None, None, f"the ramp key named by {RAMP_KEY_ENV} cannot be read"
+    if not re.fullmatch(r"[0-9a-f]{64}", text):
+        return None, None, "the ramp key is not 64 hexadecimal characters, as `ramp key` writes it"
+    key = bytes.fromhex(text)
+    return key, hashlib.sha256(b"bdlc-ramp-key\n" + key).hexdigest()[:16], None
+
+
+def ramp_draw(key, promotion_id, content):
+    """A number from 0 up to 1 for one request in one ramp. Without the key it cannot be computed."""
+    mac = hmac.new(key, f"bdlc-ramp/1\n{promotion_id}\n{content}".encode(), hashlib.sha256).digest()
+    return int.from_bytes(mac[:8], "big") / 2**64
+
+
+def ramp_terms(d):
+    """What a promotion written now stamps on its entry, or None where policy.json states no ramp."""
+    stated = policy(d)
+    if "ramp" not in stated:
+        return None
+    terms, cautious = ramp_read(stated["ramp"])
+    _, key_id, why = ramp_key(d)
+    if cautious:
+        print(
+            "policy.json: the ramp could not be read, so the most cautious terms apply. `validate` names the fault."
+        )
+    if why:
+        print(f"A ramp applies, and {why}, so every request in it is judged at the earlier level.")
+    return {**terms, **({"key": key_id} if key_id else {}), **({"read_cautiously": True} if cautious else {})}
+
+
+def _stamped(rec, seat_id, category):
+    """The promotion that set the current level, its terms and when its ramp ends, or None."""
+    at = level_start(rec, seat_id, category)
+    e = rec[at] if at is not None else None
+    if not e or e["type"] != "promotion" or "ramp" not in e:
+        return None
+    stamp = e["ramp"] if isinstance(e["ramp"], dict) else {}
+    terms, cautious = ramp_read({k: v for k, v in stamp.items() if k in ("fraction", "days")} or e["ramp"])
+    ends = ts(e["ts"]) + dt.timedelta(days=terms["days"])
+    early, unsigned = None, None
+    for x in rec[at + 1 :]:
+        if x["type"] == "ramp_ended" and x.get("ref") == e["id"]:
+            if unsigned_grant(rec, {x["id"]}):
+                unsigned = x["id"]  # typed into the record: the ramp goes on
+            else:
+                early = early or x
+    cautious = cautious or stamp.get("read_cautiously") is not None
+    return e, stamp, terms, cautious, ends, early, unsigned
+
+
+def _ramp(d, rec, seat_id, category):
+    """The ramp in force for this seat and category as (state, key), or (None, None)."""
+    found = _stamped(rec, seat_id, category)
+    if not found or found[5] or now() >= found[4]:
+        return None, None
+    e, stamp, terms, cautious, ends, _, unsigned = found
+    key, key_id, why = ramp_key(d)
+    if not why and not stamp.get("key"):
+        why = "no ramp key was set when the seat was promoted"
+    elif not why and key_id != stamp.get("key"):
+        why = "the ramp key is not the one in force when the seat was promoted"
+    gates = [
+        x
+        for x in rec
+        if x["type"] == "gate"
+        and x.get("seat") == seat_id
+        and x.get("category") == category
+        and x["id"] > e["id"]
+    ]
+    state = {
+        "promotion": e["id"],
+        "from_level": e["to_level"] - 1,
+        "to_level": e["to_level"],
+        "fraction": terms["fraction"],
+        "days": terms["days"],
+        "ends": ends.isoformat(),
+        "ends_on": local_date(ends.isoformat()).isoformat(),
+        "read_cautiously": cautious,
+        "drawn": why is None,
+        "why": why,
+        "unsigned_end": unsigned,
+        "requests": len(gates),
+        "judged_earlier": sum(
+            1 for x in gates if any(str(r).startswith(RAMP_LINE) for r in x.get("reasons") or [])
+        ),
+    }
+    return state, (key if why is None else None)
+
+
+def ramp_state(d, rec, seat_id, category):
+    """The ramp in force for this seat and category, for `trust`, `rehearse` and the desk, or None."""
+    return _ramp(d, rec, seat_id, category)[0]
+
+
+def ramp_judged(d, req, admitted, rehearsing):
+    """For the gate: the level this request is judged at, and the reason line when it is the earlier one.
+    A rehearsal names its own level, so the ramp leaves it alone."""
+    seat, rec, level = admitted
+    if rehearsing:
+        return admitted, []
+    state, key = _ramp(d, rec, seat["id"], req["category"])
+    if state is None or state["to_level"] != level:
+        return admitted, []
+    if key is not None and ramp_draw(key, state["promotion"], request_hash(req)) < state["fraction"]:
+        return admitted, []
+    why = f" ({state['why']})" if state["why"] else ""
+    return (seat, rec, state["from_level"]), [RAMP_LINE + why]
+
+
+def ramp_lines(d, state):
+    """What `trust` prints about a ramp in force."""
+    if not state:
+        return []
+    lines = [
+        f"Ramp after promotion {state['promotion']}: until {state['ends_on']}, about {state['fraction']:.0%} of "
+        f"requests are judged at level {state['to_level']} and the rest at level {state['from_level']}. So far "
+        f"{state['judged_earlier']} of {state['requests']} requests were judged at the earlier level."
+    ]
+    if state["why"]:
+        lines.append(f"Every request is judged at level {state['from_level']} for now: {state['why']}.")
+    if state["read_cautiously"]:
+        lines.append(
+            "The terms stated when the seat was promoted could not be read, so the most cautious apply."
+        )
+    if state["unsigned_end"]:
+        lines.append(
+            f"{state['unsigned_end']} ends this ramp without a valid signature, so it is not counted."
+        )
+    return lines + ["Why: " + policy(d)["reasons"]["ramp"]]
+
+
+def ramp_watch(d, rec):
+    """For `watch`: each ramp that reached its day since the last watch."""
+    last = max((ts(e["ts"]) for e in rec if e["type"] == "watch"), default=None)
+    out = []
+    for s in seats(d):
+        for c in s.get("categories", {}):
+            found = _stamped(rec, s["id"], c)
+            if not found or found[5]:
+                continue
+            e, ends = found[0], found[4]
+            if ends <= now() and (last is None or ends > last):
+                out.append(
+                    f"RAMP ENDED {s['id']}/{c}: every request is now judged at level {e['to_level']} ({e['id']})"
+                )
+    return out
+
+
+def cmd_ramp(a):
+    d = a.dir
+    if a.action == "key":
+        person(d, a.by, "make the ramp key")
+        path = os.environ.get(RAMP_KEY_ENV) or fail(
+            f"set {RAMP_KEY_ENV} to a file outside the business folder that the seats' account cannot read, "
+            "then run this again"
+        )
+        if os.path.realpath(path).startswith(os.path.realpath(d) + os.sep):
+            fail("the ramp key must be kept outside the business folder, where no seat can read it")
+        if os.path.lexists(path):
+            fail(
+                "a ramp key is already there. It is kept, since a new key would change the draw of every ramp"
+            )
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(secrets.token_hex(32) + "\n")
+        print(f"A ramp key was written to {path}, readable by this account only. Its id is {ramp_key(d)[1]}.")
+        return
+    person(d, a.by, "end a ramp early")
+    if not a.seat or not a.category or not a.reason:
+        fail("give --seat, --category and --reason")
+    if not os.path.exists(seat_path(d, a.seat)):
+        fail("no such seat. Check the name against `roster`")
+    decider = load(os.path.join(d, "roles", "role-map.json")).get("decider")
+    allowed = decider or load(seat_path(d, a.seat))["accountable_person"]
+    if a.by != allowed:
+        fail(f"ending a ramp early is for {allowed}, who decides for this business")
+    state = ramp_state(d, read_record(d), a.seat, a.category)
+    if not state:
+        fail("no ramp is in force for this seat and category, so there is nothing to end")
+    e = append(
+        d,
+        "ramp_ended",
+        seat=a.seat,
+        category=a.category,
+        ref=state["promotion"],
+        to_level=state["to_level"],
+        by=a.by,
+        reason=a.reason,
+    )
+    print(
+        f"{e['id']}: the ramp has ended. Every request of {a.seat}/{a.category} is judged at level {e['to_level']}."
+    )
+
+
+def register(cmd):
+    """This module's commands. `cmd(name, function, help)` returns an argparse parser."""
+    p = cmd("ramp", cmd_ramp, "the ramp after a promotion: make its key, or end it early with a reason")
+    p.add_argument("action", choices=["key", "end"])
+    for f in ("seat", "category", "by", "reason"):
+        p.add_argument("--" + f)
