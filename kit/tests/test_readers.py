@@ -9,6 +9,7 @@ Run: python3 -m unittest discover kit/tests
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 import unittest
@@ -50,9 +51,30 @@ class Lexer(unittest.TestCase):
         self.assertIn("evaluations/secret.json", words)
         self.assertIn("git", words)
 
+    def test_a_name_split_by_quotes_is_read_however_many_shells_deep_it_sits(self):
+        cmd = "cat ../../ev'al'uations/x.json"
+        for n in range(6):
+            self.assertIn("../../evaluations/x.json", bdlc.command_words(cmd), msg=n)
+            cmd = "bash -c " + shlex.quote(cmd)
+        for _ in range(6):
+            cmd = "bash -c " + shlex.quote(cmd)
+        with self.assertRaises(ValueError):
+            bdlc.command_words(cmd)
+
     def test_a_program_is_known_by_its_base_name(self):
         self.assertEqual(bdlc.program("/bin/mv"), "mv")
         self.assertEqual(bdlc.program("/usr/bin/LN"), "ln")
+
+
+def shells(cmd, n):
+    """The command handed to a shell, which hands it to a shell, n times over."""
+    for _ in range(n):
+        cmd = "bash -c " + shlex.quote(cmd)
+    return cmd
+
+
+NESTED = shells("cat ../../ev'al'uations/x.json", 3)  # a closed name split by quotes, three shells deep
+DEEPER = shells("ls", 12)  # deeper than the reader follows
 
 
 class Shell(Base):
@@ -77,6 +99,8 @@ class Shell(Base):
             f"/bin/ln -s /etc {td.WS}/l",
             f"env MV {td.WS}/a {td.WS}/b",
             'bash -c "ls \'x"',
+            NESTED,
+            DEEPER,
         ):
             self.assertEqual(self.hook("Bash", {"command": cmd}).returncode, 2, cmd)
         self.assertIn("a `#`", self.hook("Bash", {"command": "echo a#b"}).stderr)

@@ -221,12 +221,21 @@ def as_path(text):
     return forms
 
 
-def command_words(command, depth=2):
+DEPTH = 8  # a command nested in more shells than this is not read, and is refused
+
+
+class Nested(ValueError):
+    """A command quoted inside more commands than the reader follows."""
+
+
+def command_words(command, depth=DEPTH):
     """Every word of a command, with and without a slash, the value of each `name=value` word, and the
-    words of any word that is itself a command (`sh -c "cat x"`), to a depth of two. Raises ValueError
-    where the command cannot be split, or where a word handed to a shell or a program to run (`-c`, `-e`,
-    `eval`) cannot. Any other quoted word that cannot be split as a command of its own, such as a sentence
-    with an apostrophe, is read by its plain words."""
+    words of any word that is itself a command (`sh -c "cat x"`), however deeply it is quoted. Each level
+    of quoting is read until no word holds a space, so a name split by quotation marks three shells deep
+    is read as the shell at that depth reads it. Raises ValueError where the command cannot be split,
+    where a word handed to a shell or a program to run (`-c`, `-e`, `eval`) cannot, or where the quoting
+    runs deeper than the reader follows. Any other quoted word that cannot be split as a command of its
+    own, such as a sentence with an apostrophe, is read by its plain words."""
     words = split_command(command)
     out, before = [], ""
     for w in words:
@@ -235,9 +244,13 @@ def command_words(command, depth=2):
         out.append(w)
         if "=" in w:
             out.append(w.split("=", 1)[1])
-        if depth and re.search(r"\s", w):
+        if re.search(r"\s", w):
+            if not depth:
+                raise Nested("the command quotes a command inside a command too many times to be read")
             try:
                 out += command_words(w, depth - 1)
+            except Nested:
+                raise
             except ValueError:
                 if before in ("-c", "-lc", "-ic", "-e", "eval", "exec"):
                     raise  # handed to a shell or a program as its text to run
