@@ -343,19 +343,24 @@ def _stored(d):
 
 def _idle(d, actions_by_seat, scoped, days):
     """Seats, actions, packs and kinds that no record entry in the last `days` days names."""
-    cutoff, seen = (now() - dt.timedelta(days=days)), set()
+    cutoff, seen, ever, first = (now() - dt.timedelta(days=days)), set(), set(), None
     for e in read_record(d):
         try:
-            fresh = ts(e["ts"]) >= cutoff
+            when = ts(e["ts"])
         except (KeyError, ValueError, TypeError):
             continue
-        if not fresh:
-            continue
-        for v in list(e.values()) + list(
-            (e.get("request") or {}).values() if isinstance(e.get("request"), dict) else []
-        ):
-            if isinstance(v, str):
-                seen.add(v)
+        first = when if first is None else min(first, when)
+        named = [v for v in e.values() if isinstance(v, str)]
+        named += (
+            [v for v in (e.get("request") or {}).values() if isinstance(v, str)]
+            if isinstance(e.get("request"), dict)
+            else []
+        )
+        ever.update(named)
+        if when >= cutoff:
+            seen.update(named)
+    if first is None or first > cutoff:
+        return None
     out = []
     for s in seats(d):
         if s["id"] not in seen:
@@ -391,7 +396,7 @@ def _idle(d, actions_by_seat, scoped, days):
     quiet = sorted(
         k["kind"]
         for k in onto.get("kinds") or []
-        if isinstance(k, dict) and k.get("kind") and k["kind"] not in seen
+        if isinstance(k, dict) and k.get("kind") and k["kind"] in ever and k["kind"] not in seen
     )
     if quiet:
         out.append(
@@ -436,11 +441,15 @@ def wiring_report(d, seat=None, idle_days=90):
             _person_faults(d, rm, people, roles, set(ids), faults, notices)
         _closed_notices(d, notices)
     _notices(d, actions, seat is not None, notices)
+    idle = _idle(d, actions, seat is not None, idle_days)
     return {
         "faults": faults,
         "notices": notices,
         "stored_not_acted_on": _stored(d) if seat is None else [],
-        "candidates_to_retire": _idle(d, actions, seat is not None, idle_days),
+        "candidates_to_retire": idle or [],
+        "idle_note": ""
+        if idle is not None
+        else f"The record is younger than {idle_days} days, so nothing is judged idle yet.",
     }
 
 
@@ -466,8 +475,10 @@ def cmd_wiring(a):
             print(f"\n{head}")
             for i in got[key]:
                 print("  " + i["message"])
-    if not any(got.values()):
-        print("Every declared thing reaches something, and nothing is waiting to be retired.")
+    if got["idle_note"]:
+        print("\n" + got["idle_note"])
+    if not any(v for k, v in got.items() if k != "idle_note"):
+        print("Every declared thing reaches something.")
     elif not got["faults"]:
         print("\nNo faults.")
     sys.exit(1 if got["faults"] else 0)

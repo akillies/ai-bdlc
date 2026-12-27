@@ -34,6 +34,8 @@ class Wiring(Base):
         self.assertNotIn("Traceback", p.stderr)
         self.assertIn("No faults", p.stdout)
         self.assertIn("does not act on them yet", p.stdout)
+        self.assertIn("younger than 90 days", p.stdout)
+        self.assertNotIn("Candidates to retire", p.stdout)
 
     def test_the_fuller_folder_runs_without_a_fault(self):
         self.report(ok=0)
@@ -115,10 +117,14 @@ class Wiring(Base):
         self.assertIn("portfolio_pass_fraction", {i["entry"] for i in got["stored_not_acted_on"]})
 
     def test_a_seat_and_action_unnamed_for_a_long_time_are_candidates_to_retire(self):
-        self.assertNotIn(SEAT, {i["entry"] for i in self.report()["candidates_to_retire"]})
+        young = self.report()
+        self.assertEqual(young["candidates_to_retire"], [])
+        self.assertIn("younger than 90 days", young["idle_note"])
         self.tick(days=200)
         got = self.report(ok=0)
+        self.assertEqual(got["idle_note"], "")
         self.assertIn(SEAT, {i["entry"] for i in got["candidates_to_retire"]})
+        self.assertFalse(any("kind(s)" in i["message"] for i in got["candidates_to_retire"]))
         self.assertNotIn(
             SEAT, {i["entry"] for i in self.report("--idle-days", "400")["candidates_to_retire"]}
         )
