@@ -10,7 +10,7 @@ import secrets
 from .base import SCORE, clean, fail, load, now, people, person, policy, seat_path, seat_text, today, ts
 from .extend import core, each
 from .gate import acting_for, edited_hash, open_asks, reach_of
-from .learning import propose, waiting
+from .learning import propose, say_mechanisms, waiting
 from .ranking import engineering_returns
 from .record import append, pending, read_record
 from .rights import agreement, row_for, waiting_on
@@ -187,6 +187,7 @@ def cmd_brief(a):
         print("  " + (seat_text(e["text"]) if by.startswith("seat:") else clean(e["text"], 600)))
         if e.get("repeats_was") == "accepted":
             print(f"  This repeats {e['repeats']}, already accepted guidance: that guidance did not hold.")
+            say_mechanisms(d, rec, e["repeats"], "  ")
         if e.get("repeats_was") == "left_behind":
             print(
                 f"  This repeats {e['repeats']}, which was left behind. Accepting it is a recorded reversal."

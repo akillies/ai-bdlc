@@ -8,6 +8,7 @@ import os
 from .adoption import conformance
 from .base import DEFAULT_POLICY, fail, load, people, person, policy, save, seat_path, seats
 from .extend import core, each
+from .freshness import reason_key
 from .gate import week_tokens
 from .learning import lessons
 from .metering import compute
@@ -29,8 +30,15 @@ LEVERS = {  # name: (where, tighter means lower?)
     "wilson_floor": ("policy", False),
     "acceptance": ("policy", False),
     "no_impact_days": ("policy", True),
+    "cooldown_days_level0": ("policy", False),
+    "cooldown_days_one_level": ("policy", False),
+    "min_days_at_level_0": ("policy", False),
+    "min_days_at_level_1": ("policy", False),
+    "min_days_at_level_2": ("policy", False),
     "stated_evidence": ("policy", None),
 }
+
+TIME_LEVERS = tuple(k for k in LEVERS if k.startswith(("cooldown_days", "min_days_at_level")))
 
 # Figures a promotion is decided on. Lowering one is the decider's to do, where the role map names one.
 PROMOTION_FIGURES = ("min_count", "wilson_floor", "acceptance")
@@ -43,6 +51,9 @@ RANGES = {
     "wilson_floor": (DEFAULT_POLICY["wilson_floor"], 1, False),
     "acceptance": (DEFAULT_POLICY["acceptance"], 1, False),
     "no_impact_days": (0, None, True),
+    "cooldown_days_level0": (DEFAULT_POLICY["cooldown_days_level0"], None, True),
+    "cooldown_days_one_level": (DEFAULT_POLICY["cooldown_days_one_level"], None, True),
+    **{f"min_days_at_level_{n}": (DEFAULT_POLICY["min_days_at_level"][str(n)], None, True) for n in range(3)},
     "max_level": (0, 3, True),
     "approval_cap": (0, None, True),
     "tokens_per_run": (0, None, True),
@@ -174,6 +185,9 @@ def cmd_levers(a):
     )
     print("  set DIR runway_band --value emergency|lean|steady|strong --by PERSON")
     print("  set DIR min_count|acceptance|wilson_floor|no_impact_days --value N --by PERSON")
+    print(
+        "  set DIR min_days_at_level_0|1|2|cooldown_days_level0|cooldown_days_one_level --value N --by PERSON [--reason WHY]"
+    )
     print("  set DIR stated_evidence --value on|off --by PERSON --reason WHY   let stated evidence count")
     print(
         "  stop DIR --seat S | --all --by PERSON        promote / demote / approve / to-engineering as listed in --help"
@@ -368,7 +382,13 @@ def cmd_set(a):
         else:
             path = os.path.join(d, "policy.json")
             obj = load(path) if os.path.exists(path) else {}
-            old, obj[a.lever] = policy(d)[a.lever], new
+            if a.lever.startswith("min_days_at_level_"):
+                days = obj.setdefault("min_days_at_level", {})
+                old, days[a.lever[-1]] = policy(d)["min_days_at_level"][a.lever[-1]], new
+            else:
+                old, obj[a.lever] = policy(d)[a.lever], new
+            if a.reason and a.lever in TIME_LEVERS:  # trust prints this beside the wait while it is unmet
+                obj.setdefault("reasons", {})[reason_key(a.lever)] = a.reason
         loosening = old is not None and ((new > old) if lower_is_tighter else (new < old))
         if loosening and not a.reason:
             fail("this loosens a limit. Give --reason")

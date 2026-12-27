@@ -40,6 +40,7 @@ from .evidence import (
     uncounted,
 )
 from .extend import core, each
+from .freshness import annotate, evaluation_lines
 from .gate import week_tokens
 from .learning import waiting
 from .metering import compute
@@ -165,7 +166,7 @@ def trust(d, seat_id, category):
     add(
         "evaluation set passed",
         last_eval and last_eval["passed"],
-        f"version {last_eval['set_version']}, agreement {last_eval['agreement']:.0%}"
+        f"version {last_eval['set_version']}, agreement {last_eval['agreement']:.0%}, run {local_date(last_eval['ts'])}"
         if last_eval
         else "no run for this seat on its current model and the current set version within the revalidation period",
     )
@@ -298,11 +299,14 @@ def trust(d, seat_id, category):
         {"from": e.get("source"), "view": e.get("note"), "on": local_date(e["ts"]).isoformat()}
         for e in of(tail, "second_opinion", seat_id, category)
     ]
+    time_only = annotate(d, rec, checks, seat_id, category)
     return {
         "seat": seat_id,
         "category": category,
         "level": level,
         "trust_score": score,
+        "evaluation_freshness": evaluation_lines(d, rec, seat, seat_id, category),
+        "waiting_on_time_only": time_only,
         "reviewed": n,
         "evidence": {
             "reviews_tied_to_items": len(ev["tied"]),
@@ -365,7 +369,16 @@ def cmd_trust(a):
             "They count only where a recorded decision lets stated evidence count."
         )
     for c in t["checks"]:
-        print(f"  [{'ok' if c['ok'] else '--'}] {c['check']}: {c['detail']}")
+        print(
+            f"  [{'ok' if c['ok'] else '--'}] {c['check']}: {c['detail']}"
+            + (f" Why: {c['reason']}" if c.get("reason") else "")
+        )
+    for line in t["evaluation_freshness"]:
+        print("  " + line)
+    if t["waiting_on_time_only"]:
+        print(
+            f"  Only time is left. `rehearse --seat {t['seat']}` shows what the gate would decide at each level."
+        )
     for o in t["second_opinions"]:
         print(
             f"  second opinion from {clean(o['from'], 60)} on {o['on']}: {clean(o['view'], 400)}  "

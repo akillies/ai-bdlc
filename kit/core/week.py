@@ -25,7 +25,7 @@ from .base import (
     ts,
 )
 from .gate import acting_for
-from .learning import lessons, waiting
+from .learning import failed_times, lessons, say_mechanisms, waiting
 from .record import append, file_hash, pending, read_record
 
 WEEK = re.compile(r"(\d{4})-W(\d{2})")
@@ -132,7 +132,9 @@ def draft(d, rec, kind, who, week):
             if x.get("repeats_was") == "accepted":
                 retro["change"].append(
                     {
-                        "text": f"Guidance did not hold: corrected again after {x['repeats']}",
+                        "text": f"Guidance did not hold: corrected again after {x['repeats']}. "
+                        f"Written guidance has now failed {failed_times(rec, x['repeats'])} "
+                        f"time{'s' if failed_times(rec, x['repeats']) != 1 else ''} for it.",
                         "lesson": x["id"],
                     }
                 )
@@ -167,6 +169,13 @@ def checked(path, lists, need):
         ):
             fail(f'{path}: "{key}" is a list of entries, each with {" and ".join(need[key])} in words')
     return body
+
+
+def say_retro_mechanisms(d, rec, retro):
+    """For each lesson that written guidance has failed to hold, the ways to make it checked."""
+    by_id = {e["id"]: e for e in rec}
+    for root in dict.fromkeys(by_id[x["lesson"]]["repeats"] for x in retro["change"] if x.get("lesson")):
+        say_mechanisms(d, rec, root)
 
 
 def cmd_week(a):
@@ -204,6 +213,7 @@ def cmd_week(a):
             os.makedirs(os.path.dirname(path), exist_ok=True)
             save(path, body)
             print(path)
+        say_retro_mechanisms(d, rec, retro)
         print(f'Edit both, then: week close --briefcase {name} --by "{a.by}" --week {week}')
         return
     if any(e["week"] == week for e in closes(rec, name)):
@@ -351,6 +361,7 @@ def month(d, rec, a):
         print(
             f"  {x['id']}  {clean(x.get('seat') or 'no seat', 40)} / {clean(x.get('category') or 'any', 40)}: {state}"
         )
+        say_mechanisms(d, rec, x["id"], "    ")
     stale = [x for x in waiting(d, rec) if (now() - ts(x["ts"])).days > 28]
     for x in stale:
         print(

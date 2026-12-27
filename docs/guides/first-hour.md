@@ -175,7 +175,7 @@ A seat leaves Observer for one kind of task, and only that one, when the record 
 - an evaluation set for the task built from real cases, with at least 5 cases held back from the seat and one of kind `must_never_fail`, and a passing result scored by someone other than the seat;
 - the Compass, the boundaries and the seat's role pack approved as they stand, and a baseline for the task's counter-measure.
 
-Each comparison names the request it is about. `trust` lists every criterion with its figure and what is missing, and `promote` refuses until all are met. Two different people approve, here the person the seat answers to and the owner of the evaluation set:
+Each comparison names the request it is about. `trust` lists every criterion with its figure and what is missing, and `promote` refuses until all are met. It also shows when the evaluation set last ran, gives the reason beside a wait that is only time, and points to `rehearse` when time is all that is left. Two different people approve, here the person the seat answers to and the owner of the evaluation set:
 
 ```
 python3 kit/bdlc.py log society shadow --seat grants-seat --category grant-application-drafts \

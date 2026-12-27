@@ -15,6 +15,13 @@
     "min_days_at_level": {
       "type": "object"
     },
+    "reasons": {
+      "type": "object",
+      "description": "A plain sentence for each time-based wait, keyed by the figure it explains (min_days_at_level, cooldown_days_level0, cooldown_days_one_level). `trust` prints it beside the criterion while the wait is unmet.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
     "acceptance": {
       "type": "number",
       "minimum": 0

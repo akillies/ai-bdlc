@@ -37,6 +37,19 @@ DEFAULT_POLICY = {
     "shadow_agreement": 0.90,
     "cooldown_days_level0": 30,
     "cooldown_days_one_level": 14,
+    "reasons": {  # why each time-based wait exists; a business may restate one in policy.json
+        "min_days_at_level": (
+            "A seat is watched for a set time at each level, because rare mistakes do not show in a short run."
+        ),
+        "cooldown_days_level0": (
+            "After a serious fault the seat stays at draft and approve, so the cause can be found "
+            "and fixed before it is trusted again."
+        ),
+        "cooldown_days_one_level": (
+            "After a one level fall the seat stays at its lower level, so the change that caused it "
+            "can be seen to hold."
+        ),
+    },
     "person_caught_window_days": 30,
     "team_judgment_bound": 0.3,
     "horizon_weeks": 4,  # how long an item waits if it is not started now; never more than a quarter
@@ -263,7 +276,14 @@ def policy(d):
         # A figure in a form the kit cannot use is left at its default; `validate` reports it.
         if isinstance(p.get(k), dict):
             if isinstance(v, dict):
-                p[k] = {**p[k], **{a: b for a, b in v.items() if number(b)}}
+                p[k] = {
+                    **p[k],
+                    **{
+                        a: b
+                        for a, b in v.items()
+                        if number(b) or (k == "reasons" and isinstance(b, str) and b.strip())
+                    },
+                }
         elif k not in p or (number(p[k]) and number(v)) or (isinstance(p[k], str) and isinstance(v, str)):
             p[k] = v
     # A business may be stricter than the suggested figures and never looser (spec §8).

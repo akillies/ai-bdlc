@@ -55,6 +55,51 @@ def lessons(rec):
     return out
 
 
+def failed_times(rec, root):
+    """How many times a lesson was corrected again after it was accepted. Nothing is stored for this:
+    each such correction names the first lesson it repeats."""
+    return sum(
+        1
+        for e in rec
+        if e["type"] == "lesson" and e.get("repeats") == root and e.get("repeats_was") == "accepted"
+    )
+
+
+def mechanism_lines(d, rec, root):
+    """What to say when written guidance has failed more than once: the commands that turn the lesson
+    into something the kit checks. Each is offered where the lesson's own fields allow it."""
+    n = failed_times(rec, root)
+    first = next((x for x in rec if x["id"] == root), None)
+    if not n or not first:
+        return []
+    seat, category = first.get("seat"), first.get("category")
+    out = [
+        f"Written guidance has now failed {n} time{'s' if n != 1 else ''} for {root}. "
+        "Turn it into something that is checked:"
+    ]
+    if not seat or not os.path.exists(seat_path(d, seat)):
+        return out + [
+            f"  Name the seat this lesson is about first, then {root} can become a case, a may_never entry or a rule."
+        ]
+    where = "" if category else " --category CATEGORY"
+    out.append(
+        f"  A case the seat is tested on: `case --from {root} --kind must_never_fail --by NAME{where}`, then `eval`."
+    )
+    out.append(
+        f"  A thing the seat may never do: add its exact action, kind or tool name to may_never in seats/{seat}.json."
+    )
+    out.append(
+        f"  A rule at the hook: add one for the tool to the hook map, or `harness --seat {seat} --out DIR` "
+        "writes the rules from the catalogue. A tool with no rule is refused."
+    )
+    return out
+
+
+def say_mechanisms(d, rec, root, indent=""):
+    for line in mechanism_lines(d, rec, root):
+        print(indent + line)
+
+
 def words(text):
     return {w for w in WORD.findall(str(text).lower()) if w not in COMMON}
 
