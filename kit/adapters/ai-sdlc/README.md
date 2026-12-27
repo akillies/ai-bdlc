@@ -1,6 +1,6 @@
 # AI-SDLC adapter
 
-Carries work and records between a business folder and an AI-SDLC repository. It is independent of the AI-SDLC project: it writes files in formats that project publishes and changes nothing in it. Read from AI-SDLC's main branch at commit 1b3bb0d (2026-11-30). Check the formats against the current release before relying on it.
+Carries work and records between a business folder and an AI-SDLC repository. It is independent of the AI-SDLC project: it writes files in formats that project publishes and changes nothing in it. Checked against AI-SDLC's main branch at commit ec87326d9 (2026-12-16). Check the formats against the current release before relying on it.
 
 ```
 python3 bdlc_sdlc.py task <folder> --key portal-1 --id APP-12 --repo /path/to/code-repo
@@ -18,16 +18,29 @@ python3 bdlc_sdlc.py audit-verify audit.jsonl
 | Attribution key, business item, Compass fit, contribution, deadline, budget, line, sender | A `bdlc` block in the front matter. AI-SDLC keeps unknown front matter and does not score it |
 | Title | `title` |
 | Intent | The description |
-| What it must do, then constraints | Acceptance criteria, one checkbox each. With none, the task says plainly that it is not ready |
+| What it must do, then constraints | Acceptance criteria, one checkbox each, up to twenty. Any beyond twenty go into the description under "Further requirements", none dropped. With none, the task is written with status `Draft` and no checklist, so AI-SDLC's readiness check fails it until a person adds criteria |
 | A definition of something to be built (kind, users) | A line saying what is to be built and for whom, and a section of business context: why the business exists, who it serves, what it offers, its value proposition and its voice |
 | What the business will not do, the claims it has approved, where each class of data may be processed, its closed locations | Further acceptance criteria, so that fit with the business is tested like anything else |
 | Obligation or Tier 1 | `priority: high`; otherwise `medium` |
+
+Business text is copied into the task body. If it contains a phrase that AI-SDLC's readiness check reads as unfinished (for instance "not sure" or "placeholder"), `task` names the phrase so it can be reworded.
 
 The business fields are context for a reader. Compass fit and contribution are not inputs to AI-SDLC's priority algorithm, and they satisfy none of its readiness gates. A deadline or a budget that AI-SDLC acts on would need a proposal to that project.
 
 ## Its state comes back
 
-`status` reads the task's front matter and records it with `from-engineering` under the same key: `To Do` as accepted, `In Progress` as in progress, `Done` as shipped, and a blocked or non-dispatchable task as stopped. Estimate, readiness outcome and cost are read from AI-SDLC's own reports and passed in by a person.
+`status` reads the task's front matter and records it with `from-engineering` under the same key:
+
+| Task status | Recorded as |
+|---|---|
+| `Draft`, `Needs Clarification` | `needs_clarification` |
+| `To Do` | `accepted` |
+| `In Progress` | `in_progress` |
+| `Done` | `shipped` |
+| Not dispatchable or blocked, with a reason | `waiting`, with the reason in the note |
+| Not dispatchable or blocked, no reason | `stopped` |
+
+A waiting task is held on a precondition and is not stopped. The owner's `brief` shows the reason and does not ask whether to park the item. A `Done` task is shipped even if it still carries a block. A finished task may have moved from `backlog/tasks` to `backlog/completed`; give the original path and `status` looks in the completed folder beside it. Estimate, readiness outcome and cost are read from AI-SDLC's own reports and passed in by a person.
 
 ## The record as an audit chain
 

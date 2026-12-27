@@ -55,7 +55,7 @@ def returned_items(d, rec, pri, for_):
     names = set(people(d))
     out = []
     for r in engineering_returns(rec):
-        if r["status"] not in ("shipped", "stopped", "needs_clarification") or not r["item"]:
+        if r["status"] not in ("shipped", "stopped", "needs_clarification", "waiting") or not r["item"]:
             continue
         # engineering_returns gives the latest return per key, which is the one whose id is acknowledged.
         owner = owners.get(r["item"])
@@ -73,6 +73,7 @@ def say_returned(returned, k, n, who):
             "shipped": "SHIPPED. Check it against what you asked for",
             "stopped": "STOPPED. Decide whether to park the item or send it again",
             "needs_clarification": "NEEDS AN ANSWER. Answer it on the item, then send it again",
+            "waiting": "WAITING on something that has to happen first. The item is not stopped",
         }[r["status"]]
         print(f"\n{k} of {n}  FROM ENGINEERING  {r['id']}   item {r['item']}   key {r['attribution_key']}")
         print(f"  {what}.")

@@ -764,6 +764,7 @@ class Kit:
                             "enum": [
                                 "accepted",
                                 "needs_clarification",
+                                "waiting",
                                 "ready",
                                 "in_progress",
                                 "shipped",

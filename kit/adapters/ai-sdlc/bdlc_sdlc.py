@@ -297,6 +297,36 @@ def fit(b):
     return out
 
 
+MAX_CRITERIA = 20
+
+# Phrases the AI-SDLC readiness check reads as unfinished work when they appear in a task body.
+UNFINISHED = [
+    r"(?i:\bTBD\b)",
+    r"\bTODO\b",
+    r"\bXXX\b",
+    r"(?i:\bFIXME\b)",
+    r"\?\?\?+",
+    r"(?i:\bnot\s+sure\b)",
+    r"(?i:\bwe'?ll\s+figure\s+(?:it|that|this)\s+out\b)",
+    r"(?i:\bdecide\s+later\b)",
+    r"(?i:\bup\s+to\s+(?:the\s+dev|whoever)\b)",
+    r"(?i:\bto\s+be\s+determined\b)",
+    r"(?i:\bto\s+be\s+decided\b)",
+    r"(?i:\bplaceholder\b)",
+]
+
+
+def unfinished_phrases(body):
+    """The phrases in a task body that the readiness check would read as unfinished. Fenced code is not read."""
+    body = re.sub(r"```[\s\S]*?```", "", body)
+    found = []
+    for pat in UNFINISHED:
+        m = re.search(pat, body)
+        if m:
+            found.append(m.group(0))
+    return found
+
+
 def cmd_task(a):
     """Write a backlog task file. Business fields ride in a `bdlc` block of the
     front matter, which AI-SDLC preserves and does not score: Compass fit and
@@ -351,15 +381,33 @@ def cmd_task(a):
     build = item.get("build") or {}
     if build:
         lines += built(build)
-    lines += ["## Acceptance Criteria", ""]
     crit = (build.get("must") or []) + (item.get("constraints") or []) + fit(build)
+    if len(crit) > MAX_CRITERIA:
+        # The readiness check allows twenty. The rest stay in the task as plain text, none dropped.
+        extra = crit[MAX_CRITERIA:]
+        crit = crit[:MAX_CRITERIA]
+        lines += [
+            "## Further requirements",
+            "",
+            f"These follow the first {MAX_CRITERIA} acceptance criteria. The readiness check allows "
+            f"{MAX_CRITERIA}, so they are listed here.",
+            "",
+        ]
+        lines += [f"- {one_line(c)}" for c in extra] + [""]
+        print(
+            f"note: {len(extra)} requirements beyond the first {MAX_CRITERIA} are in the description under "
+            "'Further requirements'. Consider splitting this into two tasks"
+        )
+    lines += ["## Acceptance Criteria", ""]
     if crit:
         lines += [f"- [ ] #{i} {one_line(c)}" for i, c in enumerate(crit, 1)]
     else:
+        # No checklist line at all: the readiness check then fails the task on its own count.
         lines += [
-            "- [ ] #1 TO BE WRITTEN: the business sent no testable criteria. This task is not ready "
-            "until a person adds them."
+            "The business sent no testable criteria. Add them here as a checklist before this task is checked."
         ]
+    if not crit:
+        lines[lines.index("status: To Do")] = "status: Draft"
     name = f"{a.id} - {re.sub(r'[^A-Za-z0-9 ._-]', '', title).lower()[:80].strip()}.md"
     out_dir = a.out or os.path.join(a.repo, "backlog", "tasks")
     os.makedirs(out_dir, exist_ok=True)
@@ -371,15 +419,55 @@ def cmd_task(a):
     print(path)
     if not crit:
         print(
-            "note: no acceptance criteria were sent, so this task will not pass a readiness gate as written"
+            "note: no acceptance criteria were sent, so the task is written with status Draft and no "
+            "checklist, and the readiness check fails it until a person adds criteria"
+        )
+    for phrase in unfinished_phrases("\n".join(lines[lines.index("---", 1) :])):
+        print(
+            f"note: the text '{phrase}' came from the business and reads as unfinished to the readiness "
+            "check, which would fail the task. Reword it in the business folder and send again, or edit the task"
         )
 
 
-STATUS = {"to do": "accepted", "in progress": "in_progress", "done": "shipped"}
+STATUS = {
+    "draft": "needs_clarification",
+    "needs clarification": "needs_clarification",
+    "to do": "accepted",
+    "in progress": "in_progress",
+    "done": "shipped",
+}
+
+
+def quoted(v):
+    return v.strip().strip("'\"").strip()
+
+
+def waiting_reason(front):
+    """Why a task cannot start yet, where it says so: a dispatchable reason, or the reason under `blocked`."""
+    m = re.search(r"^dispatchableReason:\s*(.+?)\s*$", front, re.M)
+    if m and quoted(m.group(1)):
+        return quoted(m.group(1))
+    m = re.search(r"^blocked:\s*\n\s+reason:\s*(.+?)\s*$", front, re.M) or re.search(
+        r"^blocked:\s*\{[^}]*reason:\s*(.+?)\s*\}", front, re.M
+    )
+    return quoted(m.group(1)) if m and quoted(m.group(1)) else None
+
+
+def find_task(path):
+    """A finished task may have moved from backlog/tasks to the archive folder beside it."""
+    if os.path.exists(path):
+        return path
+    tasks = os.path.dirname(os.path.abspath(path))
+    if os.path.basename(tasks) == "tasks":
+        archived = os.path.join(os.path.dirname(tasks), "completed", os.path.basename(path))
+        if os.path.exists(archived):
+            return archived
+    sys.exit(f"error: {path} is not there, nor in the completed folder beside its tasks folder")
 
 
 def cmd_status(a):
-    with open(a.task) as f:
+    task = find_task(a.task)
+    with open(task) as f:
         text = f.read()
     m = re.match(r"---\n(.*?)\n---", text, re.S)
     if not m:
@@ -387,10 +475,16 @@ def cmd_status(a):
     front = m.group(1)
     status = (re.search(r"^status:\s*(.+)$", front, re.M) or [None, ""])[1].strip().strip("'\"")
     key = (re.search(r"^\s+key:\s*'?([^'\n]+)'?", front, re.M) or [None, None])[1]
-    blocked = re.search(r"^blocked:", front, re.M) or re.search(r"^dispatchable:\s*false", front, re.M)
     if not key:
         sys.exit("error: that task carries no bdlc key, so it did not come from a business folder")
-    mapped = "stopped" if blocked else STATUS.get(status.lower())
+    mapped = STATUS.get(status.lower())
+    note = f"read from {os.path.basename(task)} (status {status})"
+    held = re.search(r"^blocked:", front, re.M) or re.search(r"^dispatchable:\s*false", front, re.M)
+    if held and mapped != "shipped":
+        why = waiting_reason(front)
+        # A reason means the task waits on something to be cleared; with none it is held for an unstated cause.
+        mapped = "waiting" if why else "stopped"
+        note += f"; waiting on: {why}" if why else "; held, no reason given"
     if not mapped:
         sys.exit(f"error: status '{status}' has no mapping. Record it by hand with from-engineering")
     args = [
@@ -405,7 +499,7 @@ def cmd_status(a):
         "--status",
         mapped,
         "--note",
-        f"read from {os.path.basename(a.task)} (status {status})",
+        note,
     ]
     for k in ("estimate", "readiness", "cost"):
         if getattr(a, k) is not None:

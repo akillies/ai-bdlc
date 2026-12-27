@@ -172,6 +172,11 @@ def cmd_from_engineering(a):
             "engineering stopped this item. `rank` now shows it as stopped by engineering and the owner's "
             "brief lists it. Park it on the priority list if the business agrees (the bridge)"
         )
+    if a.status == "waiting":
+        print(
+            "engineering is waiting on a precondition for this item. It is not marked stopped, and `brief` "
+            "shows the reason to the owner until acknowledged"
+        )
     print(e["id"])
 
 
@@ -200,7 +205,15 @@ def register(cmd):
     p.add_argument(
         "--status",
         required=True,
-        choices=["accepted", "needs_clarification", "ready", "in_progress", "shipped", "stopped"],
+        choices=[
+            "accepted",
+            "needs_clarification",
+            "waiting",
+            "ready",
+            "in_progress",
+            "shipped",
+            "stopped",
+        ],
     )
     p.add_argument("--estimate")
     p.add_argument("--readiness")
