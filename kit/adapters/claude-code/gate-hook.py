@@ -158,8 +158,10 @@ def decide(payload, folder, seat, rules):
 
 def ramp_key_reached(folder, seat, tin, command):
     """Why a call could reach the ramp key named by BDLC_RAMP_KEY, or None. The key is closed to the seat
-    as a closed location is: a value naming it or a folder above it, its path inside a word, or a command
-    whose words cannot be read with certainty. No rule of the map lets it through, an exact one included."""
+    as a closed location is: a value naming it or a folder above it, its path inside a word, a command that
+    names the variable, or a command with a character that leaves its words unsure. No rule of the map lets
+    it through, an exact one included. A program can still build or decode the path, or read it out of the
+    whole environment, so the key is protected only where the seat's account cannot read the file."""
     from core.binding import UNSURE, as_path, command_words, every_text, plain_path
     from core.zones import contained, resolved, workspace_of
 
@@ -169,6 +171,11 @@ def ramp_key_reached(folder, seat, tin, command):
     key = os.path.realpath(os.path.expanduser(named))
     bases = [folder, resolved(folder, workspace_of(folder, seat))]
     words = command_words(command) if isinstance(command, str) and command else []
+    if words and any("BDLC_RAMP_KEY" in w.upper() for w in [command, *words]):
+        return (
+            "this command names BDLC_RAMP_KEY, the variable that says where the ramp key is, and the key is "
+            "closed to every seat"
+        )
     for text in list(every_text(tin)) + words:
         if plain_path(key) in plain_path(text):
             return "the call names the ramp key, which is closed to every seat"

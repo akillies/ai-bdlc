@@ -44,6 +44,7 @@ from .base import fail, load, local_date, now, person, policy, seat_path, seats,
 from .evidence import level_start
 from .record import append, read_record, request_hash
 from .signing import unsigned_grant
+from .zones import contained
 
 RAMP_KEY_ENV = "BDLC_RAMP_KEY"
 RAMP_CAUTIOUS = {"fraction": 0.05, "days": 90}  # how terms the kit cannot read are taken
@@ -66,18 +67,24 @@ def ramp_read(value):
     return dict(RAMP_CAUTIOUS), True
 
 
+def in_folder(path, d):
+    """Whether a path lies in the business folder, compared without regard to letter case or Unicode form,
+    since a file system may ignore both."""
+    return contained(os.path.realpath(path), os.path.realpath(d), fold=True)
+
+
 def ramp_key(d):
     """The key the draw is made with, as (key, key id, why there is none)."""
     path = os.environ.get(RAMP_KEY_ENV)
     if not path:
         return None, None, f"no ramp key is set ({RAMP_KEY_ENV})"
-    if os.path.realpath(path).startswith(os.path.realpath(d) + os.sep):
+    if in_folder(path, d):
         return None, None, "the ramp key is inside the business folder, where a seat can read it"
     try:
         with open(path) as f:
             mode = os.fstat(f.fileno()).st_mode
             text = f.read().strip()
-    except OSError:
+    except (OSError, ValueError):  # ValueError: bytes that are not text
         return None, None, f"the ramp key named by {RAMP_KEY_ENV} cannot be read"
     if os.name != "nt" and mode & 0o077:
         return (
@@ -266,7 +273,7 @@ def cmd_ramp(a):
             f"set {RAMP_KEY_ENV} to a file outside the business folder that the seats' account cannot read, "
             "then run this again"
         )
-        if os.path.realpath(path).startswith(os.path.realpath(d) + os.sep):
+        if in_folder(path, d):
             fail("the ramp key must be kept outside the business folder, where no seat can read it")
         if os.path.lexists(path):
             fail(

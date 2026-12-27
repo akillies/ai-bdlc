@@ -66,21 +66,41 @@ IMPORT_OUTCOMES = {"accepted": "approved", "minor_edit": "minor_edit", "rejected
 # The largest count an import entry may state in any one place. An entry stating more is not read.
 IMPORT_BOUND = 1_000_000
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+HEX64 = re.compile(r"[0-9a-f]{64}")
 
 
 def count_ok(v):
     return isinstance(v, int) and not isinstance(v, bool) and 0 <= v < IMPORT_BOUND
 
 
+def change_ok(x):
+    """Whether one item of `map_changes` has the form `audit-import` writes."""
+    return (
+        isinstance(x, dict)
+        and all(isinstance(x.get(k), str) for k in ("word", "built_in", "mapped"))
+        and count_ok(x.get("count"))
+    )
+
+
 def import_fault(c):
     """Why an `evidence_imported` entry cannot be read, or None. Every count is a whole number from 0 up
     to IMPORT_BOUND, and the counts by day are kept under dates, so a count typed into the record by hand
-    as text, as a negative number or as a figure too large to be real is caught and never read."""
+    as text, as a negative number or as a figure too large to be real is caught and never read. So is a
+    field `trust` shows that is of another type than `audit-import` writes, and an entry without the two
+    hashes that keep its chain from being imported a second time."""
     verdicts = c.get("verdicts")
     if not isinstance(verdicts, dict) or set(verdicts) - set(IMPORT_KEYS):
         return "its verdict counts are not an object of accepted, minor_edit, rejected and unmapped"
     if not all(count_ok(v) for v in verdicts.values()):
         return f"a verdict count is not a whole number from 0 below {IMPORT_BOUND}"
+    if not isinstance(c.get("by"), str) or not c["by"].strip():
+        return "it does not name, as text, the person who imported it"
+    for k in ("map_hash", "map_override_reason"):  # erased text is still text
+        if c.get(k) is not None and not isinstance(c[k], str):
+            return f"its {k} is not text"
+    changes = c.get("map_changes")
+    if changes is not None and not (isinstance(changes, list) and all(map(change_ok, changes))):
+        return "its map_changes are not a list of words, each with two readings and a count"
     by_day = c.get("by_day")
     if by_day is None:
         return None  # written before verdicts were kept by day: shown, and none of its verdicts counts
@@ -91,6 +111,8 @@ def import_fault(c):
             return f"its counts by day hold '{str(k)[:20]}', which is not a date with counts by outcome"
         if not all(count_ok(x) for x in v.values()):
             return f"a count on {k} is not a whole number from 0 below {IMPORT_BOUND}"
+    if not all(isinstance(c.get(k), str) and HEX64.fullmatch(c[k]) for k in ("first_hash", "head_hash")):
+        return "it lacks the first or the head hash of its chain, so the same chain could be imported again"
     return None
 
 
@@ -107,16 +129,15 @@ def import_faults(rec):
 
 def imported_evidence(rec, tail, seat_id, category, began):
     """The verified outside chains imported for this seat and category at the current level, and how many
-    of their verdicts count toward the minimum count. A verdict counts only where its own date in the
+    of their verdicts, by outcome, are dated in it. A verdict counts only where its own date in the
     chain falls after the day the current level began and not after the day it was imported, so old
-    outside reviews are not taken as reviews at this level, and an undated verdict counts nowhere. They
-    were not witnessed by this record and tie to no item in it, so they never enter a rate: the
-    acceptance rate, the confidence bound, the reversal rate and the review rounds are this record's own.
+    outside reviews are not taken as reviews at this level, and an undated verdict counts nowhere.
+    `review_figures` says what the counted ones can do.
     An entry that cannot be read, or one that lacks a valid signature where the record requires signed
     acts, is left out altogether."""
     from .signing import unsigned_grant
 
-    chains, set_aside, counted = [], [], 0
+    chains, set_aside, counted = [], [], dict.fromkeys(IMPORT_OUTCOMES, 0)
     first = str(began)[:10] if began else "9999"  # a level with no stated start counts no outside verdict
     for c in of(tail, "evidence_imported", seat_id, category):
         if import_fault(c) or unsigned_grant(rec, {c["id"]}):
@@ -124,8 +145,36 @@ def imported_evidence(rec, tail, seat_id, category, began):
             continue
         chains.append(c)
         last = str(c["ts"])[:10]
-        counted += sum(sum(n.values()) for day, n in (c.get("by_day") or {}).items() if first < day <= last)
+        for day, got in (c.get("by_day") or {}).items():
+            if first < day <= last:
+                for k, v in got.items():
+                    counted[k] += v
     return chains, counted, set_aside
+
+
+def review_figures(reviews, ev, counts_stated):
+    """The minimum count, the acceptance rate and the confidence bound a promotion is checked against,
+    each rate with what to say where imported verdicts lowered it. Imported verdicts were not witnessed by
+    this record and tie to no item in it, so where stated evidence counts they can only hold a seat back
+    on quality: each rate is the worse of this record's own reviews alone and those with the imported
+    verdicts added. Only an accepted or minor edit verdict adds to the count, so a rejection never helps."""
+    n, accepted = len(reviews), sum(1 for r in reviews if r.get("outcome") in ("approved", "minor_edit"))
+    got = ev["imported_counted"] if counts_stated else dict.fromkeys(IMPORT_OUTCOMES, 0)
+    good, bad = got["accepted"] + got["minor_edit"], got["rejected"]
+    total = n + good + bad
+    own_rate, own_bound = accepted / n if n else 0.0, wilson(accepted, n)
+    rate = min(own_rate, (accepted + good) / total) if total else 0.0
+    bound = min(own_bound, wilson(accepted + good, total))
+    told = (
+        f". Lowered by the imported verdicts, {bad} of {good + bad} rejected: this record's own reviews give "
+    )
+    return {
+        "count": n + good,
+        "rate": rate,
+        "bound": bound,
+        "rate_note": told + f"{own_rate:.1%}" if rate < own_rate else "",
+        "bound_note": told + f"{own_bound:.2f}" if bound < own_bound else "",
+    }
 
 
 def imported_summary(ev):
@@ -138,7 +187,8 @@ def imported_summary(ev):
         "chains": len(chains),
         "entries": sum(int(c.get("entries") or 0) for c in chains if count_ok(c.get("entries"))),
         "verdicts": verdicts,
-        "dated_in_this_level": ev["imported_count"],
+        "dated_in_this_level": sum(ev["imported_counted"].values()),
+        "dated_in_this_level_by_outcome": ev["imported_counted"],
         "set_aside": ev["imported_set_aside"],
         "maps": [
             {"entry": c["id"], "changes": c.get("map_changes") or [], "reason": c.get("map_override_reason")}
@@ -152,15 +202,18 @@ def imported_summary(ev):
 
 def imported_line(summary, counts, decision):
     """What `trust` prints about imported evidence."""
-    v = summary["verdicts"]
+    v, dated = summary["verdicts"], summary["dated_in_this_level_by_outcome"]
     line = (
         f"Imported from a verified outside chain, not witnessed by this record: {summary['chains']} "
         f"chain(s), {v['accepted']} accepted, {v['minor_edit']} minor edit, {v['rejected']} rejected, "
         f"{v['unmapped']} unmapped, imported by {', '.join(summary['imported_by']) or 'nobody'}. "
-        f"{summary['dated_in_this_level']} of them are dated after this level began. "
+        f"{summary['dated_in_this_level']} of them are dated after this level began ({dated['accepted']} "
+        f"accepted, {dated['minor_edit']} minor edit, {dated['rejected']} rejected). "
         + (
-            f"Counted here by the decision {decision}, as stated evidence is, toward the minimum count "
-            "only: every rate is from this record's own reviews."
+            f"Counted here by the decision {decision}, as stated evidence is. Accepted and minor edit "
+            "verdicts help toward the minimum count only. Together the verdicts can lower the acceptance rate "
+            "and its confidence bound and never raise them. The reversal rate and the review rounds are from "
+            "this record's own reviews."
             if counts
             else "Shown and not counted."
         )
@@ -173,7 +226,12 @@ def imported_line(summary, counts, decision):
         )
         line += f" {m['entry']} used a map of verdict words: " + (changed or "it changed no verdict") + "."
         if m["reason"]:
-            line += f" It reads a rejection as accepted, for the reason: {m['reason']}."
+            line += (
+                " It reads as accepted or minor edit a word the built-in table does not, for the reason: "
+                f"{m['reason']}."
+            )
+    if not summary["chains"]:
+        line = "Imported from an outside chain: nothing that can be read."
     if summary["set_aside"]:
         line += (
             f" {len(summary['set_aside'])} import entry(s) cannot be read or lack a valid signature, so they "
@@ -216,12 +274,12 @@ def gathered(rec, seat_id, category, start, model_version):
         elif g and g["type"] == "gate" and g.get("decision") in COMPARABLE and g["id"] not in compared:
             compared.add(g["id"])
             (comparisons if by_the_seat(g) else hand_compared).append(s)
-    imported, imported_count, set_aside = imported_evidence(
+    imported, imported_counted, set_aside = imported_evidence(
         rec, tail, seat_id, category, rec[start].get("ts")
     )
     return {
         "imported": imported,
-        "imported_count": imported_count,
+        "imported_counted": imported_counted,
         "imported_set_aside": set_aside,
         "tied": tied,
         "stated": stated,

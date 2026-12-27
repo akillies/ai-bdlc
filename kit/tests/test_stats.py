@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from core.levels import wilson  # noqa: E402
+from core.evidence import wilson  # noqa: E402
 from core.stats import holm, mcnemar_exact, paired_difference, wilson_interval  # noqa: E402
 
 

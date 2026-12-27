@@ -132,16 +132,17 @@ class MapLeavesATrace(Helpers):
         self.assertIn("used a map of verdict words: 'rejected' read as accepted", shown)
         self.assertIn("their scale calls a pass rejected", shown)
 
-    def test_a_map_that_changes_no_built_in_reading_records_its_hash_only(self):
+    def test_a_map_of_a_word_outside_the_table_records_its_hash_the_word_and_the_reason(self):
         self.init()
         table = os.path.join(self.tmp, "map.json")
         with open(table, "w") as f:
             json.dump({"looks good": "accepted"}, f)
-        self.importing(bdlc_sdlc.chain([review("looks good", 1), review("approved", 2)]), "--map", table)
+        chain = bdlc_sdlc.chain([review("looks good", 1), review("approved", 2)])
+        self.importing(chain, "--map", table, "--map-reason", "their word for accepted")
         e = self.record()[-1]
         self.assertEqual(len(e["map_hash"]), 64)
         self.assertEqual([x["word"] for x in e["map_changes"]], ["looks good"])
-        self.assertNotIn("map_override_reason", e)
+        self.assertEqual(e["map_override_reason"], "their word for accepted")
 
 
 class MalformedChains(Helpers):

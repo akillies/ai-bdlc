@@ -20,6 +20,7 @@ is a second file and never replaces it.
 import argparse
 import datetime as dt
 import hashlib
+import io
 import json
 import os
 import re
@@ -219,7 +220,7 @@ def cmd_audit_export(a):
 
 
 def cmd_audit_verify(a):
-    with open(a.file) as f:
+    with open(a.file, encoding="utf-8") as f:
         entries = [json.loads(line) for line in f if line.strip()]
     ok, msg = verify(entries)
     print(msg)
@@ -280,17 +281,22 @@ def verdict_word(e):
     return ""
 
 
-def day(e):
-    """The date in UTC, as YYYY-MM-DD, of an entry whose timestamp is a date and time in ISO 8601 form, as
-    the record keeps its own. None for any other timestamp, so such a verdict is undated."""
-    t = e.get("timestamp")
+def instant(t):
+    """A timestamp in ISO 8601 form, as the record keeps its own, as a time in UTC. None for any other."""
     if not isinstance(t, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:\d{2})?)?", t):
         return None
     try:
         when = dt.datetime.fromisoformat(t.replace("Z", "+00:00"))
-    except ValueError:
+        return when.astimezone(dt.timezone.utc).replace(tzinfo=None) if when.tzinfo else when
+    except (ValueError, OverflowError):  # OverflowError: in UTC it falls outside the years a date can hold
         return None
-    return (when.astimezone(dt.timezone.utc) if when.tzinfo else when).date().isoformat()
+
+
+def day(e):
+    """The date in UTC, as YYYY-MM-DD, of an entry. None where its timestamp cannot be read as a date and
+    time, so such a verdict is undated."""
+    when = instant(e.get("timestamp"))
+    return when.date().isoformat() if when else None
 
 
 def read_chain(path):
@@ -305,7 +311,8 @@ def read_chain(path):
     except UnicodeDecodeError:
         sys.exit(f"error: the chain {path} is not text in UTF-8. Nothing was imported")
     entries = []
-    for n, line in enumerate(text.splitlines(), 1):
+    # Lines end where `audit-verify` ends them. `splitlines` would also break at U+2028 inside a text.
+    for n, line in enumerate(io.StringIO(text, newline=None), 1):
         if line.strip():
             try:
                 entries.append(json.loads(line, parse_constant=refuse_constant))
@@ -342,17 +349,70 @@ def inner(e):
     return found if isinstance(found, dict) else {}
 
 
+def named_ids(e):
+    """The ids an entry gives itself, as (where, id as text): its own, and the one in its details."""
+    for where, v in (("id", e.get("id")), ("details.bdlc.id", inner(e).get("id"))):
+        if v is not None and v != "":
+            yield where, v if isinstance(v, str) else canonical(v)
+
+
+def shown(text):
+    """A word from a chain or a map as an error prints it: short, and only what is printable."""
+    return "".join(c if c.isprintable() else " " for c in text)[:60]
+
+
+def repeated(entries):
+    """The first review entry that repeats an earlier one, in words, or None. Two are the same review where
+    they share an `id` or a `details.bdlc.id`, or, where neither gives an id, where they say the same."""
+    seen = {}
+    for n, e in enumerate(entries, 1):
+        if verdict_word(e) is None:
+            continue
+        ids = list(named_ids(e))
+        if not ids:
+            ids = [("content", canonical({k: v for k, v in e.items() if k not in ("hash", "previousHash")}))]
+        for key in ids:
+            if key in seen:
+                what = "content" if key[0] == "content" else f"{key[0]} '{shown(key[1])}'"
+                return f"review entry {n} has the same {what} as entry {seen[key]}, so one review would count twice"
+        seen.update(dict.fromkeys(ids, n))
+    return None
+
+
+def own_review(e, reviews):
+    """The id of the review of this record that an entry carries, by its id and its time to the second, or
+    None. An id alone says nothing, since every record numbers its entries alike."""
+    when = instant(e.get("timestamp"))
+    for _, v in named_ids(e) if when else ():
+        v = re.sub(r"^bdlc-", "", v.strip())
+        if reviews.get(v) == when.replace(microsecond=0):
+            return v
+    return None
+
+
 def foreign_to(entries, rec, seat, category):
     """Why this chain cannot come in for this seat and category, or None. A chain exported from this
-    folder, or holding any entry of this record, would count verdicts this record already counts. A review
+    folder, or holding any entry of this record, would count verdicts this record already counts, and one
+    that repeats a review would count it twice. All of this reads what the chain says of itself. A review
     that names another seat or another kind of task, where the chain states one, is someone else's."""
     mark, hashes = (rec[0].get("hash") if rec else None), {x.get("hash") for x in rec if x.get("hash")}
+    times = {x["id"]: instant(x["ts"]) for x in rec if x["type"] == "review"}
+    reviews = {k: at.replace(microsecond=0) for k, at in times.items() if at}
     for n, e in enumerate(entries, 1):
         b = inner(e)
         if mark and b.get("folder") == mark:
             return f"entry {n} was exported from this business folder, so its verdicts are already in this record"
-        if b.get("hash") in hashes:
+        if isinstance(b.get("hash"), str) and b["hash"] in hashes:
             return f"entry {n} is entry {b.get('id')} of this record, so its verdict is already counted here"
+        own = own_review(e, reviews) if verdict_word(e) is not None else None
+        if own:
+            return (
+                f"entry {n} has the id and the time of review {own} of this record, so its verdict is already "
+                "counted here"
+            )
+    again = repeated(entries)
+    if again:
+        return again
     for n, e in enumerate(entries, 1):
         if verdict_word(e) is None:
             continue
@@ -371,8 +431,9 @@ def cmd_audit_import(a):
     holding counts and hashes and nothing the chain says in words. A chain proves its entries were not
     altered after they were written. It does not prove who wrote them or that the reviews happened. The
     checks against counting twice read what the chain states about itself, so a person who rewrites a
-    chain and computes its hashes again can still import it: the import is that person's stated claim,
-    which is why it counts only where stated evidence does, and toward the minimum count only."""
+    chain with new ids or times and computes its hashes again can still import it, and nothing here can
+    tell. The import is that person's stated claim, which is why it counts only where stated evidence does,
+    helps toward the minimum count only, and can lower the acceptance rate and its bound but not raise them."""
     sys.path.insert(0, os.path.join(HERE, "..", ".."))
     from core import signing  # noqa: F401  (its check on a named person is registered when it loads)
     from core.base import clean, load, locked, person, seat_path
@@ -383,13 +444,14 @@ def cmd_audit_import(a):
         sys.exit(f"error: '{d}' is not a business folder. Check the name, or create one with `init`")
     raw, entries = read_chain(a.chain)
     table, map_hash = verdict_table(a.map)
-    raised = sorted(
-        w for w, k in table.items() if BUILT_IN.get(w) == "rejected" and k != "rejected" and k != "unmapped"
-    )
-    if raised and not a.override_rejected:
+    good, reason = ("accepted", "minor_edit"), (a.map_reason or "").strip()
+    raised = sorted(w for w, k in table.items() if k in good and BUILT_IN.get(w) not in good)
+    if raised and not reason:
+        was = "a rejection in" if raised[0] in BUILT_IN else "which is not in"
         sys.exit(
-            f"error: the map reads '{raised[0]}', a rejection in the built-in table, as {table[raised[0]]}. "
-            "Give --override-rejected with the reason, which is recorded, or correct the map. Nothing was imported"
+            f"error: the map reads '{shown(raised[0])}', {was} the built-in table, as {table[raised[0]]}. Give the "
+            "reason with --map-reason (or --override-rejected, the same option), which is recorded, or correct "
+            "the map. Nothing was imported"
         )
     if not re.fullmatch(r"[A-Za-z0-9._-]+", a.seat) or not os.path.exists(seat_path(d, a.seat)):
         sys.exit("error: no such seat. Name a seat of this folder with --seat")
@@ -450,7 +512,7 @@ def cmd_audit_import(a):
             undated=undated or None,
             map_hash=map_hash,
             map_changes=changes or None,
-            map_override_reason=clean(a.override_rejected, 300) if raised else None,
+            map_override_reason=clean(reason, 300) if raised else None,
         )
     print(
         f"{e['id']}: imported {len(entries)} entries, {sum(counts.values())} verdicts "
@@ -458,8 +520,9 @@ def cmd_audit_import(a):
         f"{counts['unmapped']} unmapped)"
         + (f", {undated} with no date, which count nowhere" if undated else "")
         + (f". A map changed the reading of {sum(x['count'] for x in changes)} verdict(s)" if changes else "")
-        + ". This is outside evidence: it counts only where stated evidence does, toward the minimum count "
-        "only, and only for verdicts dated after the seat's current level began"
+        + ". This is outside evidence: it counts only where stated evidence does, and only for verdicts dated "
+        "after the seat's current level began. It helps toward the minimum count only, and it can lower the "
+        "acceptance rate and its confidence bound"
     )
 
 
@@ -855,9 +918,10 @@ def main():
         "--map", help="a JSON file from the chain's verdict words to accepted, minor_edit or rejected"
     )
     p.add_argument(
+        "--map-reason",
         "--override-rejected",
         metavar="REASON",
-        help="let the map read a word the built-in table reads as rejected as accepted or minor edit; recorded",
+        help="why the map reads as accepted or minor edit a word the built-in table does not; recorded",
     )
     p.set_defaults(fn=cmd_audit_import)
     a = ap.parse_args()

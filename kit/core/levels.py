@@ -37,10 +37,10 @@ from .evidence import (
     never_fail_cases,
     register_evidence,
     rescored,
+    review_figures,
     stated_decision,
     unapproved_documents,
     uncounted,
-    wilson,
 )
 from .extend import core, each
 from .freshness import annotate, evaluation_lines
@@ -75,8 +75,10 @@ def trust(d, seat_id, category):
     ev = gathered(rec, seat_id, category, start, mv)
     counts_stated, decision = stated_decision(d, rec)
     reviews = ev["tied"] + (ev["stated"] + ev["by_hand"] if counts_stated else [])  # this record's own
-    n, outside = len(reviews), (ev["imported_count"] if counts_stated else 0)  # outside: the count only
-    accepted = sum(1 for r in reviews if r.get("outcome") in ("approved", "minor_edit"))
+    n, q = (
+        len(reviews),
+        review_figures(reviews, ev, counts_stated),
+    )  # imports lower a rate in q, never raise it
     reversals = len(of(tail, "reversal", seat_id, category))
     # The denominator is work a reversal could attach to: reviewed outputs, and actions the seat took alone
     # that reached outside the business. Internal requests the seat can make at will do not count, or it
@@ -97,9 +99,7 @@ def trust(d, seat_id, category):
     strict = target == 3 or restricts(cat, "external") or restricts(cat, "money")
     acc_need = pol["acceptance_strict"] if strict else pol["acceptance"]
     rev_need = pol["reversal_level3"] if target == 3 else pol["reversal"]
-    acc = accepted / n if n else 0.0
     rev = reversals / actions if actions else 0.0
-    lb = wilson(accepted, n)
     days = max(0, (now() - since).days)
     set_path = os.path.join(d, "evaluations", str(cat.get("evaluation_set")) + ".json")
     set_version = load(set_path)["version"] if os.path.exists(set_path) else None
@@ -126,7 +126,7 @@ def trust(d, seat_id, category):
         sh_n += told["n"]
     sh_agreement = sh_ok / sh_n if sh_n else None
     rests_on_stated = counts_stated and bool(
-        ev["stated"] or told or ev["by_hand"] or ev["hand_compared"] or ev["imported"]
+        ev["stated"] or told or ev["by_hand"] or ev["hand_compared"] or any(ev["imported_counted"].values())
     )
     review_note, shadow_note = uncounted(ev, counts_stated, seat_id)
     incidents = of(tail, "incident", seat_id, None)
@@ -151,14 +151,18 @@ def trust(d, seat_id, category):
     else:
         add(
             "minimum count at this level",
-            n + outside >= pol["min_count"],
-            f"{n + outside} of {pol['min_count']} reviewed items{review_note}",
+            q["count"] >= pol["min_count"],
+            f"{q['count']} of {pol['min_count']} reviewed items{review_note}",
         )
-        add("acceptance rate", n and acc >= acc_need, f"{acc:.1%}, need {acc_need:.0%}")
+        add(
+            "acceptance rate",
+            n and q["rate"] >= acc_need,
+            f"{q['rate']:.1%}, need {acc_need:.0%}{q['rate_note']}",
+        )
         add(
             "confidence bound",
-            lb >= pol["wilson_floor"],
-            f"lower bound {lb:.2f}, floor {pol['wilson_floor']}",
+            q["bound"] >= pol["wilson_floor"],
+            f"lower bound {q['bound']:.2f}, floor {pol['wilson_floor']}{q['bound_note']}",
         )
         add("reversal rate", rev <= rev_need, f"{rev:.1%}, limit {rev_need:.0%}")
         avg = sum(rounds) / len(rounds) if rounds else 1.0
@@ -310,7 +314,7 @@ def trust(d, seat_id, category):
         "trust_score": score,
         "evaluation_freshness": evaluation_lines(d, rec, seat, seat_id, category),
         "waiting_on_time_only": time_only,
-        "reviewed": n + outside,
+        "reviewed": q["count"],
         "evidence": {
             "reviews_tied_to_items": len(ev["tied"]),
             "reviews_stated": len(ev["stated"]),
@@ -330,9 +334,9 @@ def trust(d, seat_id, category):
             "rests_on_stated": rests_on_stated,
         },
         "second_opinions": opinions,
-        "acceptance": round(acc, 4),
+        "acceptance": round(q["rate"], 4),
         "reversal_rate": round(rev, 4),
-        "wilson_lower": round(lb, 4),
+        "wilson_lower": round(q["bound"], 4),
         "eligible": all(c["ok"] for c in checks),
         "checks": checks,
     }
@@ -366,7 +370,7 @@ def cmd_trust(a):
         )
     elif ev["reviews_stated"] or told or ev["items_made_by_hand"]:
         print("  Stated evidence is shown and not counted.")
-    if ev["imported"]["chains"]:
+    if ev["imported"]["chains"] or ev["imported"]["set_aside"]:
         print("  " + imported_line(ev["imported"], ev["stated_counts"], ev["stated_decision"]))
     if ev["items_made_by_hand"]:
         print(
@@ -445,6 +449,7 @@ def cmd_promote(a):
     if missing:
         print("Approval recorded. Still needed from: " + ", ".join(missing))
         sys.exit(2)
+    ramp = ramp_terms(d)  # read before anything is saved, so a fault here leaves the level as it was
     cat["level"] += 1  # one level at a time; earlier work is not carried forward (spec §8)
     cat["since"] = cat["count_from"] = now().isoformat()
     cat["demoted_at_set_version"] = None
@@ -461,7 +466,7 @@ def cmd_promote(a):
         tell=rm.get("outside_person") if waived else None,
         # A promotion that stated evidence carried names the decision that let it count.
         on_stated_evidence=t["evidence"]["stated_decision"] if t["evidence"]["rests_on_stated"] else None,
-        ramp=ramp_terms(d),  # stamped here and read from here, so a later edit to policy.json changes no ramp
+        ramp=ramp,  # stamped here and read from here, so a later edit to policy.json changes no ramp
     )
     if t["evidence"]["rests_on_stated"]:
         print(

@@ -191,7 +191,9 @@ class Import(Helpers):
         self.assertEqual(self.evaluate().returncode, 0)
         self.tick(days=15)
         self.shadows(30)
-        self.importing(bdlc_sdlc.chain([review("approved", i) for i in range(40)]))
+        self.importing(bdlc_sdlc.chain([
+            review("approved", i, stamp=self.clock.isoformat() + "Z") for i in range(40)
+        ]))  # fmt: skip
 
     def test_a_promotion_with_the_choice_off_does_not_carry_the_mark(self):
         self.ready()
