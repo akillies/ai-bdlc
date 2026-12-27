@@ -32,6 +32,7 @@ from . import (
     statement,
     stop,
     week,
+    wiring,
 )
 from .base import fail, locked
 from .extend import LAYER_COMMANDS, core
@@ -63,6 +64,7 @@ MODULES = (
     statement,
     signing,
     desk,
+    wiring,
 )
 
 

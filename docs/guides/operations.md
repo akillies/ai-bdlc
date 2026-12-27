@@ -12,6 +12,8 @@ Two commands are meant to run on a schedule and have none of their own: `watch` 
 
 `stop-test` checks that the gate refuses every seat when it is stopped, and records the result with the name of the person it was run for. The specification asks for it to be run on a schedule. Run it at least weekly. It does not prove that a harness calls the gate, so the same test should also be run through each harness in use.
 
+`wiring` reads across the folder and lists what a person declared that nothing reaches. It writes nothing and exits 1 when it finds a fault. Run it before a seat goes live, and on the same schedule as `watch`, so a limit, a catalogue entry or a rule that stopped biting is seen. Its list of candidates to retire is for a person to read; nothing is removed by it.
+
 ## Exit codes
 
 | Command | Exit | Meaning |
