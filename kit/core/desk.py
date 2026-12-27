@@ -32,6 +32,7 @@ from .desktools import (
     tool_dropped,
     tool_kept,
 )
+from .deskviews import desk_ontology, desk_rehearse, desk_wiring
 from .levers import levers_html, state
 from .terminal import (
     PROTOCOLS,
@@ -298,6 +299,12 @@ DESK_ACTIONS = {
         False,
         "Attest, under your name, to something no tool can test",
     ),
+    "pack_export": (
+        {"name": ("id", True)},
+        lambda f, me: ["pack", "export", f"--name={f['name']}", f"--by={me}"],
+        False,
+        "Write a pack of this business's roles and rules, with no names in it, beside the business folder",
+    ),
     "needle": (
         {"show": (("yes", "no"), False), "joked": ("flag", False)},
         None,
@@ -354,6 +361,8 @@ def desk_act(d, me, body, preview=False):
     if build is None:
         return {"ok": True, "command": None, "says": says} if preview else desk_local(d, action, f, me)
     argv = build(f, me)
+    if action == "pack_export":  # beside the business folder, never inside it
+        argv.append("--out=" + os.path.join(os.path.dirname(os.path.realpath(d)), f["name"] + ".pack.json"))
     shown = shlex.join(["python3", "kit/bdlc.py", argv[0], DESK_TYPED.get(d, d), *argv[1:]])
     if preview:
         return {
@@ -496,6 +505,19 @@ class DeskDoor(http.server.BaseHTTPRequestHandler):
             seat = (urllib.parse.parse_qs(url.query).get("seat") or [""])[0]
             try:
                 return self.answer(200, {"ok": True, **desk_harness(self.d, seat)})
+            except DeskRefusal as e:
+                return self.answer(200, {"ok": False, "why": str(e)})
+        if url.path in ("/api/rehearse", "/api/wiring", "/api/ontology"):
+            if not self.holds(self.headers.get("X-Desk-Token")):
+                return self.refuse(403, "Open the address the desk printed when it started.")
+            seat = (urllib.parse.parse_qs(url.query).get("seat") or [""])[0]
+            try:
+                got = {
+                    "/api/rehearse": lambda: desk_rehearse(self.d, seat),
+                    "/api/wiring": lambda: desk_wiring(self.d),
+                    "/api/ontology": lambda: desk_ontology(self.d),
+                }[url.path]()
+                return self.answer(200, {"ok": True, **got})
             except DeskRefusal as e:
                 return self.answer(200, {"ok": False, "why": str(e)})
         if url.path.startswith("/api/"):

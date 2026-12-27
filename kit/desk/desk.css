@@ -247,3 +247,4 @@ body{overflow:auto}
 #setup .foot{padding:8px 16px 0}
 }
 .nw { white-space: nowrap; }
+td.now{background:#c0c0c0}td[tabindex]:focus-visible{outline:1px dotted #000;outline-offset:-3px}

@@ -469,10 +469,10 @@ const needFolder = (w) => {
 const PROGRAMS = {
   // Brief is first: what waits for a person always comes first.
   Main: [['brief', 'Brief'], ['setup', 'Setup'], ['trust', 'Trust'], ['levers', 'Levers'], ['record', 'Record'], ['check', 'Check']],
-  Accessories: [['terminal', 'AI Terminal'], ['readme', 'Read Me']],
+  Accessories: [['terminal', 'AI Terminal'], ['ontology', 'Ontology'], ['readme', 'Read Me']],
   'Control Panel': [['connections', 'Connections'], ['people', 'People'], ['stop', 'Stop']],
 };
-const SIZES = { brief: [720, 540], trust: [800, 580], levers: [900, 560], record: [860, 540], check: [620, 480], terminal: [720, 500], readme: [560, 470], connections: [760, 580], people: [520, 480], stop: [520, 440] };
+const SIZES = { brief: [720, 540], trust: [800, 580], levers: [900, 560], record: [860, 540], check: [620, 480], terminal: [720, 500], readme: [560, 470], ontology: [680, 520], connections: [760, 580], people: [520, 480], stop: [520, 440] };
 const DRAW = {};
 const TITLES = Object.fromEntries(Object.values(PROGRAMS).flat());
 
@@ -737,6 +737,30 @@ function waiverPanel() {
     ], { button: 'Record the waiver as ' + me(), plain: true, confirm: true, why: 'Promotions are how a seat earns trust, so a business of one needs a way to make them. The waiver is written to the record with your name, and the outside person hears of every promotion.' }));
 }
 
+// A rehearsal: what the gate would answer for each action of a seat at each level. It reads and records nothing.
+async function showRehearsal(seat) {
+  const r = await call('/api/rehearse?seat=' + encodeURIComponent(seat));
+  if (r.ok === false) { say('Not done', r.why); return; }
+  const rows = r.rows || [];
+  const top = Math.max(0, ...rows.flatMap((x) => x.answers.map((a) => a.level)));
+  const levels = Array.from({ length: top + 1 }, (_, i) => i);
+  const detail = h('p', { class: 'note', 'aria-live': 'polite' }, 'Choose an answer to read the first reason for it.');
+  const cell = (row, lv) => {
+    const a = row.answers.find((x) => x.level === lv);
+    if (!a) return h('td', null, '');
+    const now = lv === row.current_level;
+    const why = (a.reasons || [])[0] || 'No reason was given.';
+    const show = () => { detail.textContent = row.action + ' at level ' + lv + ': ' + a.decision + '. ' + why; };
+    return h('td', { class: now ? 'now' : '', tabindex: '0', title: (a.reasons || []).join('\n'), onclick: show, onfocus: show }, now ? h('b', null, a.decision + ' (now)') : a.decision);
+  };
+  if (wins.has('rehearse')) closeWin(wins.get('rehearse'));
+  openWin('rehearse', 'Rehearsal for ' + seat, 'trust', [760, 520], (win) => add(win.body,
+    h('p', { class: 'warn' }, 'This is a rehearsal. Nothing is recorded, no file changes, and nothing shown here permits anything. Only a real request through the gate does.'),
+    rows.length ? h('table', null, h('tr', null, h('th', null, 'Action'), levels.map((lv) => h('th', null, 'Level ' + lv))),
+      rows.map((row) => h('tr', null, h('td', null, row.action + '  (' + row.category + ')'), levels.map((lv) => cell(row, lv))))) : h('p', null, 'This seat has no actions to rehearse.'),
+    detail));
+}
+
 function trustPanel(root) {
   const t = S.trust || { rows: [], waiver: {}, demotions: {} };
   if (!(S.seats || []).length) { add(root, h('p', { class: 'note' }, 'There are no seats yet. Add one in Setup, under The first seat. It starts as an Observer.')); }
@@ -758,7 +782,8 @@ function trustPanel(root) {
     ], { fixed: { seat: r.seat, category: r.category }, button: 'Move down as ' + me(), plain: true, confirm: true }));
     add(box, h('div', { class: 'row' },
       h('button', { class: 'btn', onclick: () => confirmAct('promote', { seat: r.seat, category: r.category }, 'Approve as ' + me()) }, 'Promote...'),
-      h('button', { class: 'btn', onclick: demote }, 'Demote...')));
+      h('button', { class: 'btn', onclick: demote }, 'Demote...'),
+      h('button', { class: 'btn', onclick: () => showRehearsal(r.seat) }, 'Rehearse...')));
     add(root, box);
   }
   add(root, waiverPanel());
@@ -783,7 +808,23 @@ function attestPanel(root) {
   if (done.length) add(root, h('ul', { class: 'flat' }, done.map((a) => h('li', null, a.key + ': attested by ' + a.by + ' on ' + a.on + '.'))));
 }
 
-function checkPanel(root) {
+async function wiringPanel(w, root) {
+  add(root, h('p', { class: 'note' }, 'This lists what the folder declares that nothing reaches. It reads the files and changes nothing.'));
+  const r = w.wiring || (w.wiring = await call('/api/wiring'));
+  if (r.ok === false) { w.wiring = null; add(root, h('p', { class: 'warn' }, r.why)); return; }
+  const count = r.faults.length + r.notices.length;
+  const label = [...w.body.querySelectorAll('.tabs button')].find((b) => b.textContent.startsWith('Wiring'));
+  if (label) label.textContent = 'Wiring (' + count + ')';
+  if (!r.heads.some(([k]) => r[k].length)) { add(root, h('p', null, 'Every declared thing reaches something, and nothing is waiting to be retired.')); return; }
+  for (const [key, head] of r.heads) {
+    if (!r[key].length) continue;
+    add(root, h('h3', null, head + '  (' + r[key].length + ')'), h('table', null, h('tr', null, h('th', null, 'File'), h('th', null, 'Entry'), h('th', null, 'What the audit found')),
+      r[key].map((i) => h('tr', null, h('td', null, i.file), h('td', null, i.entry || ''), h('td', null, i.message.replace(i.file + ': ', ''))))));
+  }
+}
+
+function checkPanel(root, w) {
+  if (w && w.tab === 'Wiring') return wiringPanel(w, root);
   const c = S.conformance || { level: 0, name: '', missing: {} };
   const next = [1, 2, 3, 4].find((n) => (c.missing[n] || []).length);
   add(root, h('h2', { class: 'q' }, 'Conformance level ' + c.level + ': ' + c.name),
@@ -808,8 +849,29 @@ function compassText() {
 
 // ---------------------------------------------------------------- programs
 
+DRAW.ontology = (w) => {
+  if (needFolder(w)) return;
+  const pane = h('div', null, h('p', { class: 'note' }, 'The kinds of thing this business knows about. A kind a person proposed waits for a listed person to approve it. Nothing here changes them.'));
+  add(w.body, pane);
+  call('/api/ontology').then((r) => {
+    if (r.ok === false) { add(pane, h('p', { class: 'warn' }, r.why)); return; }
+    add(pane, r.pending.length ? h('p', { class: 'warn' }, 'Waiting for approval: ' + r.pending.join(', ') + '.') : h('p', { class: 'note' }, 'No kind is waiting for approval.'),
+      h('table', null, h('tr', null, ['Kind', 'Status', 'Personal data', 'What it is'].map((t) => h('th', null, t))),
+        r.kinds.map((k) => h('tr', null, h('td', null, k.kind), h('td', null, k.status), h('td', null, k.personal_data ? 'yes' : 'no'), h('td', null, k.description)))));
+  });
+  add(pane, h('h3', null, 'Export a pack'), h('p', { class: 'note' }, 'A pack carries this business\'s roles and rules with every name left out, to give to another business. It is written beside the business folder, and the export is recorded.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => say('Export a pack', form('pack_export', [{ name: 'name', label: 'A name for the pack (letters, digits, dots, dashes)', kind: 'text' }], { button: 'Export as ' + me(), plain: true, confirm: true })) }, 'Export a pack...')));
+};
 DRAW.people = (w) => { if (!needFolder(w)) peoplePanel(w.body); };
-DRAW.check = (w) => { if (!needFolder(w)) checkPanel(w.body); };
+DRAW.check = (w) => {
+  if (needFolder(w)) return;
+  w.tab = w.tab === 'Wiring' ? 'Wiring' : 'Conformance';
+  const n = w.wiring && w.wiring.ok !== false ? ' (' + (w.wiring.faults.length + w.wiring.notices.length) + ')' : '';
+  add(w.body, h('div', { class: 'tabs', role: 'tablist' }, [['Conformance', 'Conformance'], ['Wiring', 'Wiring' + n]].map(([t, text]) => h('button', { role: 'tab', 'aria-selected': String(t === w.tab), class: t === w.tab ? 'on' : '', onclick: () => { w.tab = t; w.wiring = null; redraw(w); } }, text))));
+  const pane = h('div', { class: 'pane', role: 'tabpanel' });
+  add(w.body, pane);
+  checkPanel(pane, w);
+};
 DRAW.trust = (w) => { if (!needFolder(w)) trustPanel(w.body); };
 DRAW.connections = (w) => {
   if (needFolder(w)) return;

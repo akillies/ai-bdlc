@@ -32,6 +32,7 @@ A thin client of the kit. The desk holds no state of its own. The business folde
 - Approvals are made only by the person, on a button that names the act.
 - A key is typed once, kept in the machine's credential store or a file only that account can read, and never shown again. No key enters the business folder or the record.
 - No external font, script, image or network call from the page. A strict content security policy.
+- The rehearsal, wiring and ontology views are GET routes that read only. They run the kit's own read-only commands with fixed arguments, and the seat name is checked against the roster first.
 - Standard library Python on the server. No JavaScript framework.
 
 ## Brand Commitments

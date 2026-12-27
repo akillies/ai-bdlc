@@ -78,6 +78,10 @@ Brief also holds the lessons seats have proposed. Each shows its text and the ro
 
 Trust lists each seat by kind of task, with its level and each criterion for moving it up. Every criterion shows whether it is met and the figure behind it, as the kit works it out. Promote shows what will be recorded and then records your approval. A move up needs every criterion met and the approval of each person the kit names, so the desk records yours and says who is still needed. If a criterion is not met, the kit refuses and the desk shows its message in full. Demote asks what happened and moves the seat down as the kit's rules say.
 
+Rehearse, beside Promote and Demote, opens a read-only table of what the gate would answer for each of the seat's actions at each level, with the seat's current level marked. Select an answer to read the first reason for it. A rehearsal records nothing, and nothing in it permits anything.
+
+Check has a Wiring tab that lists what the business folder declares and nothing reaches, under the headings the `wiring` command prints, with the file and entry for each. The Ontology window lists the kinds the business knows about, which are personal data and which wait for approval, and its Export a pack button writes a pack with the name you give beside the business folder and records the export.
+
 A business with one person cannot supply a second approver. Trust and People both offer the waiver: you name one outside person who is told of each promotion, and give a reason. It lapses when a second person is listed.
 
 ## Measured use
