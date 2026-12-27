@@ -63,56 +63,123 @@ def stated_decision(d, rec):
 # The words a count of imported verdicts is kept under, and the outcome each is scored as.
 IMPORT_KEYS = ("accepted", "minor_edit", "rejected", "unmapped")
 IMPORT_OUTCOMES = {"accepted": "approved", "minor_edit": "minor_edit", "rejected": "rejected"}
+# The largest count an import entry may state in any one place. An entry stating more is not read.
+IMPORT_BOUND = 1_000_000
+DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
-def imported_evidence(tail, seat_id, category):
-    """The verified outside chains imported for this seat and category at the current level, and the
-    reviews they stand for: one for each verdict the chain stated that maps to an outcome, none for a
-    verdict that did not map. They were not witnessed by this record and tie to no item in it, so they
-    are kept apart from everything else and count only as stated evidence does."""
-    chains = of(tail, "evidence_imported", seat_id, category)
-    reviews = [
-        {
-            "type": "review",
-            "ts": c["ts"],
-            "outcome": word,
-            "seat": seat_id,
-            "category": category,
-            "imported": c["id"],
-        }
-        for c in chains
-        for key, word in IMPORT_OUTCOMES.items()
-        for _ in range(max(0, int((c.get("verdicts") or {}).get(key) or 0)))
+def count_ok(v):
+    return isinstance(v, int) and not isinstance(v, bool) and 0 <= v < IMPORT_BOUND
+
+
+def import_fault(c):
+    """Why an `evidence_imported` entry cannot be read, or None. Every count is a whole number from 0 up
+    to IMPORT_BOUND, and the counts by day are kept under dates, so a count typed into the record by hand
+    as text, as a negative number or as a figure too large to be real is caught and never read."""
+    verdicts = c.get("verdicts")
+    if not isinstance(verdicts, dict) or set(verdicts) - set(IMPORT_KEYS):
+        return "its verdict counts are not an object of accepted, minor_edit, rejected and unmapped"
+    if not all(count_ok(v) for v in verdicts.values()):
+        return f"a verdict count is not a whole number from 0 below {IMPORT_BOUND}"
+    by_day = c.get("by_day")
+    if by_day is None:
+        return None  # written before verdicts were kept by day: shown, and none of its verdicts counts
+    if not isinstance(by_day, dict) or len(by_day) >= IMPORT_BOUND:
+        return "its counts by day are not an object of dates"
+    for k, v in by_day.items():
+        if not DAY.fullmatch(str(k)) or not isinstance(v, dict) or set(v) - set(IMPORT_OUTCOMES):
+            return f"its counts by day hold '{str(k)[:20]}', which is not a date with counts by outcome"
+        if not all(count_ok(x) for x in v.values()):
+            return f"a count on {k} is not a whole number from 0 below {IMPORT_BOUND}"
+    return None
+
+
+def import_faults(rec):
+    """For `validate`: each import entry that cannot be read, which `trust` leaves out."""
+    return [
+        f"record: {c['id']} (evidence_imported) is not read, since {why}. It counts toward nothing"
+        for c in rec
+        if c.get("type") == "evidence_imported"
+        for why in [import_fault(c)]
+        if why
     ]
-    return chains, reviews
 
 
-def imported_summary(chains):
+def imported_evidence(rec, tail, seat_id, category, began):
+    """The verified outside chains imported for this seat and category at the current level, and how many
+    of their verdicts count toward the minimum count. A verdict counts only where its own date in the
+    chain falls after the day the current level began and not after the day it was imported, so old
+    outside reviews are not taken as reviews at this level, and an undated verdict counts nowhere. They
+    were not witnessed by this record and tie to no item in it, so they never enter a rate: the
+    acceptance rate, the confidence bound, the reversal rate and the review rounds are this record's own.
+    An entry that cannot be read, or one that lacks a valid signature where the record requires signed
+    acts, is left out altogether."""
+    from .signing import unsigned_grant
+
+    chains, set_aside, counted = [], [], 0
+    first = str(began)[:10] if began else "9999"  # a level with no stated start counts no outside verdict
+    for c in of(tail, "evidence_imported", seat_id, category):
+        if import_fault(c) or unsigned_grant(rec, {c["id"]}):
+            set_aside.append(c["id"])
+            continue
+        chains.append(c)
+        last = str(c["ts"])[:10]
+        counted += sum(sum(n.values()) for day, n in (c.get("by_day") or {}).items() if first < day <= last)
+    return chains, counted, set_aside
+
+
+def imported_summary(ev):
     """What `trust` reports of the imported chains: how many, their verdict counts as the chains stated
-    them, who imported them and the entries that say so."""
-    verdicts = {k: sum(int((c.get("verdicts") or {}).get(k) or 0) for c in chains) for k in IMPORT_KEYS}
+    them, how many count at this level, any reading of verdict words a person's map changed, who imported
+    them and the entries that say so."""
+    chains = ev["imported"]
+    verdicts = {k: sum((c.get("verdicts") or {}).get(k) or 0 for c in chains) for k in IMPORT_KEYS}
     return {
         "chains": len(chains),
-        "entries": sum(int(c.get("entries") or 0) for c in chains),
+        "entries": sum(int(c.get("entries") or 0) for c in chains if count_ok(c.get("entries"))),
         "verdicts": verdicts,
+        "dated_in_this_level": ev["imported_count"],
+        "set_aside": ev["imported_set_aside"],
+        "maps": [
+            {"entry": c["id"], "changes": c.get("map_changes") or [], "reason": c.get("map_override_reason")}
+            for c in chains
+            if c.get("map_hash")
+        ],
         "imported_by": sorted({c.get("by") for c in chains if c.get("by")}),
         "ids": [c["id"] for c in chains],
     }
 
 
 def imported_line(summary, counts, decision):
-    """The one line `trust` prints about imported evidence."""
+    """What `trust` prints about imported evidence."""
     v = summary["verdicts"]
-    return (
+    line = (
         f"Imported from a verified outside chain, not witnessed by this record: {summary['chains']} "
         f"chain(s), {v['accepted']} accepted, {v['minor_edit']} minor edit, {v['rejected']} rejected, "
-        f"{v['unmapped']} unmapped, imported by {', '.join(summary['imported_by'])}. "
+        f"{v['unmapped']} unmapped, imported by {', '.join(summary['imported_by']) or 'nobody'}. "
+        f"{summary['dated_in_this_level']} of them are dated after this level began. "
         + (
-            f"Counted here by the decision {decision}, as stated evidence is."
+            f"Counted here by the decision {decision}, as stated evidence is, toward the minimum count "
+            "only: every rate is from this record's own reviews."
             if counts
             else "Shown and not counted."
         )
     )
+    for m in summary["maps"]:
+        changed = "; ".join(
+            f"'{x.get('word')}' read as {x.get('mapped')} where the built-in reading is {x.get('built_in')}, "
+            f"{x.get('count')} verdict(s)"
+            for x in m["changes"]
+        )
+        line += f" {m['entry']} used a map of verdict words: " + (changed or "it changed no verdict") + "."
+        if m["reason"]:
+            line += f" It reads a rejection as accepted, for the reason: {m['reason']}."
+    if summary["set_aside"]:
+        line += (
+            f" {len(summary['set_aside'])} import entry(s) cannot be read or lack a valid signature, so they "
+            "are left out. Run `validate` and `verify`."
+        )
+    return line
 
 
 def gathered(rec, seat_id, category, start, model_version):
@@ -149,10 +216,13 @@ def gathered(rec, seat_id, category, start, model_version):
         elif g and g["type"] == "gate" and g.get("decision") in COMPARABLE and g["id"] not in compared:
             compared.add(g["id"])
             (comparisons if by_the_seat(g) else hand_compared).append(s)
-    imported, imported_reviews = imported_evidence(tail, seat_id, category)
+    imported, imported_count, set_aside = imported_evidence(
+        rec, tail, seat_id, category, rec[start].get("ts")
+    )
     return {
         "imported": imported,
-        "imported_reviews": imported_reviews,
+        "imported_count": imported_count,
+        "imported_set_aside": set_aside,
         "tied": tied,
         "stated": stated,
         "by_hand": by_hand,

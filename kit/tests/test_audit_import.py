@@ -162,7 +162,9 @@ class Import(Helpers):
     def test_with_stated_evidence_on_by_the_decider_it_counts_and_a_promotion_says_so(self):
         self.to_junior()
         before = self.trust()["reviewed"]
-        self.importing(bdlc_sdlc.chain([review("approved", i) for i in range(30)]))
+        self.tick(days=1)  # verdicts dated after the level began, as only those count
+        when = self.clock.isoformat() + "Z"
+        self.importing(bdlc_sdlc.chain([review("approved", i, stamp=when) for i in range(30)]))
         self.assertEqual(self.trust()["reviewed"], before)
         with open(os.path.join(self.d, "policy.json")) as f:
             pol = json.load(f)

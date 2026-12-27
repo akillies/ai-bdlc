@@ -17,17 +17,21 @@ as the anchor is kept where a seat cannot write; `ramp key` makes one. The promo
 (a digest of the key, from which the key cannot be found) and never the key. The same request asked twice
 gets the same answer, and a request a person has approved keeps its approval at either level.
 
-Where no key is set, the key cannot be read, it lies inside the folder, or it is not the key whose id the
-promotion recorded, nothing is drawn: every request during the ramp is judged at the earlier level, and
-`trust` says why.
+Where no key is set, the key cannot be read, it lies inside the folder, its file can be read or written by
+an account other than its owner, or it is not the key whose id the promotion recorded, nothing is drawn:
+every request during the ramp is judged at the earlier level, and `trust` says why.
 
 The limit. Without the key, a seat cannot tell beforehand which of two requests lands inside the fraction,
 because every field it chooses (a summary, a figure) only changes the input of a keyed hash it cannot
 compute. It can still learn afterwards: each request it sends is answered, so a seat that changes its
 request and asks again gets a fresh draw each time. Every such try is a request in the record, counted
-against the hourly limit, and `trust` shows how many requests in the ramp were judged at the earlier
-level. The key protects nothing from an account that can read it, which is why it belongs to the gate's
-account and not to the seat's. `rehearse` shows both answers and never says which one a request draws."""
+against the hourly limit, and `trust` shows how many requests in the ramp were judged at the earlier level.
+The key protects nothing from an account that can read it, which is why it belongs to the gate's account and
+not to the seat's. Where the seat's own account runs the gate (its MCP server or its hook), the seat can
+read the key and compute every draw, and the ramp then gives its full protection only where the gate runs
+under an account the seat cannot use. The gate's reason line says, request by request, whether it drew, and
+`trust` shows what the gate last saw. `rehearse` shows both answers and never says which one a request
+draws."""
 
 import datetime as dt
 import hashlib
@@ -43,7 +47,11 @@ from .signing import unsigned_grant
 
 RAMP_KEY_ENV = "BDLC_RAMP_KEY"
 RAMP_CAUTIOUS = {"fraction": 0.05, "days": 90}  # how terms the kit cannot read are taken
+RAMP_PREFIX = "the seat is in its ramp after promotion, and "
 RAMP_LINE = "the seat is in its ramp after promotion, and this request was judged at the earlier level"
+RAMP_DRAWN = (
+    "the seat is in its ramp after promotion, and the gate's draw judged this request at the new level"
+)
 
 
 def ramp_read(value):
@@ -67,9 +75,19 @@ def ramp_key(d):
         return None, None, "the ramp key is inside the business folder, where a seat can read it"
     try:
         with open(path) as f:
+            mode = os.fstat(f.fileno()).st_mode
             text = f.read().strip()
     except OSError:
         return None, None, f"the ramp key named by {RAMP_KEY_ENV} cannot be read"
+    if os.name != "nt" and mode & 0o077:
+        return (
+            None,
+            None,
+            (
+                f"the ramp key file can be read or written by accounts other than its owner (mode {mode & 0o777:o}), "
+                "so it is not used: make it readable by its owner only, with `chmod 600`"
+            ),
+        )
     if not re.fullmatch(r"[0-9a-f]{64}", text):
         return None, None, "the ramp key is not 64 hexadecimal characters, as `ramp key` writes it"
     key = bytes.fromhex(text)
@@ -137,7 +155,9 @@ def _ramp(d, rec, seat_id, category):
         and x.get("category") == category
         and x["id"] > e["id"]
     ]
+    ramped = [x for x in gates if any(str(r).startswith(RAMP_PREFIX) for r in x.get("reasons") or [])]
     state = {
+        "gate_last_saw": gate_saw(ramped[-1] if ramped else None),
         "promotion": e["id"],
         "from_level": e["to_level"] - 1,
         "to_level": e["to_level"],
@@ -157,6 +177,18 @@ def _ramp(d, rec, seat_id, category):
     return state, (key if why is None else None)
 
 
+def gate_saw(g):
+    """What the gate itself had at its last request in the ramp: the entry, whether it drew, and why not.
+    The gate runs in its own environment, which may hold another key than the shell `trust` runs in."""
+    if g is None:
+        return None
+    lines = [str(r) for r in g.get("reasons") or []]
+    drew = any(r.startswith(RAMP_DRAWN) for r in lines)
+    line = next((r for r in lines if r.startswith(RAMP_LINE)), "")
+    why = None if drew else (line[len(RAMP_LINE) :].strip()[1:-1] or None)
+    return {"entry": g["id"], "drew": drew or (line == RAMP_LINE), "why": why}
+
+
 def ramp_state(d, rec, seat_id, category):
     """The ramp in force for this seat and category, for `trust`, `rehearse` and the desk, or None."""
     return _ramp(d, rec, seat_id, category)[0]
@@ -172,7 +204,7 @@ def ramp_judged(d, req, admitted, rehearsing):
     if state is None or state["to_level"] != level:
         return admitted, []
     if key is not None and ramp_draw(key, state["promotion"], request_hash(req)) < state["fraction"]:
-        return admitted, []
+        return admitted, [RAMP_DRAWN]
     why = f" ({state['why']})" if state["why"] else ""
     return (seat, rec, state["from_level"]), [RAMP_LINE + why]
 
@@ -188,6 +220,16 @@ def ramp_lines(d, state):
     ]
     if state["why"]:
         lines.append(f"Every request is judged at level {state['from_level']} for now: {state['why']}.")
+    saw = state.get("gate_last_saw")
+    if saw and saw["why"]:
+        lines.append(f"The gate itself, at {saw['entry']}, had no key to draw with: {saw['why']}.")
+    elif saw:
+        lines.append(f"The gate itself, at {saw['entry']}, drew with the key.")
+    if saw and (saw["why"] is None) != (state["why"] is None):
+        lines.append(
+            f"This differs from what this shell finds. Give the hook, the seat's server and this shell the same "
+            f"{RAMP_KEY_ENV}, as `harness` writes it."
+        )
     if state["read_cautiously"]:
         lines.append(
             "The terms stated when the seat was promoted could not be read, so the most cautious apply."

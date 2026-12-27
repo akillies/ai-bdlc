@@ -226,6 +226,24 @@ def misnamed(d, seat):
     ]
 
 
+def gate_env():
+    """The variables the gate reads that `harness` writes into the seat's server and its hook, as set here."""
+    return {n: os.path.abspath(os.environ[n]) for n in ("BDLC_ANCHOR", "BDLC_RAMP_KEY") if os.environ.get(n)}
+
+
+def hook_command(d, seat, env, map_path=None):
+    """The pre-tool hook's command, with the same anchor and ramp key the seat's server is given, so the
+    hook's gate judges as the server's does."""
+    hook = os.path.join(KIT, "adapters", "claude-code", "gate-hook.py")
+    named = {"BDLC_DIR": os.path.abspath(d), "BDLC_SEAT": seat}
+    named["BDLC_HOOK_MAP"] = map_path or f"<where {seat}.hook-map.json is kept>"
+    named.update(env)
+    return (
+        " ".join(f"{k}={shlex.quote(v)}" for k, v in named.items())
+        + f" python3 {shlex.quote(hook)} || exit 2"
+    )
+
+
 def desk_harness(d, seat):
     """For one seat, the two files a technical person gives its harness: the MCP client configuration,
     with the seat's own AI-BDLC server always in it, and the hook map, written from the seat's action
@@ -240,16 +258,20 @@ def desk_harness(d, seat):
         "command": "python3",
         "args": [os.path.join(KIT, "bdlc_mcp.py"), "--dir", os.path.abspath(d), "--seat", seat],
     }
-    anchor = os.environ.get("BDLC_ANCHOR")
-    notes = []
-    if anchor:
-        server["env"] = {"BDLC_ANCHOR": os.path.abspath(anchor)}
-    if os.environ.get("BDLC_RAMP_KEY"):  # the gate reads the ramp key; the seat must not be able to
-        server.setdefault("env", {})["BDLC_RAMP_KEY"] = os.path.abspath(os.environ["BDLC_RAMP_KEY"])
-    else:
+    notes, env = [], gate_env()
+    if env:  # the gate reads these; where the seat's own account runs the server, the seat can read them
+        server["env"] = env
+    if "BDLC_ANCHOR" not in env:
         notes.append(
             "No anchor is set, so none was written. Set BDLC_ANCHOR to a file outside the business folder "
             "that the seat's account cannot write, run `anchor` once, and run `harness` again with it set."
+        )
+    if "BDLC_RAMP_KEY" in env:
+        notes.append(
+            "The ramp key's path is written into the server's and the hook's environment, because the gate "
+            "draws with it. Where the seat's own account runs them, the seat can read the key and compute "
+            "every draw: the ramp gives its full protection only where the gate runs under an account the "
+            "seat cannot use."
         )
     servers = {SERVER: server}
     notes += unbound + unwritten
@@ -299,6 +321,7 @@ def desk_harness(d, seat):
     }
     return {
         "seat": seat,
+        "hook_command": hook_command(d, seat, env),
         "mcp": json.dumps({"mcpServers": servers}, indent=2) + "\n",
         "hooks": json.dumps(hooks, indent=2) + "\n",
         "notes": notes,
@@ -315,6 +338,7 @@ def cmd_harness(a):
         fail(str(e))
     if not a.out:
         files = {"mcp": json.loads(got["mcp"]), "hooks": json.loads(got["hooks"]), "notes": got["notes"]}
+        files["hook_command"] = got["hook_command"]
         print(json.dumps(files, indent=2))
         return
     os.makedirs(a.out, exist_ok=True)
@@ -322,6 +346,8 @@ def cmd_harness(a):
         with open(os.path.join(a.out, a.seat + name), "w") as f:
             f.write(text)
         print("wrote " + os.path.join(a.out, a.seat + name))
+    where = os.path.abspath(os.path.join(a.out, a.seat + ".hook-map.json"))
+    print("The pre-tool hook's command: " + hook_command(a.dir, a.seat, gate_env(), where))
     n = len(got["bound"])
     print(
         f"{n} tool{'' if n == 1 else 's'} bound to a catalogue action. Every other tool of a connected "

@@ -18,6 +18,7 @@ is a second file and never replaces it.
 """
 
 import argparse
+import datetime as dt
 import hashlib
 import json
 import os
@@ -120,12 +121,19 @@ def read_record(folder):
         return [json.loads(line) for line in f if line.strip()]
 
 
-def to_audit(e):
+def folder_mark(rec):
+    """What identifies the business folder a chain was exported from: the hash of its record's first
+    entry, which no other record shares. Every exported entry carries it, so `audit-import` can refuse a
+    chain that came from the folder it is importing into."""
+    return rec[0].get("hash") if rec else None
+
+
+def to_audit(e, mark=None):
     """Map one business record entry to an audit entry, or None when it is not a final outcome."""
     t = e["type"]
     seat, by = e.get("seat"), e.get("by")
     base = {"id": "bdlc-" + e["id"], "timestamp": e["ts"][:19] + ".000Z"}
-    details = {"bdlc": {"id": e["id"], "type": t, "hash": e.get("hash")}}
+    details = {"bdlc": {"id": e["id"], "type": t, "hash": e.get("hash"), "folder": mark}}
     if t == "gate" and e.get("decision") in ("allow", "deny"):
         req = e.get("request") or {}
         details["bdlc"].update({k: req[k] for k in ("action", "action_hash", "reach", "stakes") if k in req})
@@ -141,7 +149,9 @@ def to_audit(e):
         )
     if t == "review":
         d = {"approved": "allowed", "minor_edit": "overridden"}.get(e.get("outcome"), "denied")
-        details["bdlc"].update(outcome=e.get("outcome"), ref=e.get("ref"))
+        details["bdlc"].update(
+            outcome=e.get("outcome"), ref=e.get("ref"), seat=seat, category=e.get("category")
+        )
         return dict(
             base, actor=f"user/{by}", action="review", resource=f"seat/{seat}", decision=d, details=details
         )
@@ -200,7 +210,8 @@ def to_audit(e):
 
 
 def cmd_audit_export(a):
-    entries = chain([x for x in (to_audit(e) for e in read_record(a.dir)) if x])
+    rec = read_record(a.dir)
+    entries = chain([x for x in (to_audit(e, folder_mark(rec)) for e in rec) if x])
     with open(a.out, "w") as f:
         for e in entries:
             f.write(json.dumps(e, ensure_ascii=False) + "\n")
@@ -223,17 +234,37 @@ VERDICTS = {
 }
 
 
+BUILT_IN = {w: k for k, words in VERDICTS.items() for w in words}
+
+
 def verdict_table(path):
-    """The built-in table of verdict words, with a person's file laid over it. The file is one JSON
-    object from a word to accepted, minor_edit or rejected."""
-    table = {w: k for k, words in VERDICTS.items() for w in words}
-    if path:
-        with open(path) as f:
-            given = json.load(f)
-        if not isinstance(given, dict) or any(v not in VERDICTS for v in given.values()):
-            sys.exit("error: --map must be a JSON object from a word to accepted, minor_edit or rejected")
-        table.update({str(k).strip().lower(): v for k, v in given.items()})
-    return table
+    """The built-in table of verdict words with a person's file laid over it, and the hash of that file.
+    The file is one JSON object from a word to accepted, minor_edit or rejected."""
+    if not path:
+        return dict(BUILT_IN), None
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except OSError:
+        sys.exit(f"error: the map {path} cannot be read. Check the path. Nothing was imported")
+    try:
+        given = json.loads(raw.decode("utf-8"), parse_constant=refuse_constant)
+    except (ValueError, RecursionError):
+        sys.exit(f"error: the map {path} is not JSON in UTF-8. Nothing was imported")
+    if not isinstance(given, dict) or any(
+        not isinstance(v, str) or v not in VERDICTS for v in given.values()
+    ):
+        sys.exit(
+            f"error: the map {path} must be one JSON object from a word to accepted, minor_edit or rejected. "
+            "Nothing was imported"
+        )
+    return {**BUILT_IN, **{str(k).strip().lower(): v for k, v in given.items()}}, hashlib.sha256(
+        raw
+    ).hexdigest()
+
+
+def refuse_constant(name):
+    raise ValueError(f"{name} is not a JSON number")
 
 
 def verdict_word(e):
@@ -250,55 +281,150 @@ def verdict_word(e):
 
 
 def day(e):
-    """The date of an entry as YYYY-MM-DD where its timestamp begins with one, else None."""
+    """The date in UTC, as YYYY-MM-DD, of an entry whose timestamp is a date and time in ISO 8601 form, as
+    the record keeps its own. None for any other timestamp, so such a verdict is undated."""
     t = e.get("timestamp")
-    return t[:10] if isinstance(t, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", t[:10]) else None
+    if not isinstance(t, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:\d{2})?)?", t):
+        return None
+    try:
+        when = dt.datetime.fromisoformat(t.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (when.astimezone(dt.timezone.utc) if when.tzinfo else when).date().isoformat()
+
+
+def read_chain(path):
+    """The entries of a chain file, or one plain sentence naming the file and what is wrong with it."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except OSError:
+        sys.exit(f"error: the chain {path} cannot be read. Check the path. Nothing was imported")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        sys.exit(f"error: the chain {path} is not text in UTF-8. Nothing was imported")
+    entries = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.strip():
+            try:
+                entries.append(json.loads(line, parse_constant=refuse_constant))
+            except RecursionError:
+                sys.exit(
+                    f"error: line {n} of the chain {path} is nested too deeply to read. Nothing was imported"
+                )
+            except ValueError:
+                sys.exit(
+                    f"error: line {n} of the chain {path} is not JSON, or holds NaN or Infinity, which JSON does "
+                    "not allow. Nothing was imported"
+                )
+    for n, e in enumerate(entries, 1):
+        if not isinstance(e, dict):
+            sys.exit(f"error: entry {n} of the chain {path} is not an object. Nothing was imported")
+    if not entries:
+        sys.exit(f"error: the chain {path} holds no entries. Nothing was imported")
+    try:
+        ok, msg = verify(entries)
+    except RecursionError:
+        sys.exit(f"error: the chain {path} is nested too deeply to verify. Nothing was imported")
+    except (TypeError, ValueError) as e:
+        sys.exit(
+            f"error: the chain {path} holds a value its hash cannot be computed over ({e}). Nothing was imported"
+        )
+    if not ok:
+        sys.exit(f"error: the chain {path} does not verify: {msg}. Nothing was imported")
+    return raw, entries
+
+
+def inner(e):
+    d = e.get("details")
+    found = d.get("bdlc") if isinstance(d, dict) else None
+    return found if isinstance(found, dict) else {}
+
+
+def foreign_to(entries, rec, seat, category):
+    """Why this chain cannot come in for this seat and category, or None. A chain exported from this
+    folder, or holding any entry of this record, would count verdicts this record already counts. A review
+    that names another seat or another kind of task, where the chain states one, is someone else's."""
+    mark, hashes = (rec[0].get("hash") if rec else None), {x.get("hash") for x in rec if x.get("hash")}
+    for n, e in enumerate(entries, 1):
+        b = inner(e)
+        if mark and b.get("folder") == mark:
+            return f"entry {n} was exported from this business folder, so its verdicts are already in this record"
+        if b.get("hash") in hashes:
+            return f"entry {n} is entry {b.get('id')} of this record, so its verdict is already counted here"
+    for n, e in enumerate(entries, 1):
+        if verdict_word(e) is None:
+            continue
+        b, res = inner(e), str(e.get("resource") or "")
+        named_seat = b.get("seat") or (res[5:] if res.startswith("seat/") else None)
+        named_cat = b.get("category") or (res[9:] if res.startswith("category/") else None)
+        if named_seat and named_seat != seat:
+            return f"review entry {n} names the seat '{str(named_seat)[:60]}', and this import is for {seat}"
+        if named_cat and named_cat != category:
+            return f"review entry {n} names the kind of task '{str(named_cat)[:60]}', and this import is for {category}"
+    return None
 
 
 def cmd_audit_import(a):
     """Bring a chain of reviewed verdicts kept elsewhere in as outside evidence. One entry is written,
     holding counts and hashes and nothing the chain says in words. A chain proves its entries were not
-    altered after they were written. It does not prove who wrote them or that the reviews happened."""
+    altered after they were written. It does not prove who wrote them or that the reviews happened. The
+    checks against counting twice read what the chain states about itself, so a person who rewrites a
+    chain and computes its hashes again can still import it: the import is that person's stated claim,
+    which is why it counts only where stated evidence does, and toward the minimum count only."""
     sys.path.insert(0, os.path.join(HERE, "..", ".."))
     from core import signing  # noqa: F401  (its check on a named person is registered when it loads)
-    from core.base import load, locked, person, seat_path
+    from core.base import clean, load, locked, person, seat_path
     from core.record import append, read_record
 
     d = a.dir
     if not any(os.path.exists(os.path.join(d, f)) for f in ("bdlc.json", "COMPASS.json")):
         sys.exit(f"error: '{d}' is not a business folder. Check the name, or create one with `init`")
-    with open(a.chain, "rb") as f:
-        raw = f.read()
-    entries = []
-    for n, line in enumerate(raw.decode("utf-8").splitlines(), 1):
-        if line.strip():
-            try:
-                entries.append(json.loads(line))
-            except ValueError:
-                sys.exit(f"error: line {n} of the chain is not JSON. Nothing was imported")
-    for n, e in enumerate(entries, 1):
-        if not isinstance(e, dict):
-            sys.exit(f"error: entry {n} of the chain is not an object. Nothing was imported")
-    if not entries:
-        sys.exit("error: the chain holds no entries. Nothing was imported")
-    ok, msg = verify(entries)
-    if not ok:
-        sys.exit(f"error: the chain does not verify: {msg}. Nothing was imported")
-    table = verdict_table(a.map)
+    raw, entries = read_chain(a.chain)
+    table, map_hash = verdict_table(a.map)
+    raised = sorted(
+        w for w, k in table.items() if BUILT_IN.get(w) == "rejected" and k != "rejected" and k != "unmapped"
+    )
+    if raised and not a.override_rejected:
+        sys.exit(
+            f"error: the map reads '{raised[0]}', a rejection in the built-in table, as {table[raised[0]]}. "
+            "Give --override-rejected with the reason, which is recorded, or correct the map. Nothing was imported"
+        )
     if not re.fullmatch(r"[A-Za-z0-9._-]+", a.seat) or not os.path.exists(seat_path(d, a.seat)):
         sys.exit("error: no such seat. Name a seat of this folder with --seat")
     if a.category not in load(seat_path(d, a.seat)).get("categories", {}):
         sys.exit(f"error: {a.seat} has no kind of task '{a.category}'")
     person(d, a.by, "import evidence")
     counts = {"accepted": 0, "minor_edit": 0, "rejected": 0, "unmapped": 0}
+    words, by_day, undated = {}, {}, 0
     for e in entries:
         word = verdict_word(e)
-        if word is not None:
-            counts[table.get(word, "unmapped")] += 1
-    days = sorted(x for x in map(day, entries) if x)
+        if word is None:
+            continue
+        got = table.get(word, "unmapped")
+        counts[got] += 1
+        words[word] = words.get(word, 0) + 1
+        if got != "unmapped":
+            when = day(e)
+            if when:
+                by_day.setdefault(when, {}).setdefault(got, 0)
+                by_day[when][got] += 1
+            else:
+                undated += 1
+    changes = [
+        {"word": clean(w, 60), "built_in": BUILT_IN.get(w, "unmapped"), "mapped": table[w], "count": n}
+        for w, n in sorted(words.items())
+        if map_hash and table.get(w, "unmapped") != BUILT_IN.get(w, "unmapped")
+    ]
+    days = sorted(by_day) or sorted(x for x in map(day, entries) if x)
     hashes = {e["hash"] for e in entries}
     with locked(d):
-        for old in (x for x in read_record(d) if x["type"] == "evidence_imported"):
+        rec = read_record(d)
+        why = foreign_to(entries, rec, a.seat, a.category)
+        if why:
+            sys.exit(f"error: {why}. Nothing was imported")
+        for old in (x for x in rec if x["type"] == "evidence_imported" and "by_day" in x):
             if old.get("head_hash") == entries[-1]["hash"]:
                 sys.exit(f"error: this chain was already imported as {old['id']}. Nothing was imported")
             if {old.get("head_hash"), old.get("first_hash")} & hashes:
@@ -320,12 +446,20 @@ def cmd_audit_import(a):
             first_date=days[0] if days else None,
             last_date=days[-1] if days else None,
             verdicts=counts,
+            by_day=dict(sorted(by_day.items())),
+            undated=undated or None,
+            map_hash=map_hash,
+            map_changes=changes or None,
+            map_override_reason=clean(a.override_rejected, 300) if raised else None,
         )
     print(
         f"{e['id']}: imported {len(entries)} entries, {sum(counts.values())} verdicts "
         f"({counts['accepted']} accepted, {counts['minor_edit']} minor edit, {counts['rejected']} rejected, "
-        f"{counts['unmapped']} unmapped). This is outside evidence and counts toward promotion only where "
-        "stated evidence does"
+        f"{counts['unmapped']} unmapped)"
+        + (f", {undated} with no date, which count nowhere" if undated else "")
+        + (f". A map changed the reading of {sum(x['count'] for x in changes)} verdict(s)" if changes else "")
+        + ". This is outside evidence: it counts only where stated evidence does, toward the minimum count "
+        "only, and only for verdicts dated after the seat's current level began"
     )
 
 
@@ -719,6 +853,11 @@ def main():
     p.add_argument("--by", required=True, help="the listed person importing it")
     p.add_argument(
         "--map", help="a JSON file from the chain's verdict words to accepted, minor_edit or rejected"
+    )
+    p.add_argument(
+        "--override-rejected",
+        metavar="REASON",
+        help="let the map read a word the built-in table reads as rejected as accepted or minor edit; recorded",
     )
     p.set_defaults(fn=cmd_audit_import)
     a = ap.parse_args()

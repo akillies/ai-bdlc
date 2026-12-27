@@ -214,6 +214,7 @@ class Ramp(RampBase):
         os.remove(self.keyfile)
         with open(self.keyfile, "w") as f:
             f.write("ab" * 32 + "\n")  # another key under the same name
+        os.chmod(self.keyfile, 0o600)  # a key others can read is refused for that reason first
         answers = self.ask(30)
         self.assertEqual(
             len(self.earlier(answers)), 30

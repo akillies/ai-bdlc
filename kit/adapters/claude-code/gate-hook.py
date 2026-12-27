@@ -132,7 +132,11 @@ def decide(payload, folder, seat, rules):
         return 2, shaky + "."
     # Every path the call names, at any depth and in its command, against what the boundaries close and
     # the seat's workspace. This holds for a rule that skips the gate as much as for one that asks it.
-    refused = out_of_bounds(folder, seat, {"paths": paths, "writes": writes}) or encloses(folder, tin)
+    refused = (
+        out_of_bounds(folder, seat, {"paths": paths, "writes": writes})
+        or encloses(folder, tin)
+        or ramp_key_reached(folder, seat, tin, command)
+    )
     if refused:
         return 2, refused + "."
     if hidden and not exact:
@@ -150,6 +154,37 @@ def decide(payload, folder, seat, rules):
             return 0, ""
         return ask_gate(r, folder, seat, tool, tin, raw or command, paths, writes)
     return 2, f"no rule covers this use of '{tool}' for this seat."
+
+
+def ramp_key_reached(folder, seat, tin, command):
+    """Why a call could reach the ramp key named by BDLC_RAMP_KEY, or None. The key is closed to the seat
+    as a closed location is: a value naming it or a folder above it, its path inside a word, or a command
+    whose words cannot be read with certainty. No rule of the map lets it through, an exact one included."""
+    from core.binding import UNSURE, as_path, command_words, every_text, plain_path
+    from core.zones import contained, resolved, workspace_of
+
+    named = os.environ.get("BDLC_RAMP_KEY")
+    if not named:
+        return None
+    key = os.path.realpath(os.path.expanduser(named))
+    bases = [folder, resolved(folder, workspace_of(folder, seat))]
+    words = command_words(command) if isinstance(command, str) and command else []
+    for text in list(every_text(tin)) + words:
+        if plain_path(key) in plain_path(text):
+            return "the call names the ramp key, which is closed to every seat"
+        for form in as_path(text):
+            for base in bases:
+                got = os.path.realpath(os.path.join(base, os.path.expanduser(form)))
+                if contained(got, key, fold=True) or contained(key, got, fold=True):
+                    return (
+                        "the call names the ramp key or a folder that holds it, which is closed to every seat"
+                    )
+    if words and UNSURE.search(command):
+        return (
+            "this command has a glob character, a variable, a command substitution, a backslash or a `#`, so "
+            "what it reaches cannot be read with certainty, and the ramp key is closed to every seat"
+        )
+    return None
 
 
 def names_exactly(r, tool, command):

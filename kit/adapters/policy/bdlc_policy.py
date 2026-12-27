@@ -22,6 +22,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import core as bdlc  # noqa: E402  the reference rules, used read-only
+from core.ramp import ramp_state  # noqa: E402
+from core.rehearse import rehearse_one  # noqa: E402
 
 EFFECT = {
     "allow": "allow",
@@ -60,19 +62,38 @@ def table(folder):
                 if k in act
             }
             req.update(seat=sid, action=act["name"])
-            decision, reasons, _ = bdlc.decide(folder, req)
-            rows.append(
-                {
-                    "seat": sid,
-                    "action": act["name"],
-                    "tool": act.get("tool"),
-                    "category": act["category"],
-                    "level": seat["categories"].get(act["category"], {}).get("level"),
-                    "reach": act["reach"],
-                    "effect": EFFECT.get(decision, "deny"),
-                    "because": reasons,
+            ramp = ramp_state(folder, bdlc.read_record(folder), sid, act["category"])
+            if ramp:
+                # In a ramp the export shows the earlier level's answer, and the new level's beside it, the way
+                # `rehearse` does. Which one a request draws is the gate's alone and is never exported.
+                old, new = (rehearse_one(folder, req, ramp[k]) for k in ("from_level", "to_level"))
+                decision, reasons = old["decision"], old["reasons"]
+                new, new_reasons = new["decision"], new["reasons"]
+            else:
+                decision, reasons, _ = bdlc.decide(folder, req)
+            row = {
+                "seat": sid,
+                "action": act["name"],
+                "tool": act.get("tool"),
+                "category": act["category"],
+                "level": ramp["from_level"]
+                if ramp
+                else seat["categories"].get(act["category"], {}).get("level"),
+                "reach": act["reach"],
+                "effect": EFFECT.get(decision, "deny"),
+                "because": reasons,
+            }
+            if ramp:
+                row["ramp"] = {
+                    "until": ramp["ends_on"],
+                    "fraction": ramp["fraction"],
+                    "new_level": ramp["to_level"],
+                    "effect_at_new_level": EFFECT.get(new, "deny"),
+                    "because_at_new_level": new_reasons,
+                    "note": "the effect above is the earlier level's; the gate draws which requests are judged "
+                    "at the new level, and the draw is not exported",
                 }
-            )
+            rows.append(row)
     return {
         "generated_from": os.path.abspath(folder),
         "head_of_record": (bdlc.read_record(folder) or [{}])[-1].get("hash"),

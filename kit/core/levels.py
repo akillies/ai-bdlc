@@ -74,8 +74,8 @@ def trust(d, seat_id, category):
     mv = seat["model"]["version"]
     ev = gathered(rec, seat_id, category, start, mv)
     counts_stated, decision = stated_decision(d, rec)
-    reviews = ev["tied"] + (ev["stated"] + ev["by_hand"] + ev["imported_reviews"] if counts_stated else [])
-    n = len(reviews)
+    reviews = ev["tied"] + (ev["stated"] + ev["by_hand"] if counts_stated else [])  # this record's own
+    n, outside = len(reviews), (ev["imported_count"] if counts_stated else 0)  # outside: the count only
     accepted = sum(1 for r in reviews if r.get("outcome") in ("approved", "minor_edit"))
     reversals = len(of(tail, "reversal", seat_id, category))
     # The denominator is work a reversal could attach to: reviewed outputs, and actions the seat took alone
@@ -151,8 +151,8 @@ def trust(d, seat_id, category):
     else:
         add(
             "minimum count at this level",
-            n >= pol["min_count"],
-            f"{n} of {pol['min_count']} reviewed items{review_note}",
+            n + outside >= pol["min_count"],
+            f"{n + outside} of {pol['min_count']} reviewed items{review_note}",
         )
         add("acceptance rate", n and acc >= acc_need, f"{acc:.1%}, need {acc_need:.0%}")
         add(
@@ -310,7 +310,7 @@ def trust(d, seat_id, category):
         "trust_score": score,
         "evaluation_freshness": evaluation_lines(d, rec, seat, seat_id, category),
         "waiting_on_time_only": time_only,
-        "reviewed": n,
+        "reviewed": n + outside,
         "evidence": {
             "reviews_tied_to_items": len(ev["tied"]),
             "reviews_stated": len(ev["stated"]),
@@ -324,7 +324,7 @@ def trust(d, seat_id, category):
             if told
             else None,
             **made_by_hand(ev),
-            "imported": imported_summary(ev["imported"]),
+            "imported": imported_summary(ev),
             "stated_counts": counts_stated,
             "stated_decision": decision,
             "rests_on_stated": rests_on_stated,
