@@ -13,7 +13,7 @@ same one, whatever their ids are spelled like, and after every step holds the ki
   4. `promote` is blocked by exactly the checks, in the same words, that `trust` shows as failing.
 
 It runs the kit's functions in this process, since a process for each command would take hours.
-BDLC_GEN_SEED, BDLC_GEN_RUNS and BDLC_GEN_ONLY (one sequence number) choose what is run. A failing sequence
+BDLC_GEN_SEED (one or more), BDLC_GEN_RUNS and BDLC_GEN_ONLY (one sequence number) choose what is run. A failing sequence
 is cut down to its fewest steps and reviews.
 
 Run: python3 -m unittest discover kit/tests
@@ -38,7 +38,7 @@ from test_bdlc import CAT, KIT, OWNER, SEAT  # noqa: E402
 
 sys.path.insert(0, KIT)
 
-SEED = int(os.environ.get("BDLC_GEN_SEED", "20261230"))
+SEEDS = [int(x) for x in os.environ.get("BDLC_GEN_SEED", "20261230 7").split()]
 RUNS = int(os.environ.get("BDLC_GEN_RUNS", "300"))
 ONLY = os.environ.get("BDLC_GEN_ONLY")
 OTHERS = ["ab" * 32, "0123456789abcdef" * 4]
@@ -299,8 +299,8 @@ class Generated(Helpers):
         ]
         return at[-1]["ts"][:10]
 
-    def build(self, n):
-        rng = random.Random(f"{SEED}/{n}")
+    def build(self, seed, n):
+        rng = random.Random(f"{seed}/{n}")
         Outside.count = n * 1000
         level = 0 if rng.random() < 0.12 else 1
         own = [rng.choice(OWN) for _ in range(rng.choice((0, 1, 2, 5, 8, 12)))] if level else []
@@ -344,9 +344,14 @@ class Generated(Helpers):
         return steps
 
     def test_random_sequences(self):
+        for seed in SEEDS:
+            with self.subTest(seed=seed):
+                self.sequences(seed)
+
+    def sequences(self, seed):
         total, bad = [0, 0], []
         for n in [int(ONLY)] if ONLY else range(RUNS):
-            level, own, steps, self.own_ids_used = self.build(n)
+            level, own, steps, self.own_ids_used = self.build(seed, n)
             try:
                 got = self.run_steps(level, own, steps)
                 total = [total[0] + got[0], total[1] + got[1]]
@@ -359,7 +364,7 @@ class Generated(Helpers):
                 )
                 if len(bad) >= 5:
                     break
-        print(f"\nseed {SEED}: {total[1]} imports taken, {total[0]} refused, {len(bad)} failing sequences")
+        print(f"\nseed {seed}: {total[1]} imports taken, {total[0]} refused, {len(bad)} failing sequences")
         self.assertEqual(bad, [], "\n" + "\n".join(bad))
 
 

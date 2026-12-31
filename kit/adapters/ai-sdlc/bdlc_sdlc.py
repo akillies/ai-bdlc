@@ -24,6 +24,7 @@ import io
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import unicodedata
@@ -259,16 +260,42 @@ VERDICTS = {
 BUILT_IN = {w: k for k, words in VERDICTS.items() for w in words}
 
 
+MAX_CHAIN, MAX_MAP = 50_000_000, 1_000_000  # bytes read of a chain and of a map
+
+
+def file_bytes(path, what, limit):
+    """The bytes of a chain or a map, or one sentence saying why it is not read. It is opened without
+    waiting and only an ordinary file is read, since a named pipe would hold the command until somebody
+    wrote to it. Windows has neither constant."""
+    try:
+        fd = os.open(
+            path,
+            os.O_RDONLY
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_NOCTTY", 0)
+            | getattr(os, "O_BINARY", 0),
+        )
+        with os.fdopen(fd, "rb") as f:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                sys.exit(
+                    f"error: the {what} {path} is not an ordinary file. Give a file. Nothing was imported"
+                )
+            raw = f.read(limit + 1)
+    except OSError:
+        sys.exit(f"error: the {what} {path} cannot be read. Check the path. Nothing was imported")
+    if len(raw) > limit:
+        sys.exit(
+            f"error: the {what} {path} is larger than {limit} bytes. Give a shorter one. Nothing was imported"
+        )
+    return raw
+
+
 def verdict_table(path):
     """The built-in table of verdict words with a person's file laid over it, and the hash of that file.
     The file is one JSON object from a word to accepted, minor_edit or rejected."""
     if not path:
         return dict(BUILT_IN), None
-    try:
-        with open(path, "rb") as f:
-            raw = f.read()
-    except OSError:
-        sys.exit(f"error: the map {path} cannot be read. Check the path. Nothing was imported")
+    raw = file_bytes(path, "map", MAX_MAP)
     try:
         given = json.loads(raw.decode("utf-8"), parse_constant=refuse_constant)
     except (ValueError, RecursionError):
@@ -289,17 +316,17 @@ def refuse_constant(name):
     raise ValueError(f"{name} is not a JSON number")
 
 
-def verdict_word(e):
-    """The word an entry states as its verdict, where it is a review: the outcome the chain names in its
-    details, else its decision. None where the entry is not a review."""
+def verdict_word(e, table=BUILT_IN):
+    """The word an entry is read by, where it is a review: the outcome the chain names in its details, else
+    its decision. Where the two disagree and the table reads either as a rejection, it is that one, so an
+    entry that states a rejection anywhere is never read as an acceptance. None where it is not a review."""
     if str(e.get("action", "")).strip().lower() != "review":
         return None
     d = e.get("details")
     inner = (d.get("bdlc") if isinstance(d, dict) else None) or {}
-    for word in (inner.get("outcome") if isinstance(inner, dict) else None, e.get("decision")):
-        if isinstance(word, str) and word.strip():
-            return word.strip().lower()
-    return ""
+    given = (inner.get("outcome") if isinstance(inner, dict) else None, e.get("decision"))
+    words = [w.strip().lower() for w in given if isinstance(w, str) and w.strip()]
+    return next((w for w in words if table.get(w) == "rejected"), words[0] if words else "")
 
 
 def instant(t):
@@ -328,11 +355,7 @@ def day(e):
 
 def read_chain(path):
     """The entries of a chain file, or one plain sentence naming the file and what is wrong with it."""
-    try:
-        with open(path, "rb") as f:
-            raw = f.read()
-    except OSError:
-        sys.exit(f"error: the chain {path} cannot be read. Check the path. Nothing was imported")
+    raw = file_bytes(path, "chain", MAX_CHAIN)
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -515,17 +538,15 @@ def cmd_audit_import(a):
     """Bring a chain of reviewed verdicts kept elsewhere in as outside evidence. One entry is written,
     holding counts and hashes and nothing the chain says in words. A chain proves its entries were not
     altered after they were written. It does not prove who wrote them or that the reviews happened. The
-    checks against counting twice read what the chain states about itself, so a person who rewrites a
-    chain with new ids or times and computes its hashes again can still import it, and nothing here can
-    tell. The import is that person's stated claim, which is why it can only count against the seat: a
-    rejection lowers the acceptance rate and its bound where stated evidence counts, and an acceptance is
-    shown and adds to nothing.
-    Each counted review leaves its digests in the entry, so it is known again in any later chain."""
+    refusals of repeated reviews and of this record's own read what the chain states about itself, so they
+    are no guarantee. What limits an import is that it can only count against the seat: a rejection lowers
+    the acceptance rate and its bound where stated evidence counts, and an acceptance is shown and adds to
+    nothing. Each dated review leaves its digests in the entry, for the check on later chains."""
     sys.path.insert(0, os.path.join(HERE, "..", ".."))
     from core import signing  # noqa: F401  (its check on a named person is registered when it loads)
     from core.base import clean, load, locked, person, seat_path
     from core.evidence import IMPORT_BOUND, IMPORT_REVIEWS
-    from core.record import append, read_record
+    from core.record import append, read_record, verify_chain
 
     d = a.dir
     if not any(os.path.exists(os.path.join(d, f)) for f in ("bdlc.json", "COMPASS.json")):
@@ -554,12 +575,14 @@ def cmd_audit_import(a):
     counts = {"accepted": 0, "minor_edit": 0, "rejected": 0, "unmapped": 0}
     words, by_day, undated, counted = {}, {}, 0, []
     for n, e in enumerate(entries, 1):
-        word = verdict_word(e)
+        word, plain_word = verdict_word(e, table), verdict_word(e)
         if word is None:
             continue
         got = table.get(word, "unmapped")
         counts[got] += 1
-        words[word] = words.get(word, 0) + 1
+        if got != BUILT_IN.get(plain_word, "unmapped"):  # the map changed this verdict, by one of its words
+            by = word if got != BUILT_IN.get(word, "unmapped") else plain_word
+            words[by] = words.get(by, 0) + 1
         if got != "unmapped":
             when = day(e)
             if when:
@@ -577,11 +600,16 @@ def cmd_audit_import(a):
     changes = [
         {"word": clean(w, 60), "built_in": BUILT_IN.get(w, "unmapped"), "mapped": table[w], "count": n}
         for w, n in sorted(words.items())
-        if map_hash and table.get(w, "unmapped") != BUILT_IN.get(w, "unmapped")
     ]
     days = sorted(by_day) or sorted(x for x in map(day, entries) if x)
     hashes = {e["hash"] for e in entries}
     with locked(d):
+        ok, msg = verify_chain(d)
+        if not ok:
+            sys.exit(
+                f"error: the decision record is not intact: {msg}. A person must look at it, with `verify`, before "
+                "evidence is added. Nothing was imported"
+            )
         rec = read_record(d)
         why = foreign_to(entries, rec, a.seat, a.category)
         if why:

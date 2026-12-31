@@ -16,7 +16,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_audit_import import bdlc_sdlc  # noqa: E402
+from test_audit_import import SDLC, bdlc_sdlc  # noqa: E402
 from test_bdlc import CAT, KIT, OWNER, SEAT, SECOND  # noqa: E402
 from test_import_ramp_review import HarnessEnvironment as _Harness  # noqa: E402
 from test_import_ramp_second_review import Level1, check  # noqa: E402
@@ -276,6 +276,73 @@ class AnyFaultCountsNowhere(Rechained):
         self.assertEqual(self.dated(), 2)
 
 
+class CautiousImport(Rechained):
+    def test_a_verdict_whose_two_words_disagree_is_a_rejection(self):
+        self.begin(4)
+        said = lambda i, word, decision: self.one(  # noqa: E731
+            id=f"d{i}", item=i, decision=decision, details={"bdlc": {"outcome": word}}
+        )
+        pairs = (("approved", "denied"), ("rejected", "allowed"), ("hmm", "Denied "), ("approved", "hmm"))
+        self.importing(bdlc_sdlc.chain([said(i, *p) for i, p in enumerate(pairs)]))
+        self.assertEqual(
+            self.record()[-1]["verdicts"], {"accepted": 1, "minor_edit": 0, "rejected": 3, "unmapped": 0}
+        )
+        self.assertEqual(self.trust()["acceptance"], round(4 / 7, 4))
+        # A map that turns the rejecting word is held to its reason, and the change is recorded.
+        table = os.path.join(self.tmp, "map.json")
+        with open(table, "w") as f:
+            json.dump({"denied": "accepted"}, f)
+        chain = bdlc_sdlc.chain([said(9, "approved", "denied")])
+        self.assertIn("--map-reason", self.importing(chain, "--map", table, ok=1).stderr)
+        self.importing(chain, "--map", table, "--map-reason", "their word for it")
+        self.assertEqual(
+            self.record()[-1]["map_changes"],
+            [{"word": "denied", "built_in": "rejected", "mapped": "accepted", "count": 1}],
+        )
+
+    def test_nothing_is_imported_into_a_record_that_does_not_verify(self):
+        self.begin(2)
+        rec = self.record()
+        rec[-1]["type"] = "watch"  # changed, with its hash left as it was
+        path = os.path.join(self.d, "record", "decisions.jsonl")
+        with open(path, "w") as f:
+            f.write("".join(json.dumps(e, sort_keys=True) + "\n" for e in rec))
+        with open(path, "rb") as f:
+            before = f.read()
+        self.assertIn("record is not intact", self.bring(("rejected", 1, "a"), ok=1).stderr)
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), before)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "this system has no named pipes")
+    def test_a_named_pipe_a_folder_or_too_large_a_file_is_refused_at_once(self):
+        self.begin(0)
+        pipe, good = os.path.join(self.tmp, "pipe"), os.path.join(self.tmp, "good.jsonl")
+        os.mkfifo(pipe)
+        with open(good, "w") as f:
+            f.write(json.dumps(bdlc_sdlc.chain([self.one()])[0]) + "\n")
+        env = dict(os.environ, BDLC_TEST="1", BDLC_NOW=self.clock.isoformat())
+        run = [sys.executable, SDLC, "audit-import", self.d, "--seat", SEAT, "--category", CAT, "--by", OWNER]
+        for more, what in ((["--chain", pipe], "chain"), (["--chain", good, "--map", pipe], "map")):
+            p = subprocess.run(run + more, capture_output=True, text=True, env=env, timeout=30)
+            self.assertEqual(p.returncode, 1)
+            self.assertIn(f"the {what} {pipe} is not an ordinary file", p.stderr)
+        with self.assertRaises(SystemExit) as e:
+            bdlc_sdlc.file_bytes(self.tmp, "chain", 10)
+        self.assertIn("Nothing was imported", str(e.exception))
+        with self.assertRaises(SystemExit) as e:
+            bdlc_sdlc.file_bytes(good, "chain", 10)
+        self.assertIn("larger than 10 bytes", str(e.exception))
+
+    def test_an_entry_whose_days_hold_more_than_it_states_is_not_read(self):
+        self.begin(4)
+        self.bring(("rejected", 2, "a"))
+        rec = self.record()
+        rec[-1]["verdicts"]["rejected"] = 1
+        self.rewrite(rec)
+        self.assertIn("more rejected verdicts than it states", self.run_tool("validate", self.d, ok=1).stdout)
+        self.assertEqual((self.trust()["acceptance"], self.dated()), (1.0, 0))
+
+
 class KeyFile(RampBase):
     @unittest.skipUnless(hasattr(os, "mkfifo"), "this system has no named pipes")
     def test_a_named_pipe_as_the_key_holds_nothing_up(self):
@@ -309,6 +376,20 @@ class KeyFile(RampBase):
                 self.assertIsNone(ramp.ramp_key(self.d)[2])
         with mock.patch.dict(os.environ, {"BDLC_RAMP_KEY": self.tmp + "/"}):
             self.assertIsNotNone(ramp.ramp_key(self.d)[2])
+
+    def test_a_file_larger_than_a_key_is_no_key(self):
+        self.init()
+        self.env["BDLC_RAMP_KEY"] = self.keyfile
+        self.run_tool("ramp", self.d, "key", "--by", OWNER, ok=0)
+        with open(self.keyfile) as f:
+            key = f.read()
+        with mock.patch.dict(os.environ, {"BDLC_RAMP_KEY": self.keyfile}):
+            for size, why in ((1024, None), (1025, "larger than 1024 bytes"), (2_000_000, "larger than")):
+                with open(self.keyfile, "w") as f:
+                    f.write(key.ljust(size))
+                got = ramp.ramp_key(self.d)
+                self.assertEqual(got[0] is None, why is not None, size)
+                self.assertIn(why or "", got[2] or "")
 
     def test_a_missing_parent_folder_is_named(self):
         self.init()
@@ -382,6 +463,34 @@ class PromotionWholeOrNotAtAll(RampBase):
         mode = os.stat(self.seatfile).st_mode
         self.assertEqual(self.approve().returncode, 0)
         self.assertEqual((self.level(), os.stat(self.seatfile).st_mode), (1, mode))
+
+    def test_a_promotion_the_seat_file_did_not_take_is_finished_by_running_it_again(self):
+        self.ready()
+        full = mock.patch.object(ramp.os, "replace", side_effect=OSError(errno.ENOSPC, "No space left"))
+        with full:
+            p = self.approve()
+        self.assertNotEqual(p.returncode, 0)
+        again = f"promote {self.d} --seat {SEAT} --category {CAT} --approver NAME"
+        self.assertIn(again, p.stderr)
+        with open(self.seatfile, "rb") as f:
+            self.assertEqual(f.read(), self.before)
+        self.assertEqual([x for x in os.listdir(os.path.dirname(self.seatfile)) if x.startswith(".tmp")], [])
+        held = self.record()
+        self.assertEqual(held[-1]["type"], "promotion")
+        self.assertIn(held[-1]["id"], p.stderr)
+        self.assertEqual(self.gate(reach="internal", stakes=2, summary="a note")[1]["decision"], "deny")
+        n = len(self.record())
+        finish = ("promote", self.d, "--seat", SEAT, "--category", CAT, "--approver")
+        with full:
+            self.assertIn("still cannot be written", self.inproc(*finish, OWNER, ok=1).stderr)
+        self.inproc(*finish, "Nobody Listed", ok=1)
+        self.inproc(*finish, OWNER, ok=1, actor=SEAT)
+        self.assertEqual(self.level(), 0)
+        self.assertIn("already held this promotion", self.inproc(*finish, OWNER, ok=0).stdout)
+        self.assertEqual((self.level(), len(self.record())), (1, n))
+        self.assertNotEqual(self.gate(reach="internal", stakes=2, summary="another")[1]["decision"], "deny")
+        # Once finished, the command is an ordinary promotion again, and its criteria are not met.
+        self.assertIn("criteria are not met", self.inproc(*finish, OWNER, ok=1).stderr)
 
     def test_a_write_that_fails_part_way_leaves_no_part_of_an_entry(self):
         self.ready()

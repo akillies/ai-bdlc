@@ -146,6 +146,9 @@ def import_fault(c):
             return f"its counts by day hold '{str(k)[:20]}', which is not a date with counts by outcome"
         if not all(count_ok(x) for x in v.values()):
             return f"a count on {k} is not a whole number from 0 below {IMPORT_BOUND}"
+    for k in IMPORT_OUTCOMES:
+        if sum(v.get(k, 0) for v in by_day.values()) > verdicts.get(k, 0):
+            return f"its counts by day hold more {k} verdicts than it states in all"
     if "review_digests" in c:  # absent on an entry written before reviews were kept by digest
         if not digests_ok(c["review_digests"]):
             return "its review digests are not a list of digests as `audit-import` writes them"

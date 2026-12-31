@@ -48,7 +48,7 @@ from .gate import week_tokens
 from .learning import waiting
 from .metering import compute
 from .outcomes import outcome_lines, outcome_summary
-from .ramp import ramp_lines, ramp_state, ramp_terms, ramp_watch, record_promotion
+from .ramp import finished_promotion, ramp_lines, ramp_state, ramp_terms, ramp_watch, record_promotion
 from .record import append, by_the_seat, from_elsewhere, level_since, of, read_record, verify_chain
 from .roster import register_flags
 from .signing import unsigned_grant
@@ -403,6 +403,8 @@ def cmd_promote(a):
     doubt = unsigned_grant(rec, {e["id"] for e in rec if e.get("seat") == a.seat})
     if doubt:
         fail("no promotion is decided on this record: " + doubt)
+    if finished_promotion(d, a.seat, a.category, a.approver):
+        return refresh_entry(d, a.seat)
     t = trust(d, a.seat, a.category)
     if not t["eligible"]:
         for c in t["checks"]:

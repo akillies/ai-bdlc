@@ -43,11 +43,11 @@ import shutil
 import stat
 import tempfile
 
-from .base import fail, load, local_date, now, person, policy, save, seat_path, seats, ts
+from .base import fail, load, local_date, locked, now, person, policy, save, seat_path, seats, ts
 from .evidence import level_start
-from .record import append, read_record, request_hash
+from .record import append, read_record, request_hash, verify_chain
 from .signing import unsigned_grant
-from .zones import contained
+from .zones import SAFE_SEAT, contained
 
 RAMP_KEY_ENV = "BDLC_RAMP_KEY"
 RAMP_CAUTIOUS = {"fraction": 0.05, "days": 90}  # how terms the kit cannot read are taken
@@ -76,15 +76,18 @@ def in_folder(path, d):
     return contained(os.path.realpath(path), os.path.realpath(d), fold=True)
 
 
+MAX_KEY_FILE = 1024  # bytes: a key is 64 characters, and a larger file is something else
+
+
 def key_file(path):
-    """The mode and the first bytes of the key file, or None where the path is not an ordinary file. It is
-    opened without waiting, since a named pipe would hold the gate, and the folder's lock with it, until
-    somebody wrote to it. A link is followed, as key stores hand files out by link. Windows has neither
-    constant."""
+    """The mode of the key file and its first bytes, one more than a key file may hold, or None where the
+    path is not an ordinary file. It is opened without waiting, since a named pipe would hold the gate, and
+    the folder's lock with it, until somebody wrote to it. A link is followed, as key stores hand files out
+    by link. Windows has neither constant."""
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0))
     try:
         mode = os.fstat(fd).st_mode
-        return (mode, os.read(fd, 1024)) if stat.S_ISREG(mode) else None
+        return (mode, os.read(fd, MAX_KEY_FILE + 1)) if stat.S_ISREG(mode) else None
     finally:
         os.close(fd)
 
@@ -100,6 +103,12 @@ def ramp_key(d):
         found = key_file(path)
         if found is None:
             return None, None, f"the ramp key named by {RAMP_KEY_ENV} is not an ordinary file"
+        if len(found[1]) > MAX_KEY_FILE:
+            return (
+                None,
+                None,
+                f"the ramp key file is larger than {MAX_KEY_FILE} bytes, so it is not a ramp key",
+            )
         mode, text = found[0], found[1].decode().strip()
     except (OSError, ValueError):  # ValueError: bytes that are not text
         return None, None, f"the ramp key named by {RAMP_KEY_ENV} cannot be read"
@@ -143,7 +152,8 @@ def ramp_terms(d):
 def record_promotion(d, seat_id, seat, **fields):
     """Write the `promotion` entry and the seat file it speaks of, or neither. The new seat file is made
     beside the old one and takes its place only once the entry is in the record, so a record that cannot
-    be written leaves the seat file with its earlier content."""
+    be written leaves the seat file with its earlier content. Where the entry is written and the seat file
+    then cannot be replaced, the record holds the promotion and `promote` run again finishes it."""
     path, new = os.path.realpath(seat_path(d, seat_id)), None
     try:
         try:
@@ -158,11 +168,59 @@ def record_promotion(d, seat_id, seat, **fields):
                 "earlier content and the level has not changed. Approvals already recorded stand. Put the cause "
                 "right and run `promote` again"
             )
-        os.replace(new, path)
+        try:
+            os.replace(new, path)
+        except OSError as err:
+            fail(
+                f"{e['id']} records the promotion, and seats/{seat_id}.json in {d} could not be written "
+                f"({err.strerror or err}), so the gate refuses this seat's requests until it is. Put the cause right, "
+                f"then finish it with `promote {d} --seat {seat_id} --category {fields['category']} --approver NAME`"
+            )
         return e
     finally:
         if new and os.path.exists(new):
             os.remove(new)
+
+
+def finished_promotion(d, seat_id, category, approvers):
+    """Finish a promotion the record holds and the seat file does not show, as when the disk filled between
+    the two. True where there was one. The approvals are in the record, so none is asked for again, and
+    nothing is recorded: the seat file is brought to what the record already says."""
+    if os.environ.get("BDLC_ACTOR", "").startswith("seat:") or not SAFE_SEAT.fullmatch(seat_id):
+        return False  # `promote` refuses both in its own words
+    path = os.path.realpath(seat_path(d, seat_id))
+    if not os.path.exists(path):
+        return False
+    with locked(d):
+        seat, rec = load(path), read_record(d)
+        at, cat = level_start(rec, seat_id, category), seat["categories"].get(category)
+        e = rec[at] if at is not None else None
+        if not cat or not e or e["type"] != "promotion" or cat["level"] != e["to_level"] - 1:
+            return False
+        for x in approvers:
+            person(d, x, "finish a promotion")
+        ok, why = verify_chain(d)
+        if not ok:
+            fail("the record is not intact, so no promotion is finished from it: " + why)
+        cat.update(level=e["to_level"], since=e["ts"], count_from=e["ts"], demoted_at_set_version=None)
+        fd, new = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-")
+        os.close(fd)
+        try:
+            save(new, seat)
+            shutil.copymode(path, new)
+            os.replace(new, path)
+        except OSError as err:
+            fail(
+                f"seats/{seat_id}.json in {d} still cannot be written ({err.strerror or err}). Run this again"
+            )
+        finally:
+            if os.path.exists(new):
+                os.remove(new)
+    print(
+        f"{e['id']}: {seat_id}/{category} is now level {e['to_level']}. The record already held this promotion, and "
+        "the seat file now says so too. No new promotion was made."
+    )
+    return True
 
 
 def _stamped(rec, seat_id, category):
