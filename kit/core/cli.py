@@ -38,7 +38,7 @@ from . import (
     week,
     wiring,
 )
-from .base import fail, locked
+from .base import declared_actor, fail, locked
 from .extend import LAYER_COMMANDS, core
 
 MODULES = (
@@ -105,6 +105,9 @@ def main():
     extend.register(cmd)
     a = ap.parse_args()
     try:
+        declared_actor()  # a value that is no seat is refused before any command reads it as nobody
+        if a.cmd != "init" and extend.too_old(a.dir):
+            fail(extend.too_old(a.dir))
         if a.cmd in ("hud", "desk", "init", "anchor"):
             a.fn(a)
             return
@@ -122,7 +125,7 @@ def main():
                 f"`{a.cmd}` belongs to the module '{owner[a.cmd]}', which this folder does not declare. "
                 f"The person who decides adds it with `modules {a.dir} --declare {owner[a.cmd]} --by NAME`"
             )
-        actor = os.environ.get("BDLC_ACTOR", "")
+        actor = declared_actor()
         if actor.startswith("seat:") and getattr(a, "seat", None) not in (None, actor[5:]):
             fail("a seat speaks for itself only, and this names another seat")
         with locked(a.dir):

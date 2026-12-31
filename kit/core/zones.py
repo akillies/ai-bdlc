@@ -91,18 +91,21 @@ def catalogue_fault(d, seat_id):
     return None
 
 
+def listed_actions(d, seat_id):
+    """The entries of the seat's catalogue, or none where it cannot be read, and the gate refuses its requests."""
+    path = os.path.join(d, "actions", seat_id + ".json")
+    try:
+        found = load(path) if os.path.lexists(path) else {}
+        return [x for x in found.get("actions", []) if isinstance(x, dict)]
+    except (ValueError, AttributeError, OSError, TypeError):
+        return []
+
+
 def listed_action(d, seat_id, name):
     """The entry of the seat's catalogue with this name, as `action_key` compares names, or None. A catalogue
     that cannot be read, or that holds the name more than once, gives none, and the gate refuses its requests."""
-    path = os.path.join(d, "actions", seat_id + ".json")
     key = action_key(name)
-    try:
-        found = load(path) if os.path.lexists(path) else {}
-        listed = [
-            x for x in found.get("actions", []) if isinstance(x, dict) and action_key(x.get("name")) == key
-        ]
-    except (ValueError, AttributeError, OSError, TypeError):
-        return None
+    listed = [x for x in listed_actions(d, seat_id) if action_key(x.get("name")) == key]
     return listed[0] if key is not None and len(listed) == 1 else None
 
 

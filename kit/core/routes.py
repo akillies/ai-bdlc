@@ -14,8 +14,8 @@ import re
 
 from .base import read_json
 from .ramp import RAMP_LINE
-from .record import file_hash, read_record, recorded_levels
-from .zones import listed_action
+from .record import file_hash, read_record, recorded_levels, state_need
+from .zones import listed_action, listed_actions
 
 ACT, HOOK, GATE = "act", "hook", "gate"
 # How `origin` in a gate entry says that a pre-tool hook put the request, as the tool call itself. The field is
@@ -67,6 +67,8 @@ def taken(d, a, said, req, reasons):
     """The fields a gate entry records of the route. `a` is the command as it was run, `said` the request as
     it came and `req` as the gate judged it."""
     route = getattr(a, "route", GATE)
+    if any("select" in x for x in listed_actions(d, req["seat"])):
+        state_need(d, "selectors")
     tool = getattr(a, "tool", None) or (listed_action(d, req["seat"], req.get("action")) or {}).get("tool")
     return {
         "route": route,

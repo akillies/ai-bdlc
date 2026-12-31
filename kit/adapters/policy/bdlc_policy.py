@@ -39,6 +39,8 @@ EFFECT = {
 
 
 def table(folder):
+    if bdlc.too_old(folder):
+        bdlc.fail(bdlc.too_old(folder))
     rows = []
     bnd = bdlc.load(os.path.join(folder, "BOUNDARIES.json"))
     for path in sorted(glob.glob(os.path.join(folder, "actions", "*.json"))):

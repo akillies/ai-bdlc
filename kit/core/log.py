@@ -4,7 +4,20 @@
 import os
 import sys
 
-from .base import DEMOTIONS, SCORE, clean, fail, load, load_seat, person, read_json, seat_path, speaker
+from .base import (
+    DEMOTIONS,
+    SCORE,
+    clean,
+    declared_actor,
+    fail,
+    load,
+    load_seat,
+    person,
+    read_json,
+    runs_as_seat,
+    seat_path,
+    speaker,
+)
 from .demotion import demotable, demote
 from .evidence import COMPARABLE, PRODUCED
 from .learning import propose
@@ -113,13 +126,13 @@ def check_voice(d, a):
         # A run is the seat's own report, made under its actor. Anyone else who records one is a listed
         # person, and the entry says who.
         person(d, a.by, "record a run for a seat. A seat reports its own runs under BDLC_ACTOR=seat:ID")
-    elif a.by or a.what == "note" and os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+    elif a.by or a.what == "note" and runs_as_seat():
         a.by = speaker(d, a.by, f"record a {a.what}")  # a seat's own run or note is never in a person's name
 
 
 def own_report(a):
     """True when the process writing this entry runs as the seat it is about."""
-    return bool(a.seat) and os.environ.get("BDLC_ACTOR", "") == "seat:" + a.seat
+    return bool(a.seat) and declared_actor() == "seat:" + a.seat
 
 
 def note_if_by_hand(item):

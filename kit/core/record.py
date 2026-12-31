@@ -10,8 +10,8 @@ import os
 import secrets
 import tempfile
 
-from .base import AS_OF, KIT, SIGNING, clean, fail, load, locked, now, person, ts
-from .extend import LAYERS
+from .base import AS_OF, KIT, SIGNING, clean, declared_actor, fail, load, locked, now, person, ts
+from .extend import LAYERS, with_need
 from .screen import unwritable
 from .seal import (
     ENVELOPE,
@@ -153,7 +153,7 @@ def actor_mark(fields):
     as some other seat, None when no seat actor is set, which is a person's command or a hand-made
     entry. The mark is a boolean, so an erasure never removes it and no form of the record changes.
     It says what the process stated: a person who sets BDLC_ACTOR by hand is marked as the seat."""
-    actor = os.environ.get("BDLC_ACTOR", "")
+    actor = declared_actor()
     if not actor.startswith("seat:"):
         return None
     return fields.get("seat") == actor[5:]
@@ -229,6 +229,20 @@ def approved_version(d, path, rel, doc):
     return None, False
 
 
+def feature_of(type_, fields):
+    """What an entry holds that an earlier kit would read past, as `extend.NEEDS` names it, or None."""
+    held = {"promotion": ("ramp", "ramp"), "carried_out": ("supersedes", "superseded reports")}
+    field, feature = held.get(type_, ("quoted", "checked quotes"))
+    return feature if fields.get(field) is not None else None
+
+
+def state_need(d, feature):
+    """Have the folder's mark say which kit it needs, before anything that an earlier one misreads is in it."""
+    needed = with_need(d, feature) if feature else None
+    if needed:
+        replaced(os.path.join(d, "bdlc.json"), json.dumps(needed, indent=2) + "\n")
+
+
 def append(d, type_, **fields):
     """Append one entry. Each entry carries the hash of the one before it,
     so an edit or deletion anywhere in the file is detectable (spec §9)."""
@@ -265,6 +279,8 @@ def append_many(d, type_, many):
             lines.append(line)
             rec.append(e)
             out.append(e)
+        for feature in dict.fromkeys(feature_of(type_, fields) for fields in many):
+            state_need(d, feature)
         size = os.fstat(f.fileno()).st_size
         try:
             left = "".join(lines).encode()

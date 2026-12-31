@@ -22,7 +22,7 @@ from .base import (
 )
 from .breaker import limit_faults
 from .evidence import import_faults
-from .extend import MARK_NAMES, core, each, lacking
+from .extend import MARK_NAMES, core, each, lacking, required_kit
 from .gate import reach_of
 from .outcomes import outcome_faults
 from .ranking import WEIGHTS, confirmations, confirmed, known
@@ -74,7 +74,7 @@ def cmd_validate(a):
         print("  " + e)
     if errs:
         print(f"{len(errs)} problem(s)")
-    for note in notices(a.dir):
+    for note in need_line(a.dir) + notices(a.dir):
         print("  notice: " + note)
     if not errs:
         n = waiting_fields(a.dir)
@@ -140,6 +140,12 @@ def notices(d):
     ):  # `validate` reports an unreadable record
         out += outside_notices(d, read_record(d)) + quote_notices(d, read_record(d))
     return out
+
+
+def need_line(d):
+    """For `validate` and `verify`: the least kit version the folder states it needs, or nothing."""
+    version, uses = required_kit(d)
+    return [f"this folder needs kit {version} or later, since it uses {', '.join(uses)}"] if version else []
 
 
 def waiting_fields(d):

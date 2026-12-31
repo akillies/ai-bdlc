@@ -4,7 +4,7 @@ decided by a person (spec §5)."""
 
 import os
 
-from .base import KIT, clean, fail, load, now, people, person, save, seats, speaker
+from .base import KIT, clean, fail, load, now, people, person, runs_as_seat, save, seats, speaker
 from .record import append, append_many
 from .schemas import check
 
@@ -33,7 +33,7 @@ def too_long(k):
 def proposer(d, by):
     """Who may propose a kind: a listed person, or a seat of this business. Anyone else is refused.
     A process that runs as a seat proposes as that seat and as nobody else."""
-    if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+    if runs_as_seat():
         return speaker(d, by, "propose a kind")[5:]
     names = sorted(people(d))
     ids = sorted(s["id"] for s in seats(d))

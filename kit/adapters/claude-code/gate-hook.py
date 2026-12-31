@@ -477,6 +477,10 @@ def main():
             raise Told(
                 "BDLC_SEAT is not set to a seat of this folder. Set it to the seat's id, as in seats/<id>.json."
             )
+        from core.extend import too_old
+
+        if too_old(folder):
+            raise Told(too_old(folder) + ".")
         map_path = os.environ.get("BDLC_HOOK_MAP") or os.path.join(folder, "hook-map.json")
         if not os.path.lexists(map_path):
             raise Told(

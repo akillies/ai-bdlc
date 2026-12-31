@@ -559,6 +559,16 @@ def foreign_to(entries, rec, seat, category):
     return None
 
 
+def usable_folder(d):
+    """Refuse a path that is no business folder, and a folder that needs a later kit than this one."""
+    from core.extend import too_old
+
+    if not any(os.path.exists(os.path.join(d, f)) for f in ("bdlc.json", "COMPASS.json")):
+        sys.exit(f"error: '{d}' is not a business folder. Check the name, or create one with `init`")
+    if too_old(d):
+        sys.exit(f"error: {too_old(d)}. Nothing was imported")
+
+
 def cmd_audit_import(a):
     """Bring a chain of reviewed verdicts kept elsewhere in as outside evidence. One entry is written,
     holding counts and hashes and nothing the chain says in words. A chain proves its entries were not
@@ -573,8 +583,7 @@ def cmd_audit_import(a):
     from core.record import append, read_record, verify_chain
 
     d = a.dir
-    if not any(os.path.exists(os.path.join(d, f)) for f in ("bdlc.json", "COMPASS.json")):
-        sys.exit(f"error: '{d}' is not a business folder. Check the name, or create one with `init`")
+    usable_folder(d)
     raw, entries = read_chain(a.chain)
     if len(entries) >= IMPORT_BOUND:
         sys.exit(

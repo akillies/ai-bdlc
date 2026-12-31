@@ -22,7 +22,8 @@ import subprocess
 import sys
 import tempfile
 
-from .base import SIGNERS, SIGNING, clean, fail, load, people, person, policy, read_json, seats
+from .base import SIGNERS, SIGNING, clean, fail, load, people, person, policy, read_json, runs_as_seat, seats
+from .extend import required_kit
 from .record import append, read_record, record_path, verify_chain
 from .rights import table
 from .seal import ENVELOPE, split
@@ -306,6 +307,9 @@ def cmd_verify(a):
         sys.exit(1)
     ok, msg = verify_chain(a.dir)
     print(msg)
+    version, uses = required_kit(a.dir)
+    if version:
+        print(f"this folder needs kit {version} or later, since it uses {', '.join(uses)}")
     if ok:
         faults = signing_state(rec, None)[3]
         for i, why in faults:
@@ -438,7 +442,7 @@ def cmd_keys(a):
         fail(f"that key is already registered for {who}")
     if root is None:
         decider = load(os.path.join(d, "roles", "role-map.json")).get("decider")
-        if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+        if runs_as_seat():
             fail("a seat may not register a key")
         if a.by != decider or who != a.by:
             fail(

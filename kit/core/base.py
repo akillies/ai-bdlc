@@ -8,6 +8,7 @@ import datetime as dt
 import glob
 import json
 import os
+import re
 import sys
 import unicodedata
 
@@ -20,6 +21,9 @@ KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the kit fol
 
 
 SPEC_VERSION = "0.8"
+# This kit's own version. A folder that has used what an older kit would misread states the least version it needs,
+# and a kit older than that refuses the folder (extend.py).
+KIT_VERSION = "0.8.3"
 
 
 # Suggested figures from the specification. A business overrides them in policy.json.
@@ -463,11 +467,31 @@ SIGNERS = []
 SIGNING = {}
 
 
+def declared_actor():
+    """The seat this process says it runs as, as `seat:<id>`, or an empty text where the variable is not set. The
+    one place BDLC_ACTOR is read. White space, characters that do not show and the letter case of `seat:` do not
+    count, so a seat cannot pass for nobody by the way it is written, and any other value is refused."""
+    given = os.environ.get("BDLC_ACTOR", "")
+    if not given:
+        return ""
+    plain = "".join(c for c in given if c.isprintable() and not c.isspace())
+    if plain[:5].casefold() == "seat:" and re.fullmatch(r"[A-Za-z0-9._-]+", plain[5:]):
+        return "seat:" + plain[5:]
+    fail(
+        f"BDLC_ACTOR is set to '{clean(given, 80)}', which is not a seat. Set it to seat:ID for a seat, or unset it "
+        "for a person's own command"
+    )
+
+
+def runs_as_seat():
+    return bool(declared_actor())
+
+
 def person(d, name, what):
     """A named, listed person. The tool cannot prove who is typing (see the trust
     model above); it can refuse a seat's name and a name nobody listed. Where the folder
     requires signed acts, it also refuses a name whose registered key did not sign."""
-    if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+    if runs_as_seat():
         fail(f"a seat may not {what}")
     if not name or name not in people(d):
         fail(f"only a listed person may {what}. Give --by with a name from the role map")
@@ -479,7 +503,7 @@ def speaker(d, by, what):
     """Who an entry is from that a seat may make as well as a person. A process that runs as a seat speaks as
     that seat and is refused any other name; its entry reads `seat:<id>`. Any other process gives a listed
     person, checked as for every other act of a person."""
-    actor = os.environ.get("BDLC_ACTOR", "")
+    actor = declared_actor()
     if not actor.startswith("seat:"):
         return person(d, by, what)
     if by and by not in (actor, actor[5:]):

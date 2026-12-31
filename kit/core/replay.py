@@ -41,7 +41,18 @@ import tempfile
 import types
 import typing
 
-from .base import AS_OF, clean, fail, load, local_date, read_json, seat_path, ts, wrong_seat_file
+from .base import (
+    AS_OF,
+    clean,
+    fail,
+    load,
+    local_date,
+    read_json,
+    runs_as_seat,
+    seat_path,
+    ts,
+    wrong_seat_file,
+)
 from .binding import act_request, as_first_asked, catalogue
 from .extend import each, lacking
 from .ramp import RAMP_PREFIX, ramp_state
@@ -498,7 +509,7 @@ def chosen(rec, a):
 
 def cmd_replay(a):
     d = os.path.realpath(a.dir)
-    if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+    if runs_as_seat():
         fail("a replay is for the person who approves a change to the rules. A seat may not run it")
     changes = stated_changes(d, a.replace, a.remove)
     ok, why = verify_chain(d)

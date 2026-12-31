@@ -18,6 +18,7 @@ from .base import (
     now,
     people,
     policy,
+    runs_as_seat,
     seat_path,
     signed_by,
     ts,
@@ -430,7 +431,7 @@ def cmd_promote(a):
     cat = seat["categories"][a.category]
     owner = load(os.path.join(d, "evaluations", cat["evaluation_set"] + ".json"))["owner"]
     ppl = people(d)
-    if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+    if runs_as_seat():
         fail("a seat may not promote")
     for x in a.approver:
         if x not in ppl:

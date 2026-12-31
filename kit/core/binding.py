@@ -14,7 +14,7 @@ import sys
 import unicodedata
 from urllib.parse import unquote
 
-from .base import clean, fail, home, load, person, policy, read_json, seat_path
+from .base import clean, declared_actor, fail, home, load, person, policy, read_json, seat_path
 from .gate import HOOKED, cmd_gate, released
 from .outcomes import RECORDED_AS, SAID, follows, reference, reporter, voice
 from .record import append, pending, read_record, same_request
@@ -566,7 +566,7 @@ def cmd_done(a):
         )
         if not g:
             fail("the gate allowed no such call by this seat that is still without a report")
-    actor = os.environ.get("BDLC_ACTOR", "")
+    actor = declared_actor()
     if actor.startswith("seat:") and actor[5:] != g.get("seat"):
         fail("a seat speaks for itself only, and this names another seat's action")
     if a.by:

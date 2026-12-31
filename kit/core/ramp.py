@@ -43,7 +43,21 @@ import shutil
 import stat
 import tempfile
 
-from .base import fail, load, load_seat, local_date, locked, now, person, policy, save, seat_path, seats, ts
+from .base import (
+    fail,
+    load,
+    load_seat,
+    local_date,
+    locked,
+    now,
+    person,
+    policy,
+    runs_as_seat,
+    save,
+    seat_path,
+    seats,
+    ts,
+)
 from .breaker import paused_reason
 from .evidence import level_start
 from .record import append, read_record, request_hash, stopped_seats, verify_chain
@@ -214,7 +228,7 @@ def finished_promotion(d, seat_id, category, approvers):
     """Finish a promotion the record holds and the seat file does not show, as when the disk filled between
     the two. True where there was one. The approvals are in the record, so none is asked for again, and
     nothing is recorded: the seat file is brought to what the record already says."""
-    if os.environ.get("BDLC_ACTOR", "").startswith("seat:") or not SAFE_SEAT.fullmatch(seat_id):
+    if runs_as_seat() or not SAFE_SEAT.fullmatch(seat_id):
         return False  # `promote` refuses both in its own words
     path = os.path.realpath(seat_path(d, seat_id))
     if not os.path.exists(path):

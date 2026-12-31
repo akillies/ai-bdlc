@@ -17,6 +17,7 @@ from .base import (
     people,
     person,
     reopened,
+    runs_as_seat,
     save,
     seat_path,
     seats,
@@ -273,7 +274,7 @@ def add_person(d, a, rm, path, names):
         person(d, a.by, "add a person")
         if rm.get("decider") and a.by != rm["decider"]:
             fail(f"people are added by {rm['decider']}, who decides for this business")
-    elif os.environ.get("BDLC_ACTOR", "").startswith("seat:"):  # the first person, whom nobody can vouch for
+    elif runs_as_seat():  # the first person, whom nobody can vouch for
         fail("a seat may not add a person")
     if re.search(r"[\x00-\x1f\x7f]", a.name) or not a.name.strip() or len(a.name) > 80:
         fail("a person's name is one line of up to 80 characters")

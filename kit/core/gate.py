@@ -12,6 +12,7 @@ from .base import (
     FORBIDDEN_KINDS,
     RANK,
     clean,
+    declared_actor,
     fail,
     has_control,
     load,
@@ -229,7 +230,7 @@ def admit(d, req, as_if_stopped=(), as_if_level=None):
             ["the seat's file cannot be read (a link to nothing). A person corrects it"],
             None,
         ), None
-    actor = os.environ.get("BDLC_ACTOR", "")
+    actor = declared_actor()
     if actor.startswith("seat:") and actor[5:] != req["seat"]:
         # A seat speaks for itself only: it cannot spend, stop or discredit another seat by naming it.
         return (

@@ -4,9 +4,10 @@
 import glob
 import json
 import os
+import re
 import sys
 
-from .base import KIT, load
+from .base import KIT, KIT_VERSION, clean, load
 
 
 def load_layers():
@@ -44,6 +45,7 @@ KIND = "BusinessFolder"
 # `profile` and `unit` are reserved: a later version reads them, and this one keeps them as written.
 MARK_NAMES = (
     "apiVersion", "kind", "specification", "created", "migrated", "modules", "stage", "profile", "unit", "ext",
+    "requires_kit",
 )  # fmt: skip
 
 
@@ -84,6 +86,52 @@ def lacking(d):
         elif version and have[name] and str(version).split(".")[0] != have[name].split(".")[0]:
             out.append(f"{name} {version} (this kit has {name} {have[name]})")
     return out
+
+
+# What a folder may hold that an earlier kit would read past or read wrongly, and the version that reads it.
+NEEDS = {"ramp": "0.8.3", "selectors": "0.8.3", "superseded reports": "0.8.3", "checked quotes": "0.8.3"}
+
+
+def as_version(text):
+    """A version as numbers that compare, or None for text that is not one."""
+    parts = text.split(".") if isinstance(text, str) else []
+    return tuple(map(int, parts)) if parts and all(re.fullmatch("[0-9]{1,6}", x) for x in parts) else None
+
+
+def required_kit(d):
+    """The least kit version the folder states it needs and what for, as (version, [features]), or (None, [])."""
+    stated = mark(d).get("requires_kit")
+    if stated is None:
+        return None, []
+    fits = (
+        isinstance(stated, dict) and as_version(stated.get("version")) and isinstance(stated.get("for"), list)
+    )
+    return (stated["version"], [str(x) for x in stated["for"]]) if fits else ("in a form it cannot read", [])
+
+
+def too_old(d):
+    """Why this kit may not be used on the folder, or None: the folder has used what a later kit brought."""
+    version, uses = required_kit(d)
+    needed = as_version(version)
+    if version is None or needed and needed <= as_version(KIT_VERSION):
+        return None
+    return (
+        f"this folder needs kit {clean(version, 40)}"
+        + (" or later" if needed else "")
+        + f", and this kit is "
+        f"{KIT_VERSION}. "
+        + (f"It uses {clean(', '.join(uses), 200)}, which this kit would misread. " if uses else "")
+        + "Nothing is read or written. Update the kit"
+    )
+
+
+def with_need(d, feature):
+    """The folder's mark once `feature` is used in it, or None where the mark says so already, or there is none."""
+    m, (version, uses) = mark(d), required_kit(d)
+    if not m or feature in uses:
+        return None
+    least = max([NEEDS[feature], *([version] if as_version(version) else [])], key=as_version)
+    return dict(m, requires_kit={"version": least, "for": sorted([*uses, feature])})
 
 
 def applied(d):

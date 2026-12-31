@@ -19,7 +19,7 @@ import subprocess
 import sys
 import urllib.parse
 
-from .base import DEMOTIONS, KIT, fail, people, read_json
+from .base import DEMOTIONS, KIT, fail, people, read_json, runs_as_seat
 from .deskfields import DeskRefusal, desk_checked, desk_fields
 from .deskstate import desk_detail, desk_state, is_folder
 from .desktools import (
@@ -606,7 +606,7 @@ def desk_server(d, me, port, token):
 def cmd_desk(a):
     """Serve the desk on this machine, for one named person. The folder may not exist yet: the desk then
     opens at Setup, and that person becomes the owner."""
-    if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+    if runs_as_seat():
         fail("a seat may not open the desk")
     d, me = os.path.abspath(a.dir), (a.person or "").strip()
     if not me or len(me) > 80 or not me.isprintable():
