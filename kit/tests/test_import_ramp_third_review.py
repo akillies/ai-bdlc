@@ -53,13 +53,13 @@ class NoImportUndoesAnother(Level1):
         blocked = self.trust()
         self.bring(("approved", 400, "yes"))
         after = self.trust()
-        self.assertEqual(after["reviewed"], 430)
+        self.assertEqual(after["reviewed"], 30)
         for t in (blocked, after):
             self.assertEqual((t["acceptance"], t["wilson_lower"]), (0.6, round(wilson(30, 50), 4)))
             self.assertFalse(check(t, "acceptance rate")["ok"])
             self.assertFalse(check(t, "confidence bound")["ok"])
 
-    def test_no_import_raises_either_rate(self):
+    def test_no_import_raises_the_count_or_either_rate(self):
         for own, good in ((0, 0), (1, 1), (5, 3), (30, 30), (40, 0)):
             reviews = [{"outcome": "approved" if i < good else "rewritten"} for i in range(own)]
             last = (2.0, 2.0)
@@ -70,7 +70,7 @@ class NoImportUndoesAnother(Level1):
                     now = (round(q["rate"], 12), round(q["bound"], 12))
                     self.assertLessEqual(now[0], last[0])
                     self.assertLessEqual(now[1], last[1])
-                    self.assertEqual(q["count"], own + 2 * accepted)
+                    self.assertEqual(q["count"], own)
                 last = now
 
     def test_the_kits_own_outcomes_are_classed_as_own_reviews_are(self):
@@ -80,7 +80,7 @@ class NoImportUndoesAnother(Level1):
         self.assertEqual(
             self.record()[-1]["verdicts"], {"accepted": 0, "minor_edit": 1, "rejected": 4, "unmapped": 0}
         )
-        self.assertEqual((self.trust()["reviewed"], self.trust()["acceptance"]), (5, 0.5))
+        self.assertEqual((self.trust()["reviewed"], self.trust()["acceptance"]), (4, 0.5))
 
 
 class LeftOutVerdicts(Rechained):
@@ -109,7 +109,7 @@ class LeftOutVerdicts(Rechained):
         self.assertIn(
             "Left out of every figure: 3 imported verdict(s) in a word no table maps and 2 with", out
         )
-        self.assertEqual(self.trust()["reviewed"], 3)
+        self.assertEqual(self.dated(), 1)
 
 
 class OneReviewInManyChains(Rechained):
@@ -124,7 +124,7 @@ class OneReviewInManyChains(Rechained):
         self.importing(self.behind(0, same))
         first = self.record()[-1]
         self.assertNotIn("ext-s-0", json.dumps(first))
-        self.assertEqual(self.trust()["reviewed"], 21)
+        self.assertEqual((self.trust()["reviewed"], self.dated()), (16, 5))
         new = self.reviews_of("approved", 1, "new")
         p = self.importing(self.behind(1, new + same), ok=1)
         self.assertIn(f"review entry 3 was already imported as part of {first['id']}", p.stderr)
@@ -137,7 +137,7 @@ class OneReviewInManyChains(Rechained):
             self.assertIn(
                 "already imported as part of", self.importing(self.behind(2, [changed]), ok=1).stderr
             )
-        self.assertEqual(self.trust()["reviewed"], 21)
+        self.assertEqual((self.trust()["reviewed"], self.dated()), (16, 5))
 
     def test_the_digests_are_not_erased_and_still_refuse(self):
         self.begin(0)
@@ -147,19 +147,19 @@ class OneReviewInManyChains(Rechained):
         erase = ("erase", self.d, "--entry", e["id"], "--by", OWNER, "--why", "x")
         self.assertIn("cannot be erased", self.run_tool(*erase, "--field", "review_digests", ok=1).stderr)
         self.run_tool(*erase, ok=0)
-        self.assertEqual(self.trust()["reviewed"], 3)
+        self.assertEqual(self.dated(), 3)
         self.assertNotIn("evidence_imported", self.run_tool("validate", self.d).stdout)
         self.assertIn("already imported", self.importing(self.behind(1, same), ok=1).stderr)
         self.run_tool("verify", self.d, ok=0)
 
-    def test_an_entry_without_digests_still_counts_and_the_import_says_it_was_not_checked(self):
+    def test_an_entry_without_digests_is_still_read_and_the_import_says_it_was_not_checked(self):
         self.begin(0)
         self.bring(("approved", 2, "old"))
         rec = self.record()
         rec[-1].pop("review_digests")
         rec[-1]["salts"].pop("review_digests")
         self.rewrite(rec)
-        self.assertEqual(self.trust()["reviewed"], 2)
+        self.assertEqual(self.dated(), 2)
         p = self.bring(("approved", 2, "new"))
         self.assertIn(f"{rec[-1]['id']} came in before imports kept a digest", p.stdout)
         self.assertIn("could not be checked", p.stdout)
@@ -188,6 +188,7 @@ class OneIdHoweverSpelled(Rechained):
             "outer and inner": (self.one(id="r9", note="a"), inside),
             "an id on one only": (self.one(id="r1"), bare),
             "two ids for one content": (self.one(id="r1"), self.one(id="r2")),
+            "two forms of one action": (dict(bare, action="Review "), self.one(id="r1")),
             "two forms of one time": (
                 dict(bare, timestamp="2027-01-20T10:00:00Z"),
                 dict(bare, timestamp="2027-01-20T12:00:00.400+02:00"),
@@ -226,16 +227,16 @@ class ReviewsOfAnotherFolder(Rechained):
         for mark in (here, here.upper() + " "):
             p = self.importing(bdlc_sdlc.chain([self.marked(own, mark)]), ok=1)
             self.assertIn("exported from this business folder", p.stderr)
-        self.assertEqual(self.trust()["reviewed"], 1)
+        self.assertEqual(self.dated(), 0)
         other = self.marked(own, "ab" * 32)
         self.importing(bdlc_sdlc.chain([other]))
-        self.assertEqual(self.trust()["reviewed"], 2)
+        self.assertEqual(self.dated(), 1)
         first = self.record()[-1]["id"]
         self.assertIn("already imported as", self.importing(bdlc_sdlc.chain([other]), ok=1).stderr)
         lead = self.one(id="lead", action="note")
         p = self.importing(bdlc_sdlc.chain([lead, other]), ok=1)  # known by its digest, not by its chain
         self.assertIn(f"review entry 2 was already imported as part of {first}", p.stderr)
-        self.assertEqual(self.trust()["reviewed"], 2)
+        self.assertEqual(self.dated(), 1)
 
 
 class AnyFaultCountsNowhere(Rechained):
@@ -268,11 +269,11 @@ class AnyFaultCountsNowhere(Rechained):
                 self.assertIn(f"{rec[-1]['id']} (evidence_imported) is not read", p.stdout)
                 self.assertNotEqual(p.returncode, 0)
                 t = self.trust()
-                self.assertEqual(t["reviewed"], 1)
+                self.assertEqual((t["reviewed"], t["evidence"]["imported"]["dated_in_this_level"]), (1, 0))
                 self.assertEqual(t["evidence"]["imported"]["set_aside"], [rec[-1]["id"]])
         self.rewrite(good)
         self.assertNotIn("evidence_imported", self.run_tool("validate", self.d).stdout)
-        self.assertEqual(self.trust()["reviewed"], 3)
+        self.assertEqual(self.dated(), 2)
 
 
 class KeyFile(RampBase):

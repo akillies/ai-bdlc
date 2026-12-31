@@ -8,7 +8,7 @@ How the kit plugs into agent harnesses and hosted deployments. The rule is the s
 |---|---|
 | [mcp/](mcp) | Client configurations for a seat and for a person |
 | [claude-code/](claude-code) | A pre-tool hook that asks the gate before any tool call |
-| [ai-sdlc/](ai-sdlc/README.md) | Work items to AI-SDLC backlog tasks and back; the record as an AI-SDLC audit chain, and a verified outside chain of reviews as outside evidence |
+| [ai-sdlc/](ai-sdlc/README.md) | Work items to AI-SDLC backlog tasks and back; the record as an AI-SDLC audit chain, and a verified outside chain of reviews as outside evidence, which can only count against a seat |
 | [auto-ontology/](auto-ontology/README.md) | Business terms drafted by NVIDIA Auto Ontology, as proposed kinds for a person to approve, and a report of what has since changed at the source |
 | [notify/](notify/README.md) | A short message to each person with work waiting, handed to a file or to a program the business names, with a pointer back to the brief; it approves nothing |
 | [policy/](policy/README.md) | The folder's rules as a decision table for any policy engine, and as illustrative Cedar |

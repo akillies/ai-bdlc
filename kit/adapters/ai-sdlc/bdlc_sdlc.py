@@ -407,6 +407,7 @@ def said(e):
     """What a review entry says, its ids and its place in the chain aside and its time read to the second."""
     body = {k: v for k, v in e.items() if k not in ("id", "hash", "previousHash")}
     body["timestamp"] = second(e) or e.get("timestamp")
+    body["action"] = str(e.get("action", "")).strip().lower()  # as `verdict_word` reads it
     if isinstance(e.get("details"), dict):
         own = {k: v for k, v in inner(e).items() if k != "id"}
         rest = {k: v for k, v in e["details"].items() if k != "bdlc" or not inner(e)}
@@ -516,8 +517,9 @@ def cmd_audit_import(a):
     altered after they were written. It does not prove who wrote them or that the reviews happened. The
     checks against counting twice read what the chain states about itself, so a person who rewrites a
     chain with new ids or times and computes its hashes again can still import it, and nothing here can
-    tell. The import is that person's stated claim, which is why it counts only where stated evidence does,
-    helps toward the minimum count only, and can lower the acceptance rate and its bound but not raise them.
+    tell. The import is that person's stated claim, which is why it can only count against the seat: a
+    rejection lowers the acceptance rate and its bound where stated evidence counts, and an acceptance is
+    shown and adds to nothing.
     Each counted review leaves its digests in the entry, so it is known again in any later chain."""
     sys.path.insert(0, os.path.join(HERE, "..", ".."))
     from core import signing  # noqa: F401  (its check on a named person is registered when it loads)
@@ -541,7 +543,7 @@ def cmd_audit_import(a):
         was = "a rejection in" if raised[0] in BUILT_IN else "which is not in"
         sys.exit(
             f"error: the map reads '{shown(raised[0])}', {was} the built-in table, as {table[raised[0]]}. Give the "
-            "reason with --map-reason (or --override-rejected, the same option), which is recorded, or correct "
+            "reason with --map-reason, which is recorded, or correct "
             "the map. Nothing was imported"
         )
     if not re.fullmatch(r"[A-Za-z0-9._-]+", a.seat) or not os.path.exists(seat_path(d, a.seat)):
@@ -627,9 +629,9 @@ def cmd_audit_import(a):
         f"{counts['unmapped']} unmapped)"
         + (f", {undated} with no date, which count nowhere" if undated else "")
         + (f". A map changed the reading of {sum(x['count'] for x in changes)} verdict(s)" if changes else "")
-        + ". This is outside evidence: it counts only where stated evidence does, and only for verdicts dated "
-        "after the seat's current level began. Accepted and minor edit verdicts help toward the minimum count "
-        "only, and rejected ones can only lower the acceptance rate and its confidence bound"
+        + ". This is outside evidence, and it can only count against the seat. Accepted and minor edit verdicts "
+        "are shown in `trust` and add to no promotion criterion. Rejected ones dated after the seat's current "
+        "level began lower the acceptance rate and its confidence bound, where stated evidence counts"
         + (
             f". {', '.join(unmarked)} came in before imports kept a digest of each review, so whether this chain "
             "repeats a review of theirs could not be checked"
@@ -1032,7 +1034,6 @@ def main():
     )
     p.add_argument(
         "--map-reason",
-        "--override-rejected",
         metavar="REASON",
         help="why the map reads as accepted or minor edit a word the built-in table does not; recorded",
     )

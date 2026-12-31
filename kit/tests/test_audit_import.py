@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """A verified outside audit chain of reviewed verdicts comes in as one record entry of counts and hashes.
-It is outside evidence: shown by `trust`, and counted toward promotion only where stated evidence is, by
-the decider's recorded choice. A chain proves its entries were not altered, not who wrote them.
+It is outside evidence: shown by `trust`, and able only to count against the seat, by its rejections, where
+the decider's recorded choice lets stated evidence count. A chain proves its entries were not altered, not who wrote them.
 
 Run: python3 -m unittest discover kit/tests
 """
@@ -159,26 +159,30 @@ class Import(Helpers):
         self.assertIn("imported by " + OWNER, shown)
         self.assertIn("Shown and not counted", shown)
 
-    def test_with_stated_evidence_on_by_the_decider_it_counts_and_a_promotion_says_so(self):
+    def test_with_stated_evidence_on_by_the_decider_only_a_rejection_counts_and_nothing_rests_on_it(self):
         self.to_junior()
-        before = self.trust()["reviewed"]
+        self.evidence(4)
         self.tick(days=1)  # verdicts dated after the level began, as only those count
+        before = self.trust()
         when = self.clock.isoformat() + "Z"
-        self.importing(bdlc_sdlc.chain([review("approved", i, stamp=when) for i in range(30)]))
-        self.assertEqual(self.trust()["reviewed"], before)
+        words = ["approved"] * 30 + ["rejected"]
+        self.importing(bdlc_sdlc.chain([review(w, i, stamp=when) for i, w in enumerate(words)]))
+        self.assertEqual(self.trust()["checks"], before["checks"])
         with open(os.path.join(self.d, "policy.json")) as f:
             pol = json.load(f)
         with open(os.path.join(self.d, "policy.json"), "w") as f:
             json.dump(dict(pol, stated_evidence_counts=True), f)  # typed into the file: no decision yet
-        self.assertEqual(self.trust()["reviewed"], before)
+        self.assertEqual(self.trust()["checks"], before["checks"])
         decision = self.stated_on()
         t = self.trust()
-        self.assertEqual(t["reviewed"], before + 30)
-        self.assertTrue(t["evidence"]["rests_on_stated"])
-        self.assertIn("Counted here by the decision " + decision, self.inproc(
-            "trust", self.d, "--seat", SEAT, "--category", CAT).stdout)  # fmt: skip
+        self.assertEqual((t["reviewed"], t["acceptance"]), (before["reviewed"], 0.8))
+        self.assertFalse(t["evidence"]["rests_on_stated"])
+        shown = self.inproc("trust", self.d, "--seat", SEAT, "--category", CAT).stdout
+        self.assertIn("The 30 accepted and minor edit verdicts are shown and not counted", shown)
+        self.assertIn("The 1 rejected are counted by the decision " + decision, shown)
+        self.assertNotIn("This result rests on stated evidence", shown)
         self.inproc("set", self.d, "stated_evidence", "--value", "off", "--by", SECOND, ok=0)
-        self.assertEqual(self.trust()["reviewed"], before)
+        self.assertEqual(self.trust()["checks"], before["checks"])
 
     def ready(self):
         """A Level 0 seat with a shadow run, documents and an evaluation done, and a chain imported."""

@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a review of the ramp after promotion and of `audit-import` found, each held in place: imported
-verdicts are counted once, dated by the chain, toward the minimum count only, and a map of verdict words
-leaves a trace; the ramp key is closed to the seat, refused when other accounts can read it, and what the
+verdicts are dated by the chain and an acceptance adds to nothing, and a map of verdict words leaves a trace; the ramp key is closed to the seat, refused when other accounts can read it, and what the
 gate itself saw is shown; malformed chains get one plain sentence.
 
 Run: python3 -m unittest discover kit/tests
@@ -66,7 +65,7 @@ class ImportedCountedOnce(Helpers):
         mine = review("approved", 3, resource="seat/" + SEAT, details={"bdlc": {"category": CAT}})
         self.importing(bdlc_sdlc.chain([mine]))
 
-    def test_imported_verdicts_raise_the_count_and_no_rate(self):
+    def test_imported_acceptances_raise_neither_the_count_nor_any_rate(self):
         self.to_junior()
         self.evidence(3)
         self.inproc("log", self.d, "reversal", "--seat", SEAT, "--category", CAT, "--by", OWNER,
@@ -77,14 +76,14 @@ class ImportedCountedOnce(Helpers):
         when = self.clock.isoformat() + "Z"
         self.importing(bdlc_sdlc.chain([review("approved", i, stamp=when) for i in range(30)]))
         after = self.trust()
-        self.assertEqual(after["reviewed"], before["reviewed"] + 30)
-        self.assertIn(f"{before['reviewed'] + 30} of", minimum(after)["detail"])
+        self.assertEqual(after["evidence"]["imported"]["dated_in_this_level"], 30)
+        self.assertEqual((after["reviewed"], minimum(after)), (before["reviewed"], minimum(before)))
         for rate in ("acceptance", "wilson_lower", "reversal_rate"):
             self.assertEqual(after[rate], before[rate], rate)
         rounds = [c for c in after["checks"] if c["check"] == "review rounds"]
         self.assertEqual(rounds, [c for c in before["checks"] if c["check"] == "review rounds"])
         shown = self.inproc("trust", self.d, "--seat", SEAT, "--category", CAT, ok=0).stdout
-        self.assertIn("toward the minimum count only", shown)
+        self.assertIn("The 30 accepted and minor edit verdicts are shown and not counted", shown)
 
 
 class DatedByTheChain(Helpers):
@@ -104,7 +103,7 @@ class DatedByTheChain(Helpers):
         self.assertEqual(e["undated"], 1)
         t = self.trust()
         self.assertEqual(t["evidence"]["imported"]["dated_in_this_level"], 1)
-        self.assertEqual(t["reviewed"], 1)
+        self.assertEqual(t["reviewed"], 0)
         days_after = next(c for c in t["checks"] if c["check"] == "minimum time at level")
         self.assertEqual(days_after["ok"], days_before["ok"])  # time at level is the record's alone
 
@@ -117,8 +116,8 @@ class MapLeavesATrace(Helpers):
             json.dump({"rejected": "accepted"}, f)
         chain = bdlc_sdlc.chain([review("rejected", 1), review("rejected", 2)])
         p = self.importing(chain, "--map", table, ok=1)
-        self.assertIn("--override-rejected", p.stderr)
-        self.importing(chain, "--map", table, "--override-rejected", "their scale calls a pass rejected")
+        self.assertIn("--map-reason", p.stderr)
+        self.importing(chain, "--map", table, "--map-reason", "their scale calls a pass rejected")
         e = self.record()[-1]
         with open(table, "rb") as f:
             import hashlib

@@ -204,21 +204,19 @@ def imported_evidence(rec, tail, seat_id, category, began):
 def review_figures(reviews, ev, counts_stated):
     """The minimum count, the acceptance rate and the confidence bound a promotion is checked against,
     each rate with what to say where imported verdicts lowered it. Imported verdicts were not witnessed by
-    this record and tie to no item in it, so where stated evidence counts they can only hold a seat back
-    on quality: each rate is this record's own accepted reviews over its own reviews and the imported
-    rejections. An imported acceptance enters neither rate, so an import lowers a rate or leaves it as it
-    was, and no later import undoes an earlier one. Only an accepted or minor edit verdict adds to the
-    count, so a rejection never helps. A minor edit is an acceptance here as it is among this record's own
-    reviews, and any other outcome is not."""
+    this record and tie to no item in it, so where stated evidence counts they can only count against a
+    seat. The count is this record's own reviews. Each rate is its own accepted reviews over its own reviews
+    and the imported rejections. An imported acceptance or minor edit adds to nothing, so an import lowers a
+    rate or leaves it as it was, no later import undoes an earlier one, and a review imported twice, in any
+    spelling, can only hurt the seat. A minor edit among this record's own reviews is an acceptance, and any
+    other outcome is not."""
     n, accepted = len(reviews), sum(1 for r in reviews if r.get("outcome") in ("approved", "minor_edit"))
-    got = ev["imported_counted"] if counts_stated else dict.fromkeys(IMPORT_OUTCOMES, 0)
-    bad = got["rejected"]
+    bad = ev["imported_counted"]["rejected"] if counts_stated else 0  # none at Level 0, by the caller
     own_rate, own_bound = accepted / n if n else 0.0, wilson(accepted, n)
     rate, bound = accepted / (n + bad) if n else 0.0, wilson(accepted, n + bad)
     told = f". Lowered by {bad} imported rejection(s): this record's own reviews give "
     return {
-        "count": n + got["accepted"] + got["minor_edit"],
-        "imported": sum(got.values()),  # none at Level 0, where the caller counts no import
+        "count": n,
         "rate": rate,
         "bound": bound,
         "rate_note": told + f"{own_rate:.1%}" if rate < own_rate else "",
@@ -260,10 +258,10 @@ def imported_line(summary, counts, decision, level):
         f"{summary['dated_in_this_level']} of them are dated after this level began ({dated['accepted']} "
         f"accepted, {dated['minor_edit']} minor edit, {dated['rejected']} rejected). "
         + (
-            f"Counted here by the decision {decision}, as stated evidence is. Accepted and minor edit "
-            "verdicts help toward the minimum count only. Rejected verdicts enter the acceptance rate and its "
-            "confidence bound, which they can only lower. The reversal rate and the review rounds are from "
-            "this record's own reviews."
+            f"The {dated['accepted'] + dated['minor_edit']} accepted and minor edit verdicts are shown and not "
+            "counted, since this record witnessed none of them and a promotion rests on its own reviews. The "
+            f"{dated['rejected']} rejected are counted by the decision {decision}, in the acceptance rate and "
+            "its confidence bound, which they can only lower."
             if counts and level
             else "Shown and not counted."
             + (" At Level 0 a promotion rests on the shadow run and no check reads them." if counts else "")

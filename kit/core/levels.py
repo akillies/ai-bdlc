@@ -77,7 +77,7 @@ def trust(d, seat_id, category):
     counts_stated, decision = stated_decision(d, rec)
     reviews = ev["tied"] + (ev["stated"] + ev["by_hand"] if counts_stated else [])  # this record's own
     n = len(reviews)
-    q = review_figures(reviews, ev, counts_stated and level > 0)  # imports lower a rate in q, never raise it
+    q = review_figures(reviews, ev, counts_stated and level > 0)  # an import can only lower a rate in q
     reversals = len(of(tail, "reversal", seat_id, category))
     # The denominator is work a reversal could attach to: reviewed outputs, and actions the seat took alone
     # that reached outside the business. Internal requests the seat can make at will do not count, or it
@@ -124,9 +124,8 @@ def trust(d, seat_id, category):
         sh_ok += told["agreement"] * told["n"]
         sh_n += told["n"]
     sh_agreement = sh_ok / sh_n if sh_n else None
-    rests_on_stated = counts_stated and bool(
-        ev["stated"] or told or ev["by_hand"] or ev["hand_compared"] or q["imported"]
-    )
+    # Imports are not among these: they can only count against the seat, so no promotion rests on one.
+    rests_on_stated = counts_stated and bool(ev["stated"] or told or ev["by_hand"] or ev["hand_compared"])
     review_note, shadow_note = uncounted(ev, counts_stated, seat_id)
     incidents = of(tail, "incident", seat_id, None)
     cm = cat.get("counter_measure")

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a second review of `audit-import` and of the ramp after promotion found, each held in place: an
-imported verdict never makes a promotion easier on quality, one review counts once, a fault in the ramp
+imported verdict never makes a promotion easier, one review counts once, a fault in the ramp
 key writes nothing, and what the hook refuses about the key is what the documents say it refuses.
 
 Run: python3 -m unittest discover kit/tests
@@ -37,6 +37,10 @@ class Level1(Helpers):
         self.stated_on()
         self.tick(days=1)
 
+    def dated(self):
+        """How many imported verdicts `trust` read and dated in this level, whether or not they count."""
+        return self.trust()["evidence"]["imported"]["dated_in_this_level"]
+
     def reviews_of(self, word, n, tag):
         when = self.clock.isoformat() + "Z"
         return [review(word, f"{tag}-{i}", stamp=when) for i in range(n)]
@@ -66,16 +70,17 @@ class NeverEasier(Level1):
         )
         self.assertIn(f"own reviews give {before['wilson_lower']:.2f}", bound["detail"])
         self.assertEqual(after["reversal_rate"], before["reversal_rate"])
-        self.assertTrue(after["evidence"]["rests_on_stated"])
+        self.assertFalse(after["evidence"]["rests_on_stated"])  # nothing rests on what only lowers it
 
-    def test_imported_acceptances_add_to_the_count_and_never_raise_a_rate(self):
+    def test_imported_acceptances_add_to_nothing(self):
         self.begin(3)
         self.evidence(1, "rejected")
-        before = self.trust()
         self.tick(days=1)
+        before = self.trust()
         self.bring(("approved", 20, "yes"), ("minor_edit", 6, "edit"), ("looks odd", 4, "unmapped"))
         after = self.trust()
-        self.assertEqual(after["reviewed"], before["reviewed"] + 26)
+        self.assertEqual(self.dated(), 26)
+        self.assertEqual(after["checks"], before["checks"])
         for rate in ("acceptance", "wilson_lower", "reversal_rate"):
             self.assertEqual(after[rate], before[rate], rate)
         self.assertNotIn("Lowered", check(after, "acceptance rate")["detail"])
@@ -88,20 +93,26 @@ class NeverEasier(Level1):
         after = self.trust()  # two of three here, and the one imported rejection beside them
         self.assertEqual((after["acceptance"], after["wilson_lower"]), (0.5, round(wilson(2, 4), 4)))
 
-    def test_imports_alone_give_no_acceptance(self):
+    def test_imports_alone_meet_no_criterion(self):
         self.begin(0)
         self.bring(("approved", 40, "yes"))
         t = self.trust()
-        self.assertTrue(check(t, "minimum count at this level")["ok"])
+        self.assertIn("0 of 30", check(t, "minimum count at this level")["detail"])
+        self.assertFalse(check(t, "minimum count at this level")["ok"])
         self.assertFalse(check(t, "acceptance rate")["ok"])
         self.assertFalse(check(t, "confidence bound")["ok"])
 
-    def test_an_import_that_counts_nowhere_leaves_no_mark_of_resting_on_it(self):
+    def test_only_the_seats_own_stated_evidence_marks_a_result_as_resting_on_it(self):
         self.begin(1)
         self.importing(bdlc_sdlc.chain([review("approved", 1)]))  # dated before the level began
-        t = self.trust()
-        self.assertEqual(t["evidence"]["imported"]["dated_in_this_level"], 0)
-        self.assertFalse(t["evidence"]["rests_on_stated"])
+        self.assertEqual(self.dated(), 0)
+        self.assertFalse(self.trust()["evidence"]["rests_on_stated"])
+        self.bring(("approved", 3, "yes"), ("rejected", 1, "no"))
+        self.assertEqual(self.dated(), 4)
+        self.assertFalse(self.trust()["evidence"]["rests_on_stated"])
+        self.inproc("log", self.d, "review", "--seat", SEAT, "--category", CAT, "--outcome", "approved",
+                    "--by", OWNER, ok=0)  # fmt: skip
+        self.assertTrue(self.trust()["evidence"]["rests_on_stated"])
 
 
 class OneReviewOnce(Level1):
@@ -161,7 +172,7 @@ class OneReviewOnce(Level1):
         self.assertEqual((kept["head_hash"], kept["first_hash"]), (e["head_hash"], e["first_hash"]))
         self.assertEqual(kept["chain_file_hash"], "[erased]")
         self.assertIn("already imported", self.importing(chain, ok=1).stderr)
-        self.assertEqual(self.trust()["reviewed"], 12)  # an erased entry is still read
+        self.assertEqual(self.dated(), 12)  # an erased entry is still read
         self.run_tool("verify", self.d, ok=0)
 
 
@@ -229,7 +240,7 @@ class TypedByHand(Level1):
             with self.subTest(wrong=wrong):
                 shown = self.inproc("trust", self.d, "--seat", SEAT, "--category", CAT, ok=0).stdout
                 self.assertIn("1 import entry(s) cannot be read", shown)
-                self.assertEqual(self.trust()["reviewed"], 1)
+                self.assertEqual((self.trust()["reviewed"], self.dated()), (1, 0))
                 p = self.run_tool("validate", self.d)
                 self.assertIn(f"{rec[-1]['id']} (evidence_imported) is not read", p.stdout)
                 self.assertNotEqual(p.returncode, 0)
