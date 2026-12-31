@@ -51,6 +51,7 @@ from . import (
     stop,
     switches,
     terminal,
+    verbatim,
     wiring,
     zones,
 )
@@ -60,6 +61,7 @@ MODULES = (
     binding, reconcile, breaker, approvals, ramp, rehearse, replay, documents, ontology, roster,
     engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory, statement,
     signing, deskkeys, switches, terminal, deskfields, desktools, deskstate, desk, wiring,
+    verbatim,
 )  # fmt: skip
 
 for _module in MODULES:

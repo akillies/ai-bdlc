@@ -31,6 +31,7 @@ from .ranking import engineering_returns
 from .record import append, pending, read_record
 from .rights import agreement, row_for, waiting_on
 from .rightsparts import input_called_for, say_told, stamp, to_tell
+from .verbatim import say_quotes
 from .waitflag import say_stalled
 
 
@@ -213,6 +214,7 @@ def cmd_brief(a):
             f"{' / ' + clean(e['category'], 40) if e.get('category') else ''}   waiting {waited(e)}{again}"
         )
         print("  " + (seat_text(e["text"]) if by.startswith("seat:") else clean(e["text"], 600)))
+        say_quotes(d, e, "  ")
         if e.get("repeats_was") == "accepted":
             print(f"  This repeats {e['repeats']}, already accepted guidance: that guidance did not hold.")
             say_mechanisms(d, rec, e["repeats"], "  ")

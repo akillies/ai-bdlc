@@ -25,6 +25,8 @@ The server runs in one of two modes, fixed when it is started.
 
 A seat is offered no tool that approves, agrees, promotes, signs, moves a lever or stops a seat.
 
+`propose_lesson` takes `quotes` and `source` where a lesson rests on words in a file the seat may read. The kit records the lesson only when it finds each quote in that file word for word, and the person's brief shows those words as checked ([kit guide](../../kit/README.md#the-feedback-loop)).
+
 ## Before starting
 
 You need the folder from the first hour, Python 3.10 or later, and a copy of this repository. The commands below are run from the repository's top folder, where the folder `society` was made.

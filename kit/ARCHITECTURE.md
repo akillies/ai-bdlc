@@ -64,6 +64,7 @@ The MCP server, the adapters and the desk (`bdlc.py desk`, a page served on this
 | `levels` | Evaluations, a seat's record, promotion, demotion, the scheduled watch | §7, §8 |
 | `log` | Evidence entered into the record: reviews, runs, outcomes, incidents, effort, handovers | §9 |
 | `learning` | Corrections proposed as lessons, accepted or declined by a person; a person's own view of their record | §10, §12 |
+| `verbatim` | Words quoted from a file and found there word for word, as a lesson carries them, and the later look at the same file | §10 |
 | `metering` | Return on compute by seat, routine or category | §9 |
 | `checks` | Validation across the whole folder | §14 |
 | `adoption` | The adoption level reached; Stage 0 for a business being formed; the data dictionary; migration | §14 |

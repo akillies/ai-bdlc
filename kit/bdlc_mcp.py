@@ -299,8 +299,24 @@ class Kit:
             ),
             (
                 "propose_lesson",
-                "Propose something the business should remember, for a person to accept or decline.",
-                obj({"text": S, "category": S}, ["text"]),
+                "Propose something the business should remember, for a person to accept or decline. Where it "
+                "rests on words in a file, give them in `quotes` exactly as they stand, with the file as `source`. "
+                "They are checked word for word, and a quote that does not check is refused. Give words left out "
+                "as separate quotes, never as an ellipsis.",
+                obj(
+                    {
+                        "text": S,
+                        "category": S,
+                        "quotes": {"type": "array", "items": S},
+                        "source": {
+                            "type": "string",
+                            "description": "A text file you may read, relative to the business folder.",
+                        },
+                        "said_by": S,
+                        "at": {"type": "string", "description": "A page, line or time in the source."},
+                    },
+                    ["text"],
+                ),
                 False,
             ),
             (
@@ -440,6 +456,8 @@ class Kit:
             args = ["lessons", "propose", "--text", a["text"], "--seat", seat, "--by", "seat:" + seat]
             if a.get("category"):
                 args += ["--category", a["category"]]
+            args += ["--quote=" + q for q in a.get("quotes") or []]  # one word, so a leading dash is text
+            args += [f"--{k.replace('_', '-')}={a[k]}" for k in ("source", "said_by", "at") if a.get(k)]
             return self.run(*args)
         if name == "report_done":
             args = ["done", "--id", a["id"], "--seat", seat, "--outcome", a["outcome"]]

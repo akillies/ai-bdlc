@@ -9,6 +9,7 @@ import re
 
 from .base import clean, fail, load, now, person, policy, save, seat_path, seat_text, seats, today
 from .record import append, file_hash, read_record
+from .verbatim import checked_quotes, say_quotes
 
 WORD = re.compile(r"[a-z0-9]+")
 COMMON = frozenset(
@@ -130,7 +131,7 @@ def earlier(rec, text, seat):
     return None, None
 
 
-def propose(d, rec, text, by, seat=None, category=None, ref=None):
+def propose(d, rec, text, by, seat=None, category=None, ref=None, quoted=None):
     """Keep a correction as a proposed lesson, whichever command it came through, and say so when it
     repeats one already known. Returns the entry and a line for the person, or None."""
     was, state = earlier(rec, text, seat)
@@ -145,6 +146,7 @@ def propose(d, rec, text, by, seat=None, category=None, ref=None):
         status="proposed",
         repeats=was["id"] if was else None,
         repeats_was=state,
+        quoted=quoted,
     )
     said = {
         "left_behind": "was left behind: {why}. Accepting it now is recorded as a reversal",
@@ -239,6 +241,8 @@ def cmd_lessons(a):
     later run of that role reads it, or declines it. Nothing a seat proposes becomes
     guidance without that step (spec §9, spec §10)."""
     d = a.dir
+    if a.action != "propose" and (a.quote or a.source or a.said_by or a.at):
+        fail("--quote, --source, --said-by and --at go with `lessons propose`")
     rec = read_record(d)
     if a.action == "list":
         for e in lessons(rec):
@@ -250,6 +254,7 @@ def cmd_lessons(a):
                 f"{clean(e.get('category') or '', 40):<22} {body}  (from {clean(who, 60)})"
                 + (f"  repeats {e['repeats']}" if e.get("repeats") else "")
             )
+            say_quotes(d, e, "      ")
         return
     if a.action == "propose":
         if not a.text:
@@ -260,8 +265,13 @@ def cmd_lessons(a):
             >= policy(d)["max_open_lessons_per_seat"]
         ):
             fail("this seat already has many lessons waiting for a person. Wait until some are decided")
-        e, note = propose(d, rec, a.text, a.by, seat=a.seat, category=a.category)
+        by_seat = [
+            x[5:] for x in (os.environ.get("BDLC_ACTOR", ""), str(a.by or "")) if x.startswith("seat:")
+        ]
+        proof = checked_quotes(d, a.quote, a.source, by_seat[0] if by_seat else None, a.said_by, a.at)
+        e, note = propose(d, rec, a.text, a.by, seat=a.seat, category=a.category, quoted=proof)
         print(e["id"])
+        say_quotes(d, e, "")
         if note:
             print(note)
         return
@@ -425,3 +435,14 @@ def register(cmd):
     p.add_argument("action", choices=["list", "propose", "accept", "decline", "leave"])
     for f in ("id", "by", "text", "seat", "category", "role", "reason"):
         p.add_argument("--" + f)
+    p.add_argument(
+        "--quote",
+        action="append",
+        help="with propose: words quoted from --source, checked word for word before anything is recorded. "
+        "Repeat it for separate parts",
+    )
+    p.add_argument("--source", help="with --quote: the text file in the business folder that holds the words")
+    p.add_argument("--said-by", help="with --quote: who said it, as you state it. Not checked")
+    p.add_argument(
+        "--at", help="with --quote: a page, line or time in the source, as you state it. Not checked"
+    )

@@ -36,6 +36,7 @@ from .record import level_since, pending, read_record, stopped_seats
 from .rights import waiting_on
 from .switches import seat_is_stopped
 from .terminal import PROTOCOLS, desk_connections, place_refusal
+from .verbatim import quote_lines
 
 DESK_LEVELS = {0: "not yet conforming", 1: "Compass", 2: "Record", 3: "Governed", 4: "Compounding"}
 DESK_SEAT_LEVELS = ("Observer", "Junior", "Senior", "Principal")
@@ -99,6 +100,7 @@ def _waiting(d, rec, me):
                 if str(e.get("by") or "").startswith("seat:")
                 else clean(e["text"], 600),
                 "role": role_of(d, e) or "",
+                "quotes": quote_lines(d, e),
             }
             for e in waiting(d, rec, for_)
         ],

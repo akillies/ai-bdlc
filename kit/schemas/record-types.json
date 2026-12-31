@@ -82,7 +82,7 @@
     "lever": "A control was changed",
     "watch": "The scheduled check ran",
     "acknowledged": "A person acknowledged a flag, a return from engineering, a decision they are told of, or the last of a run of failed reports, which lifts the pause the gate puts on that seat and category",
-    "lesson": "A proposed lesson from a correction, an answer, an experiment or a pivot. One that repeats an earlier lesson names it and how it stood",
+    "lesson": "A proposed lesson from a correction, an answer, an experiment or a pivot. One that repeats an earlier lesson names it and how it stood. `quoted`, where present, holds words the kit found in a file of the folder: the quotes, the file's name and hash, the character offsets and the rule they were matched by, with a speaker and a place as the proposer stated them, which are not checked",
     "lesson_decided": "A person accepted or declined a lesson. Accepting one that was left behind names the entry it reverses",
     "left_behind": "A person decided a lesson no longer applies, with the reason. A later proposal of the same thing is shown with it",
     "week_closed": "A person closed one week of a briefcase, a seat's or their own: the ISO week, and a fingerprint of the retro and of the carry forward",

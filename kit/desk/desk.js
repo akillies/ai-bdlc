@@ -983,6 +983,7 @@ DRAW.brief = (w) => {
   for (const e of b.lessons || []) {
     add(w.body, h('fieldset', null, h('legend', null, 'LESSON?  ' + e.id + '  ' + e.seat),
       h('p', { class: 'note' }, e.text),
+      ...(e.quotes || []).map((q) => h('p', { class: 'note' }, q)),
       h('p', { class: 'note' }, e.role ? 'If you accept, this line is added to the guidance of the role ' + e.role + ', and every later run of that role reads it. Your acceptance is the approval of that line.' : 'This lesson comes from no seat, so no role changes. If you accept, it is added to your working knowledge file.'),
       h('div', { class: 'row' },
         h('button', { class: 'btn', onclick: () => confirmAct('lesson_accept', { id: e.id }, 'Accept as ' + name) }, 'Accept as ' + name + '...'),

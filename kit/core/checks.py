@@ -21,6 +21,7 @@ from .rightsparts import outside_notices
 from .schemas import validate_file
 from .selectors import selector_faults, unprintable_selectors
 from .signing import check_signing
+from .verbatim import quote_faults, quote_notices
 from .zones import doubled_actions, nonprinting, ontology_fault, plain_name, tool_names
 
 
@@ -112,7 +113,7 @@ def notices(d):
     with contextlib.suppress(
         ValueError, KeyError, TypeError, OSError
     ):  # `validate` reports an unreadable record
-        out += outside_notices(d, read_record(d))
+        out += outside_notices(d, read_record(d)) + quote_notices(d, read_record(d))
     return out
 
 
@@ -192,6 +193,7 @@ def validate(d):
         check_ext,
         lambda d, errs: check_signing(d, rm, errs),
         lambda d, errs: errs.extend(import_faults(read_record(d)) + outcome_faults(read_record(d))),
+        lambda d, errs: errs.extend(quote_faults(d, read_record(d))),
         *(lambda d, errs, fn=fn: fn(core(), d, errs) for fn in each("validate", d)),
     )
     skipped = 0
