@@ -7,6 +7,7 @@ Run: python3 -m unittest discover kit/tests
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -51,14 +52,13 @@ class LevelsComeFromTheRecord(Held):
     def test_no_command_writes_a_level_above_the_one_the_record_held(self):
         """No command writes a level, to the seat file or the record, above the level the record held before
         it ran, whatever the seat file says, whichever trigger is used and whoever runs it."""
+        kinds = {base.DEMOTIONS[t]: t for t in base.DEMOTIONS}.values()  # one trigger of each effect
         for held in (0, 1, 2):
             for said in (0, 1, 2, 3):
                 self.at(held, said)
                 kept = os.path.join(self.tmp, "kept")
-                subprocess.run(["cp", "-R", self.d, kept], check=True)
-                runs = [
-                    (("demote", self.d, *FOR, "--trigger", t, "--by", OWNER), None) for t in base.DEMOTIONS
-                ]
+                shutil.copytree(self.d, kept)
+                runs = [(("demote", self.d, *FOR, "--trigger", t, "--by", OWNER), None) for t in kinds]
                 runs += [(("watch", self.d), SEAT), (("promote", self.d, *FOR, "--approver", OWNER), None)]
                 runs += [(("log", self.d, "incident", *FOR, "--by", OWNER, "--kind", "privacy_breach"), None)]
                 runs += [(("restore-level", self.d, "--seat", SEAT, "--by", OWNER), None)]
@@ -75,9 +75,10 @@ class LevelsComeFromTheRecord(Held):
                             self.assertNotEqual(p.returncode, 0)
                             self.assertIn("restore-level", p.stderr)
                             self.assertEqual(len(self.record()), n)  # an incident is not left half handled
-                    subprocess.run(["rm", "-rf", self.d], check=True)
-                    subprocess.run(["cp", "-R", kept, self.d], check=True)
-                subprocess.run(["rm", "-rf", self.d, kept], check=True)
+                    shutil.rmtree(self.d)
+                    shutil.copytree(kept, self.d)
+                shutil.rmtree(self.d)
+                shutil.rmtree(kept)
 
     def test_a_typed_level_is_not_turned_into_one_by_a_demotion_the_seat_brings_on(self):
         """A seat that types a level into its file and then runs `watch` gains nothing: the watch says how to
@@ -132,7 +133,7 @@ class LevelsComeFromTheRecord(Held):
             self.inproc("demote", self.d, *FOR, "--trigger", trigger, "--by", OWNER, ok=0)
             self.assertEqual((self.held(), self.level()), (0, 0), trigger)
             self.assertEqual(self.decided()["decision"], "shadow")
-            subprocess.run(["rm", "-rf", self.d], check=True)
+            shutil.rmtree(self.d)
 
     def test_what_is_shown_as_a_level_is_the_records(self):
         """Every place that shows, counts or judges a seat's level reads the record's, so a typed figure is

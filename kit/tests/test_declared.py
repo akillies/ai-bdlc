@@ -323,7 +323,7 @@ class Declared(Base):
         for raw in (deep, '{"tool_name": "Read", "tool_input": {"file_path": "\\ud800"}}'):
             p = self.hook("", {}, raw=raw)
             self.assertEqual(p.returncode, 2)
-            self.assertIn("could not be read and was refused", p.stderr)
+            self.assertIn("the tool call could not be read", p.stderr)
             self.assertNotIn("Error", p.stderr)
 
     def test_a_request_cannot_lower_what_only_the_catalogue_lowers(self):

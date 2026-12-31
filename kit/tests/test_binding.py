@@ -240,7 +240,10 @@ class Bound(Base):
         )
         self.assertEqual(self.hook(ARGS, mode=("--done", "ok")).returncode, 1)  # one report for one entry
         said = self.record("carried_out")[-1]
-        self.run_tool("done", self.d, "--id", allowed, "--outcome", said["outcome"], "--by", OWNER, ok=1)
+        again = ("done", self.d, "--id", allowed, "--outcome", said["outcome"])
+        self.run_tool(*again, ok=1, actor=SEAT)
+        self.run_tool(*again, "--by", OWNER, ok=0)  # a person may confirm it, once
+        self.run_tool(*again, "--by", OWNER, ok=1)
         self.assertEqual(self.hook(ARGS).returncode, 2)  # a failed attempt does not give the approval back
         self.run_tool("verify", self.d, ok=0)
 

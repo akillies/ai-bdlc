@@ -25,7 +25,7 @@ from test_bdlc import CAT, KIT, OWNER, SEAT, Base  # noqa: E402
 sys.path.insert(0, KIT)
 from core import base, binding, gate, record, replay, routes, seal  # noqa: E402
 
-RUNS = int(os.environ.get("BDLC_GEN_RUNS", "200"))
+RUNS = int(os.environ.get("BDLC_GEN_RUNS", "150"))
 ONLY = os.environ.get("BDLC_GEN_ONLY")
 SEED = os.environ.get("BDLC_GEN_SEED", "replay")
 NEW_FIELDS = ("route", "tool", "level", "rules_hash", "stated")

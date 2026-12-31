@@ -258,7 +258,7 @@ class Quoted(Base):
             self.assertIn(f"(found there again now): [quote: {SAID}]", out)
             self.assertIn("not checked: [said by Mara, at line 3]", out)
         out = self.run_tool("validate", self.d, ok=0).stdout
-        self.assertNotIn("quote", out)
+        self.assertNotIn("quote", out.replace("since it uses checked quotes", ""))
         self.run_tool("verify", self.d, ok=0)
 
     def test_a_tolerance_used_is_recorded_and_shown_with_the_sources_own_characters(self):

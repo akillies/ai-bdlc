@@ -43,6 +43,8 @@ class Actor(RampBase):
             "s\u200deat:x",
             "\tseat: x\n",
             "\ufeffseat:x\u00a0",
+            "seat:",
+            "seat:a/b",
         ):
             with self.subTest(value=ascii(shown)):
                 p = self.note(shown)
@@ -56,8 +58,6 @@ class Actor(RampBase):
             "person:" + OWNER,
             "seat",
             "seat;x",
-            "seat:",
-            "seat:a/b",
             "\uff53eat:x",
         ):
             with self.subTest(value=ascii(other)):

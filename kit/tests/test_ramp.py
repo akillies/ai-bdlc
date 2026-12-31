@@ -343,7 +343,7 @@ class Ramp(RampBase):
         self.policy(ramp="on")
         self.assertIn("policy.json.ramp: expected object", self.run_tool("validate", self.d).stdout)
         self.policy(ramp={"fraction": 0.5, "days": 10})
-        self.assertNotIn("ramp", self.run_tool("validate", self.d).stdout)
+        self.assertNotIn("policy.json", self.run_tool("validate", self.d).stdout)
 
 
 @unittest.skipUnless(shutil.which("ssh-keygen"), "ssh-keygen is not on this machine")

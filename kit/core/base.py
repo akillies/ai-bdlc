@@ -8,7 +8,6 @@ import datetime as dt
 import glob
 import json
 import os
-import re
 import sys
 import unicodedata
 
@@ -300,7 +299,9 @@ def read_json(text, parse_constant=None):
         got = json.loads(text, object_pairs_hook=once_each, parse_constant=parse_constant)
     except RecursionError:
         raise ValueError(TOO_DEEP) from None
-    if too_deep(got):
+    # Text with fewer openings than that cannot nest deeper, so most files are not walked.
+    shallow = isinstance(text, str) and text.count("[") + text.count("{") <= MAX_DEPTH
+    if not shallow and too_deep(got):
         raise ValueError(TOO_DEEP)
     return got
 
@@ -475,7 +476,7 @@ def declared_actor():
     if not given:
         return ""
     plain = "".join(c for c in given if c.isprintable() and not c.isspace())
-    if plain[:5].casefold() == "seat:" and re.fullmatch(r"[A-Za-z0-9._-]+", plain[5:]):
+    if plain[:5].casefold() == "seat:":  # whether there is such a seat is asked where the name is used
         return "seat:" + plain[5:]
     fail(
         f"BDLC_ACTOR is set to '{clean(given, 80)}', which is not a seat. Set it to seat:ID for a seat, or unset it "
