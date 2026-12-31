@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_bdlc import CAT, HOOK, KIT, SEAT, bdlc_load  # noqa: E402
+from test_bdlc import CAT, HOOK, KIT, OWNER, SEAT, bdlc_load  # noqa: E402
 from test_binding import ACTION, Bound  # noqa: E402
 
 sys.path.insert(0, KIT)
@@ -344,6 +344,33 @@ class Direct(Selected):
             "needs_approval",
         )
         self.assertNotIn("detail", self.record()[-1]["request"])
+
+    def test_an_edit_that_selects_another_action_is_refused_and_names_both(self):
+        """An approval of an edit is recorded only where the seat could send the edited content as that action."""
+        self.two()
+        item, n = self.ask(MOVE, ADDRESS)["id"], len(bdlc.read_record(self.d))
+        edit = ("approve", self.d, "--id", item, "--by", OWNER, "--outcome", "minor_edit", "--edited-args")
+        for args in (PAY, {"client": "C7"}):
+            p = self.run_tool(*edit, json.dumps(args), ok=1)
+            self.assertIn("the edit is not approved and nothing is recorded", p.stderr)
+        p = self.run_tool(*edit, json.dumps(PAY), ok=1)
+        self.assertIn(REFUND, p.stderr)
+        self.assertIn(ADDRESS, p.stderr)
+        self.assertEqual(len(bdlc.read_record(self.d)), n)
+        right = dict(MOVE, client="C8")
+        self.run_tool(*edit, json.dumps(right), ok=0)
+        self.assertEqual(self.ask(right, ADDRESS)["decision"], "allow")
+
+    def test_a_tool_two_actions_share_with_no_selector_is_a_notice(self):
+        """Where every call to a tool will be refused, `validate` says so and it is not a fault."""
+        self.two()
+        self.assertNotIn("will be refused until", self.run_tool("validate", self.d, ok=0).stdout)
+        self.edit(f"actions/{SEAT}.json", lambda c: [x.pop("select", None) for x in c["actions"]])
+        out = self.run_tool("validate", self.d, ok=0).stdout
+        self.assertIn("a call to that tool will be refused until each action has one", out)
+        self.assertIn(OPS, out)
+        self.assertEqual(self.ask(PAY, tool=OPS)["decision"], "deny")
+        self.assertNotEqual(self.ask(PAY, REFUND)["decision"], "deny")
 
     def policy(self, **figures):
         with open(os.path.join(self.d, "policy.json"), "w") as f:

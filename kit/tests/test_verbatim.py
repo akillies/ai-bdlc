@@ -52,7 +52,8 @@ class Match(unittest.TestCase):
     def test_non_breaking_and_zero_width_characters_change_nothing(self):
         for source in (
             "before\u00a0the\u202ftenth day",
-            "be\u200bfore the ten\u00adth day",
+            "be\u2060fore the ten\u00adth day",
+            "before\u200b the\u200btenth day",
             "before\ufeff the tenth day",
         ):
             self.found("before the tenth day", source, source)
@@ -67,6 +68,23 @@ class Match(unittest.TestCase):
         self.refused("a recog-nition of this", "a recognition of this")
         self.refused("a recognition of this", "a recog-nition of this")
         self.refused("a recognition of this", "a recog-\n\nnition of this")
+
+    def test_a_zero_width_space_never_joins_two_words(self):
+        """No tolerance makes one word of two: a zero-width space is where a word may end."""
+        self.refused("we are nowhere near it", "we are now\u200bhere near it")
+        self.refused("we are now\u200bhere near it", "we are nowhere near it")
+        self.found("we are now here near it", "we are now\u200bhere near it", "we are now\u200bhere near it")
+
+    def test_every_dash_and_slash_between_letters_is_inside_a_word(self):
+        """A quote never begins or ends beside a dash or a slash that has a letter on its other side."""
+        marks = [chr(c) for c in range(0x10000) if unicodedata.category(chr(c)) == "Pd"]
+        for mark in [*marks, "/", "\u2044", "\u2215", "\u2212", "\\"]:
+            with self.subTest(mark=hex(ord(mark))):
+                source = f"the client is un{mark}able to pay the invoice now{mark}or later"
+                self.refused("able to pay the invoice", source, "longer word")
+                self.refused("to pay the invoice now", source, "longer word")
+                self.found("to pay the invoice", source, "to pay the invoice")
+        self.found("able to pay the invoice", "he was - able to pay the invoice", "able to pay the invoice")
 
     def test_a_hyphen_between_figures_at_a_line_break_is_kept(self):
         self.refused("between 1020 and 40 days", "between 10-\n20 and 40 days")
@@ -205,6 +223,30 @@ class Quoted(Base):
         out = self.run_tool("validate", self.d, ok=0).stdout
         self.assertNotIn("quote", out)
         self.run_tool("verify", self.d, ok=0)
+
+    def test_a_tolerance_used_is_recorded_and_shown_with_the_sources_own_characters(self):
+        """Whenever a match is not exact, the entry and the brief show the characters the source holds, and a match
+        that rests on a line-end hyphen says so, since the hyphen may belong to the word."""
+        self.write("docs/call.txt", "Mara: I will re-\r\nsign the\u00a0lease in June.")
+        self.propose(quote="I will resign the lease")
+        (x,) = self.lessons()[0]["quoted"]["quotes"]
+        self.assertEqual((x["exact"], x["line_end_hyphen"]), (False, True))
+        self.assertEqual(x["as_in_source"], "I will re-\r\nsign the\u00a0lease")
+        for args in (("brief", self.d, "--person", OWNER), ("lessons", self.d, "list")):
+            out = self.run_tool(*args, ok=0).stdout
+            self.assertIn("[source: I will re-(line break)sign the(U+00A0)lease]", out)
+            self.assertIn("rests on a hyphen at the end of a line", out)
+        self.run_tool("validate", self.d, ok=0)
+        doc = self.lessons()[0]
+        self.assertEqual(vb.quote_state(self.d, doc), "holds")
+        for change in ({"as_in_source": "I will resign the lease"}, {"line_end_hyphen": False}):
+            wrong = dict(doc, quoted=dict(doc["quoted"], quotes=[dict(x, **change)]))
+            self.assertEqual(vb.quote_state(self.d, wrong), "false")
+        without = {k: v for k, v in x.items() if k != "as_in_source"}
+        wrong = dict(doc, quoted=dict(doc["quoted"], quotes=[without]))
+        self.assertEqual(vb.quote_state(self.d, wrong), "false")
+        self.write("docs/call.txt", "Mara: we will" + " " * 3000 + "sign the lease in June.")
+        self.assertIn("spread over", self.propose(quote="we will sign the lease", ok=1).stderr)
 
     def test_a_lesson_with_no_quote_is_as_it_was(self):
         self.run_tool("lessons", self.d, "propose", "--text", f'Mara said "{SAID}"', "--by", OWNER, ok=0)

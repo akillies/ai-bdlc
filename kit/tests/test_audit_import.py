@@ -6,6 +6,7 @@ the decider's recorded choice lets stated evidence count. A chain proves its ent
 Run: python3 -m unittest discover kit/tests
 """
 
+import datetime as dt
 import json
 import os
 import shutil
@@ -126,6 +127,50 @@ class Import(Helpers):
         e = self.record()[-1]
         self.assertEqual((e["first_date"], e["last_date"]), ("2026-05-04", "2026-05-04"))
         self.assertEqual(len(e["chain_file_hash"]), 64)
+
+    def test_a_verdict_that_is_not_plain_text_is_never_read_past(self):
+        """An outcome or a decision that is there and is not plain text makes the verdict unmapped, whatever the
+        other says, and never an acceptance. A rejection stated beside it is still read."""
+        odd = (["rejected"], {"a": "rejected"}, 0, False, None, [])
+        chains = [{"details": {"bdlc": {"outcome": x}}} for x in odd]
+        chains += [{"details": {"bdlc": x}} for x in (["rejected"], "rejected", 0, [])]
+        chains += [{"details": x} for x in ("rejected", ["rejected"], 0, "")]
+        chains += [{"details": {"bdlc": {"outcome": "approved"}}, "decision": x} for x in odd]
+        for more in chains:
+            for table in (bdlc_sdlc.BUILT_IN, {**bdlc_sdlc.BUILT_IN, "": "accepted"}):
+                word = bdlc_sdlc.verdict_word(review("approved", 1, **more), table)
+                self.assertNotIn(word, table, more)
+                self.assertNotIn(word, (None, ""), more)
+        hidden = review("x", 1, details={"bdlc": {"outcome": ["approved"]}}, decision="rejected")
+        self.assertEqual(bdlc_sdlc.verdict_word(hidden), "rejected")
+        for plain in ({"details": {}}, {"details": None}, {"details": {"bdlc": {}}}):
+            self.assertEqual(bdlc_sdlc.verdict_word(review("x", 1, **plain)), "allowed")
+        self.to_junior()
+        self.importing(bdlc_sdlc.chain([review(["rejected"], 1), review("approved", 2)]))
+        self.assertEqual(
+            self.record()[-1]["verdicts"], {"accepted": 1, "minor_edit": 0, "rejected": 0, "unmapped": 1}
+        )
+        text = self.inproc("trust", self.d, "--seat", SEAT, "--category", CAT, ok=0).stdout
+        self.assertIn("1 imported verdict(s) in a word no table maps", text)
+
+    def test_a_rejection_dated_outside_the_level_is_counted_out_loud(self):
+        """Every imported rejection either lowers the rates or is counted in a line of its own in `trust`, with
+        the dates of the level."""
+        self.to_junior()
+        began = next(e["ts"][:10] for e in reversed(self.record()) if e["type"] == "promotion")
+        self.tick(days=5)
+        at = lambda days: (dt.date.fromisoformat(began) + dt.timedelta(days=days)).isoformat() + "T10:00:00Z"
+        rows = [review("rejected", i, at(n)) for i, n in enumerate((-3, 0, 2, 40, 41))]
+        self.importing(bdlc_sdlc.chain(rows))
+        got = self.trust()["evidence"]["imported"]
+        out = got["rejected_outside_this_level"]
+        self.assertEqual(out, {"began": began, "by_its_first_day": 2, "after_its_import": 2})
+        self.assertEqual(
+            got["dated_in_this_level_by_outcome"]["rejected"] + 2 + 2, got["verdicts"]["rejected"]
+        )
+        text = self.inproc("trust", self.d, "--seat", SEAT, "--category", CAT, ok=0).stdout
+        self.assertIn("4 imported rejection(s) are dated outside this level", text)
+        self.assertIn(f"The level began on {began}", text)
 
     def test_an_unmapped_word_is_counted_as_unmapped_and_a_map_can_change_it(self):
         self.init()

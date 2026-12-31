@@ -11,14 +11,21 @@ The match is word for word. These differences, and no others, are tolerated on e
   1. A run of white space of any kind, line breaks and non-breaking spaces included, equals one space.
   2. A hyphen (or a soft hyphen) at the end of a line, between two letters, may be the hyphen of a broken word
      or part of the word: `recog-` / `nition` equals `recognition`, and `well-` / `known` equals `well-known`.
+     The characters cannot say which was meant (`re-` / `sign` may be `resign` or `re-sign`), so a match that
+     rests on this is recorded as resting on it and a person is told.
   3. Curly and straight quotation marks and apostrophes are equal.
-  4. Zero-width characters and soft hyphens, which do not show, are passed over.
+  4. Soft hyphens, joiners, non-joiners and byte order marks, which do not show, are passed over. A zero-width
+     space marks where a word may end, so it is read as white space and never joins two words into one.
   5. The composed and decomposed Unicode forms of one letter are equal (canonical equivalence: an accent may
      be one character or two). Compatibility forms are not: a superscript two is not a two.
 
 Letter case, punctuation, dashes, digits and every word must agree. An ellipsis stands for itself and never for
 words left out: a quote with words left out is given as separate quotes. A match may not begin or end inside a
-word, a hyphenated word, a contraction or a number, since `able to pay` is not what `unable to pay` says."""
+word, a hyphenated word, a contraction or a number, since `able to pay` is not what `unable to pay` says. A dash
+of any kind or a slash with a letter or figure on each side counts as inside a word.
+
+Where a match rests on any tolerance, the entry keeps the source's own characters beside the quote, and a
+person is shown both, with each line break and each character that does not show written out."""
 
 import hashlib
 import os
@@ -28,12 +35,14 @@ import unicodedata
 from .base import clean, fail, has_control, load, seat_path
 from .zones import boundaries_of, contained, resolved, workspace_of
 
-RULE = "verbatim/1"  # the tolerances above. A change to them is a new rule, so a recorded check keeps its meaning
+RULE = "verbatim/2"  # the tolerances above. A change to them is a new rule, so a recorded check keeps its meaning
 MIN_CHARS, MIN_WORDS = 12, 3  # a shorter quote is found in too many places to prove anything
 MAX_QUOTE, MAX_QUOTES, MAX_PLACES = 600, 5, 100
 MAX_SOURCE = 1_000_000  # bytes
+MAX_FOUND = 4 * MAX_QUOTE  # characters of the source one quote may stretch over, white space included
 
-ZERO = frozenset("\u200b\u200c\u200d\u2060\ufeff\u00ad")
+ZERO_SPACE = "\u200b"
+ZERO = frozenset("\u200c\u200d\u2060\ufeff\u00ad")
 QUOTE_MARKS = str.maketrans(dict.fromkeys("“”„‟", '"') | dict.fromkeys("‘’‚‛", "'"))
 # A hyphen, then one line break with any indent, then a letter.
 BROKEN = re.compile(r"[-\u2010\u00ad][ \t]*(?:\r\n|[\n\r\x0b\x0c\x85\u2028\u2029])[ \t]*(?=[^\W\d_])")
@@ -50,6 +59,15 @@ def extends(c):
     return unicodedata.combining(c) != 0 or "\u1160" <= c <= "\u11ff"
 
 
+def spacing(c):
+    return c.isspace() or c == ZERO_SPACE
+
+
+def dash(c):
+    """Whether a character is a dash or a slash of any kind, which between two letters may be part of a word."""
+    return unicodedata.category(c) == "Pd" or c in "\u2212/\u2044\u2215\\"
+
+
 def folded_text(text):
     """The text with the tolerated differences removed, and for each character of it the `[start, end)` it
     came from in the text as given."""
@@ -62,8 +80,8 @@ def folded_text(text):
         elif c in ZERO:
             i = j
             continue
-        elif c.isspace():
-            while j < len(text) and (text[j].isspace() or text[j] in ZERO):
+        elif spacing(c):
+            while j < len(text) and (spacing(text[j]) or text[j] in ZERO):
                 j += 1
             piece = " "
         else:
@@ -92,7 +110,7 @@ def inside(s, i):
         return not (UNSPACED.match(left) and UNSPACED.match(right))
 
     def joins(a, mark, b):
-        return (mark in HYPHENS + "\u2011'" and wordy(a) and wordy(b)) or (
+        return ((dash(mark) or mark == "'") and wordy(a) and wordy(b)) or (
             mark in ".," and a.isdigit() and b.isdigit()
         )
 
@@ -200,14 +218,33 @@ def still_there(item, source):
     start, end = item.get("start"), item.get("end")
     if type(start) is not int or type(end) is not int or not 0 <= start < end <= len(source):
         return False
+    kept = {k: item[k] for k in ("as_in_source", "line_end_hyphen") if k in item}
+    if kept != ({} if source[start:end] == item["text"] else rests_on(item["text"], source[start:end])):
+        return False
     first = max(0, start - 50)
     return (start - first, end - first) in find_quote(item["text"], source[first : end + 50])["places"]
 
 
 def shown(text, limit=MAX_QUOTE):
     """Words from a file, on one line and marked as data, as `seat_text` marks what a seat wrote."""
-    line = " ".join("".join(c for c in str(text) if c not in ZERO).split())
+    line = " ".join("".join(c for c in str(text).replace(ZERO_SPACE, " ") if c not in ZERO).split())
     return "[quote: " + clean(line, limit).replace("[", "(").replace("]", ")") + "]"
+
+
+def spelled_out(text):
+    """A source's own characters on one line, with each line break and each character that does not show named."""
+    text = re.sub("\r\n|[\n\r\x0b\x0c\x85\u2028\u2029]", "\n", str(text))
+    line = "".join(
+        "(line break)" if c == "\n" else c if c.isprintable() else f"(U+{ord(c):04X})" for c in text
+    )
+    return "[source: " + clean(line, 2 * MAX_FOUND).replace("[", "(").replace("]", ")") + "]"
+
+
+def rests_on(quote, found):
+    """What a match that is not exact adds to the entry: the source's own characters, and whether it rests on a
+    hyphen at the end of a line, in the source or in the quote."""
+    at_line_end = any(BROKEN.search(x) for x in (quote, found))
+    return {"as_in_source": found, **({"line_end_hyphen": True} if at_line_end else {})}
 
 
 def checked_quote(quote, source):
@@ -217,8 +254,12 @@ def checked_quote(quote, source):
     if not got["places"]:
         return None, got
     start, end = got["places"][0]
-    exact = source[start:end] == quote  # false where a tolerance was needed
-    return {"text": quote, "start": start, "end": end, "places": len(got["places"]), "exact": exact}, got
+    found = source[start:end]
+    if len(found) > MAX_FOUND:
+        why = f"the words stand spread over more than {MAX_FOUND} characters of the source. Quote a shorter part"
+        return None, dict(got, places=[], why=why)
+    item = {"text": quote, "start": start, "end": end, "places": len(got["places"]), "exact": found == quote}
+    return item | ({} if item["exact"] else rests_on(quote, found)), got
 
 
 def read_source(path):
@@ -366,6 +407,15 @@ def quote_lines(d, e):
             f"Quote checked word for word in '{clean(q['source'], 200)}', characters {start} to {end}{more} "
             f"({STATES[state]}): {shown(x['text'])}"
         )
+        if x.get("as_in_source"):
+            out.append(
+                f"The source differs in characters the check tolerates: {spelled_out(x['as_in_source'])}"
+            )
+        if x.get("line_end_hyphen"):
+            out.append(
+                "This rests on a hyphen at the end of a line, which may break one word or belong to it. Read the "
+                "source to see which word was meant."
+            )
     told = [f"{w} {clean(q[k], 100)}" for k, w in (("said_by", "said by"), ("at", "at")) if q.get(k)]
     if told:
         words = ", ".join(told).replace("[", "(").replace("]", ")")

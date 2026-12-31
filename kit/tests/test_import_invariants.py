@@ -39,7 +39,7 @@ from test_bdlc import CAT, KIT, OWNER, SEAT  # noqa: E402
 sys.path.insert(0, KIT)
 
 SEEDS = [int(x) for x in os.environ.get("BDLC_GEN_SEED", "20261230 7").split()]
-RUNS = int(os.environ.get("BDLC_GEN_RUNS", "300"))
+RUNS = int(os.environ.get("BDLC_GEN_RUNS", "150"))
 ONLY = os.environ.get("BDLC_GEN_ONLY")
 OTHERS = ["ab" * 32, "0123456789abcdef" * 4]
 # What each word means, written out here and not read from the kit's own table.

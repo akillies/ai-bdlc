@@ -210,6 +210,17 @@ def imported_evidence(rec, tail, seat_id, category, began):
     return chains, counted, set_aside
 
 
+def rejected_elsewhere(chains, began):
+    """How many imported rejections are dated outside the level: on the day it began or before, or after the
+    day they were imported. They lower nothing, so `trust` counts them out loud for a person to look at."""
+    first, before, later = str(began)[:10] if began else "9999", 0, 0
+    for c in chains:
+        for day, got in (c.get("by_day") or {}).items():
+            before += got.get("rejected", 0) if day <= first else 0
+            later += got.get("rejected", 0) if day > first and day > str(c["ts"])[:10] else 0
+    return {"began": first, "by_its_first_day": before, "after_its_import": later}
+
+
 def review_figures(reviews, ev, counts_stated):
     """The minimum count, the acceptance rate and the confidence bound a promotion is checked against,
     each rate with what to say where imported verdicts lowered it. Imported verdicts were not witnessed by
@@ -246,6 +257,7 @@ def imported_summary(ev):
         "dated_in_this_level": sum(ev["imported_counted"].values()),
         "dated_in_this_level_by_outcome": ev["imported_counted"],
         "undated": sum(c.get("undated") or 0 for c in chains),
+        "rejected_outside_this_level": ev["imported_rejected_elsewhere"],
         "set_aside": ev["imported_set_aside"],
         "maps": [
             {"entry": c["id"], "changes": c.get("map_changes") or [], "reason": c.get("map_override_reason")}
@@ -294,6 +306,14 @@ def imported_line(summary, counts, decision, level):
         line += (
             f" {len(summary['set_aside'])} import entry(s) cannot be read or lack a valid signature, so they "
             "are left out. Run `validate` and `verify`."
+        )
+    out = summary["rejected_outside_this_level"]
+    if out["by_its_first_day"] or out["after_its_import"]:
+        line += (
+            f"\n  LOOK AT THESE: {out['by_its_first_day'] + out['after_its_import']} imported rejection(s) are dated "
+            f"outside this level and lower nothing. The level began on {out['began']} and counts from the day after. "
+            f"{out['by_its_first_day']} are dated on that day or before, and {out['after_its_import']} after the day "
+            "they were imported."
         )
     if v["unmapped"] or summary["undated"]:
         line += (
@@ -344,6 +364,7 @@ def gathered(rec, seat_id, category, start, model_version):
         "imported": imported,
         "imported_counted": imported_counted,
         "imported_set_aside": set_aside,
+        "imported_rejected_elsewhere": rejected_elsewhere(imported, rec[start].get("ts")),
         "tied": tied,
         "stated": stated,
         "by_hand": by_hand,

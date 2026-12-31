@@ -32,6 +32,7 @@ from .ranking import engineering_returns
 from .record import append, pending, read_record
 from .rights import agreement, row_for, waiting_on
 from .rightsparts import input_called_for, say_told, stamp, to_tell
+from .selectors import wrong_action
 from .verbatim import say_quotes
 from .waitflag import say_stalled
 
@@ -274,6 +275,9 @@ def cmd_approve(a):
             edited = hashlib.sha256(json.dumps(read_json(a.edited_args), sort_keys=True).encode()).hexdigest()
         except ValueError:
             fail("--edited-args must be JSON: the content as you want it sent")
+        wrong = wrong_action(d, dict(item["request"], detail=a.edited_args))
+        if wrong:  # nothing the seat could send would match the edit, so it would approve nothing
+            fail(f"the edit is not approved and nothing is recorded, since {wrong}")
         salt = secrets.token_hex(16)
         edited = edited_hash(edited, salt)
     if item["held"]:

@@ -19,7 +19,7 @@ from .rights import FILE as RIGHTS_FILE
 from .rights import check_rights
 from .rightsparts import outside_notices
 from .schemas import validate_file
-from .selectors import selector_faults, unprintable_selectors
+from .selectors import selector_faults, shared_bare, unprintable_selectors
 from .signing import check_signing
 from .verbatim import quote_faults, quote_notices
 from .zones import doubled_actions, nonprinting, ontology_fault, plain_name, tool_names
@@ -88,6 +88,7 @@ def notices(d):
             sid = s["id"]
             path = os.path.join(d, "actions", sid + ".json")
             actions = load(path).get("actions", []) if os.path.lexists(path) else []
+            out += [f"actions/{sid}.json: {text}" for text in shared_bare(actions)]
             names = {plain_name(k) for k in FORBIDDEN_KINDS}
             known = [v for x in actions for v in (x.get("name"), x.get("kind")) if isinstance(v, str)]
             known += [t for x in actions for t in tool_names(x.get("tool"))]

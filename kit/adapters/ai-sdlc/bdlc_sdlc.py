@@ -301,7 +301,7 @@ def verdict_table(path):
     except (ValueError, RecursionError):
         sys.exit(f"error: the map {path} is not JSON in UTF-8. Nothing was imported")
     if not isinstance(given, dict) or any(
-        not isinstance(v, str) or v not in VERDICTS for v in given.values()
+        not isinstance(v, str) or v not in VERDICTS or NOT_TEXT in k for k, v in given.items()
     ):
         sys.exit(
             f"error: the map {path} must be one JSON object from a word to accepted, minor_edit or rejected. "
@@ -316,17 +316,35 @@ def refuse_constant(name):
     raise ValueError(f"{name} is not a JSON number")
 
 
+NOT_TEXT = "\x00"  # the word for a verdict stated in no text. `verdict_table` lets no map name it
+
+
+def stated_verdicts(e):
+    """The outcome and the decision a review states, in that order, each as its word in lower case. One that
+    is there and is not plain text, or that stands where its own container is not an object, is NOT_TEXT."""
+    given = []
+    d = e.get("details")
+    inner = d.get("bdlc") if isinstance(d, dict) else None
+    if any(x is not None and not isinstance(x, dict) for x in (d, inner)):
+        given.append(NOT_TEXT)
+    elif inner and "outcome" in inner:
+        given.append(inner["outcome"])
+    if "decision" in e:
+        given.append(e["decision"])
+    return [w.strip().lower() if isinstance(w, str) and w != NOT_TEXT else NOT_TEXT for w in given]
+
+
 def verdict_word(e, table=BUILT_IN):
     """The word an entry is read by, where it is a review: the outcome the chain names in its details, else
     its decision. Where the two disagree and the table reads either as a rejection, it is that one, so an
-    entry that states a rejection anywhere is never read as an acceptance. None where it is not a review."""
+    entry that states a rejection anywhere is never read as an acceptance. A verdict that is there and is not
+    plain text is never read past: the entry is then unmapped, unless its other word is a rejection. None
+    where it is not a review."""
     if str(e.get("action", "")).strip().lower() != "review":
         return None
-    d = e.get("details")
-    inner = (d.get("bdlc") if isinstance(d, dict) else None) or {}
-    given = (inner.get("outcome") if isinstance(inner, dict) else None, e.get("decision"))
-    words = [w.strip().lower() for w in given if isinstance(w, str) and w.strip()]
-    return next((w for w in words if table.get(w) == "rejected"), words[0] if words else "")
+    words = [w for w in stated_verdicts(e) if w]
+    rejected = next((w for w in words if table.get(w) == "rejected"), None)
+    return rejected or (NOT_TEXT if NOT_TEXT in words else words[0] if words else "")
 
 
 def instant(t):

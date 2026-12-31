@@ -206,6 +206,21 @@ def selector_faults(actions):
     return out
 
 
+def shared_bare(actions):
+    """For `validate`: a notice for each tool that several actions name with no selector. A call to it cannot be
+    told to be one of them, so it is refused, while each may still be asked for by its name."""
+    held = {}
+    for x in actions:
+        if x.get("tool") and "select" not in x:
+            held.setdefault(x["tool"], []).append(f"'{clean(x['name'], 100)}'")
+    return [
+        f"the actions {', '.join(names)} name the tool '{clean(tool, 120)}' and have no `select`, so a call to that "
+        "tool will be refused until each action has one. Asking for each by its name still works"
+        for tool, names in held.items()
+        if len(names) > 1
+    ]
+
+
 def crossed(paths):
     """Whether two of these paths name one argument, or one names something inside the other."""
     steps = [[folded(s) for s in p.split(".")] for p in paths]
