@@ -210,6 +210,34 @@ class OneIdHoweverSpelled(Rechained):
                 self.assertIn(f"has the id of review {own} of this record", p.stderr)
 
 
+class ReviewsOfAnotherFolder(Rechained):
+    def marked(self, own, folder, **more):
+        bdlc = {"id": own, "outcome": "approved", "folder": folder}
+        return self.one(id="bdlc-" + own, details={"bdlc": bdlc}, **more)
+
+    def test_an_id_that_collides_is_judged_by_the_folder_mark(self):
+        self.begin(1)
+        rec = self.record()
+        own, here = next(e["id"] for e in rec if e["type"] == "review"), rec[0]["hash"]
+        for mark in (None, "", "elsewhere", ["ab" * 32]):
+            p = self.importing(bdlc_sdlc.chain([self.marked(own, mark)]), ok=1)
+            self.assertIn(f"has the id of review {own} of this record", p.stderr)
+            self.assertIn("export the chain again there", p.stderr)
+        for mark in (here, here.upper() + " "):
+            p = self.importing(bdlc_sdlc.chain([self.marked(own, mark)]), ok=1)
+            self.assertIn("exported from this business folder", p.stderr)
+        self.assertEqual(self.trust()["reviewed"], 1)
+        other = self.marked(own, "ab" * 32)
+        self.importing(bdlc_sdlc.chain([other]))
+        self.assertEqual(self.trust()["reviewed"], 2)
+        first = self.record()[-1]["id"]
+        self.assertIn("already imported as", self.importing(bdlc_sdlc.chain([other]), ok=1).stderr)
+        lead = self.one(id="lead", action="note")
+        p = self.importing(bdlc_sdlc.chain([lead, other]), ok=1)  # known by its digest, not by its chain
+        self.assertIn(f"review entry 2 was already imported as part of {first}", p.stderr)
+        self.assertEqual(self.trust()["reviewed"], 2)
+
+
 class AnyFaultCountsNowhere(Rechained):
     def test_validate_and_trust_agree_on_every_field(self):
         self.begin(1)

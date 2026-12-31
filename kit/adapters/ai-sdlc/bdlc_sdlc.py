@@ -446,6 +446,14 @@ def repeated(entries):
     return None
 
 
+def folder_of(e):
+    """The business folder an entry says it was exported from, by the mark `audit-export` writes, or None
+    where it carries none or something else in its place. It is a statement of whoever built the chain."""
+    mark = inner(e).get("folder")
+    mark = mark.strip().lower() if isinstance(mark, str) else ""
+    return mark if re.fullmatch(r"[0-9a-f]{64}", mark) else None
+
+
 def seen_before(reviews, rec):
     """Why a review of this chain was already counted by an earlier import into this folder, whichever
     seat and kind of task it was for, or None. `reviews` holds pairs of an entry's place and its digests."""
@@ -471,15 +479,18 @@ def foreign_to(entries, rec, seat, category):
     reviews = {plain_id(x["id"]) for x in rec if x["type"] == "review"}
     for n, e in enumerate(entries, 1):
         b = inner(e)
-        if mark and b.get("folder") == mark:
+        if mark and folder_of(e) == mark:
             return f"entry {n} was exported from this business folder, so its verdicts are already in this record"
         if isinstance(b.get("hash"), str) and b["hash"] in hashes:
             return f"entry {n} is entry {b.get('id')} of this record, so its verdict is already counted here"
-        own = next((x for x in review_ids(e) if x in reviews), None) if verdict_word(e) is not None else None
+        # Every folder numbers its record alike, so an id says nothing of a review marked as another folder's.
+        unmarked = verdict_word(e) is not None and not folder_of(e)
+        own = next((x for x in review_ids(e) if x in reviews), None) if unmarked else None
         if own:
             return (
-                f"entry {n} has the id of review {own} of this record, whatever time it states, and an outside "
-                "log holds no review of this record"
+                f"entry {n} has the id of review {own} of this record and does not say which folder it came "
+                "from. If it came from another business folder, export the chain again there with this kit's "
+                "`audit-export`, so that it carries that folder's mark"
             )
     again = repeated(entries)
     if again:
