@@ -77,7 +77,7 @@
     "promotion": "A seat's level rose in one kind of task. One made on stated evidence names the decision that let it count (`on_stated_evidence`)",
     "ramp_ended": "The decider ended a seat's ramp after promotion before its day, with a reason. Every request in the category is then judged at the new level",
     "demotion": "A seat's level fell in one kind of task",
-    "level_restored": "A person set a seat file that stated a higher level than the record back to the level the record holds. It changes no level the record holds",
+    "level_restored": "A person set a seat file that stated a higher level than the record back to the level the record holds. A value in the file that is no level (0 to 3) is put right the same way. It changes no level the record holds: where the record held a value that is no level, a `demotion` with the trigger `level_repair`, by the same person, brings it to 0",
     "stop_test": "The stop was tested",
     "resume": "A stopped seat was resumed",
     "lever": "A control was changed",

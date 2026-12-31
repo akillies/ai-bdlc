@@ -154,8 +154,9 @@ def trust(d, seat_id, category):
         target <= min(3, cat.get("max_level", 3)),
         f"level {level}, cap {cat.get('max_level', 3)}",
     )
-    if cat["level"] != level:
-        add("the seat file and the record agree", False, levels_differ(d, seat, category, level))
+    apart = levels_differ(d, seat, category, rec)
+    if apart:
+        add("the seat file and the record agree", False, apart)
     cd = rec_cooldown
     add("no cooldown in force", not cd or now() >= ts(cd), cd or "none")
     need_days = pol["min_days_at_level"].get(str(level), 0)

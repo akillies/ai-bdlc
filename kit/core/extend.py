@@ -92,6 +92,9 @@ def lacking(d):
 NEEDS = {"ramp": "0.8.3", "selectors": "0.8.3", "superseded reports": "0.8.3", "checked quotes": "0.8.3"}
 
 
+MALFORMED = "malformed"  # what `required_kit` gives as the version for a value that states none
+
+
 def as_version(text):
     """A version as numbers that compare, or None for text that is not one."""
     parts = text.split(".") if isinstance(text, str) else []
@@ -106,22 +109,26 @@ def required_kit(d):
     fits = (
         isinstance(stated, dict) and as_version(stated.get("version")) and isinstance(stated.get("for"), list)
     )
-    return (stated["version"], [str(x) for x in stated["for"]]) if fits else ("in a form it cannot read", [])
+    return (stated["version"], [str(x) for x in stated["for"]]) if fits else (MALFORMED, [])
 
 
 def too_old(d):
-    """Why this kit may not be used on the folder, or None: the folder has used what a later kit brought."""
+    """Why this kit may not be used on the folder, or None: the folder has used what a later kit brought, or
+    states its need in a form that cannot be read, which is taken as the same."""
     version, uses = required_kit(d)
-    needed = as_version(version)
-    if version is None or needed and needed <= as_version(KIT_VERSION):
+    if version is None or version != MALFORMED and as_version(version) <= as_version(KIT_VERSION):
         return None
+    if version == MALFORMED:
+        what = "`requires_kit` in bdlc.json is malformed, so which kit this folder needs cannot be read. This kit is "
+        act = "Correct the field"
+    else:
+        what = f"this folder needs kit {clean(version, 40)} or later (`requires_kit` in bdlc.json), and this kit is "
+        act = "Update the kit, or correct the field if somebody typed it"
     return (
-        f"this folder needs kit {clean(version, 40)}"
-        + (" or later" if needed else "")
-        + f", and this kit is "
-        f"{KIT_VERSION}. "
+        f"{what}{KIT_VERSION}. "
         + (f"It uses {clean(', '.join(uses), 200)}, which this kit would misread. " if uses else "")
-        + "Nothing is read or written. Update the kit"
+        + f"This kit accepts a version up to {KIT_VERSION}, written as "
+        f'{{"version": "{KIT_VERSION}", "for": ["ramp"]}}. Only `validate` and `stop` run until then. {act}'
     )
 
 

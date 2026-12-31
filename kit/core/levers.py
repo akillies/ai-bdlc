@@ -13,7 +13,7 @@ from .gate import week_tokens
 from .learning import lessons
 from .metering import compute
 from .ranking import rank
-from .record import append, levels_of, pending, read_record, stopped_seats
+from .record import append, is_level, levels_of, pending, read_record, stopped_seats
 from .switches import seat_is_stopped, switch_word
 
 LEVERS = {  # name: (where, tighter means lower?)
@@ -372,7 +372,8 @@ def cmd_set(a):
             obj = seat_file(path)
             cat = obj["categories"][a.category or fail("--category is required")]
             old, cat["max_level"] = cat.get("max_level", 3), new
-            if min(cat["level"], levels_of(read_record(d), obj)[a.category]) > new:
+            said, held = cat.get("level"), levels_of(read_record(d), obj)[a.category]
+            if (min(said, held) if is_level(said) else held) > new:
                 fail("the seat is above that level now. Demote it first")
         elif where == "person":
             path = os.path.join(d, "roles", "role-map.json")

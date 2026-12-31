@@ -22,11 +22,11 @@ from .base import (
 )
 from .breaker import limit_faults
 from .evidence import import_faults
-from .extend import MARK_NAMES, core, each, lacking, required_kit
+from .extend import MARK_NAMES, core, each, lacking, required_kit, too_old
 from .gate import reach_of
 from .outcomes import outcome_faults
 from .ranking import WEIGHTS, confirmations, confirmed, known
-from .record import from_elsewhere, read_record, recorded_levels, unchanged_since, verify_chain
+from .record import from_elsewhere, is_level, read_record, recorded_levels, unchanged_since, verify_chain
 from .rights import FILE as RIGHTS_FILE
 from .rights import check_rights
 from .rightsparts import outside_notices
@@ -145,6 +145,8 @@ def notices(d):
 def need_line(d):
     """For `validate` and `verify`: the least kit version the folder states it needs, or nothing."""
     version, uses = required_kit(d)
+    if too_old(d):
+        return []  # a fault, which `validate` lists
     return [f"this folder needs kit {version} or later, since it uses {', '.join(uses)}"] if version else []
 
 
@@ -392,6 +394,11 @@ def check_seats(d, names, role_ids, sets, errs):
                 errs.append(
                     f"{n}: '{cat}' is not in the record. Run `register` (a seat starts at Level 0 or 1)"
                 )
+            elif not is_level(rl):
+                errs.append(
+                    f"{n}: the record holds {clean(rl, 20)} for '{cat}', which is no level. A listed person brings it "
+                    f"to Level 0 with `restore-level {d} --seat {s['id']} --by NAME`"
+                )
             elif rl != c["level"]:
                 errs.append(
                     f"{n}: '{cat}' says level {c['level']} but the record says {rl}. "
@@ -623,7 +630,9 @@ def check_version(d, errs):
         errs.append(
             f"bdlc.json: '{name}' is not a name the folder's mark has. Keep a value of your own under `ext`"
         )
-    errs += [f"bdlc.json: this kit cannot read {x}" for x in lacking(d)]
+    errs += [f"bdlc.json: this kit cannot read {x}" for x in lacking(d)] + (
+        [too_old(d)] if too_old(d) else []
+    )
     made_for = load(mark)["specification"]
     if tuple(map(int, made_for.split("."))) > tuple(map(int, SPEC_VERSION.split("."))):
         errs.append(

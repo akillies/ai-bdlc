@@ -35,10 +35,12 @@ from .record import (
     above_record,
     append,
     edited_hash,
+    is_level,
     pending,
     read_record,
     recorded_levels,
     recorded_limits,
+    repair_level,
     request_hash,
     same_request,
     stopped_seats,
@@ -283,18 +285,20 @@ def admit(d, req, as_if_stopped=(), as_if_level=None):
         # Refusals past the limit are not written one by one. One entry an hour says it happened.
         flag = "norecord" if any(e["type"] == "rate_limited" for e in recent) else "rate_limited"
         return ("deny", ["too many requests from this seat in the last hour; it waits"], flag), None
-    level = agreed_level(recorded_levels(rec), seat, req["category"])
-    if level is None:
-        return ("deny", ["the seat file and the record disagree about this seat's level"], None), None
+    level, why = agreed_level(recorded_levels(rec), seat, req["category"])
+    if why:
+        return ("deny", [why], None), None
     return None, (seat, rec, level if as_if_level is None else as_if_level)  # after the real check above
 
 
 def agreed_level(held, seat, category):
-    """The seat's level where its file and the record agree, or None. A file above the record in any category
-    refuses the whole seat, since nothing demotes it until that is put right."""
-    level = held.get((seat["id"], category))
-    same = type(level) is int and level in (0, 1, 2, 3) and level == seat["categories"][category]["level"]
-    return level if same and not above_record(held, seat) else None
+    """The seat's level where its file and the record agree, as (level, None), or (None, why not). What `demote`
+    refuses to act on, in any category, refuses the whole seat, since nothing demotes it until that is put right."""
+    level, above = held.get((seat["id"], category)), above_record(held, seat)
+    if is_level(level) and level == seat["categories"][category].get("level") and not above:
+        return level, None
+    why = "the seat file and the record disagree about this seat's level"
+    return None, why + (". " + repair_level("FOLDER", seat, above) if above else "")
 
 
 def misplaced(d, seat, req):

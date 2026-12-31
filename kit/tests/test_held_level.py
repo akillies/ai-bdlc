@@ -7,12 +7,13 @@ Run: python3 -m unittest discover kit/tests
 
 import json
 import os
+import random
 import shutil
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_bdlc import CAT, HOOK, KIT, OWNER, SEAT, bdlc_load  # noqa: E402
+from test_bdlc import CAT, HOOK, KIT, OWNER, SEAT, SECOND, bdlc_load  # noqa: E402
 from test_ramp import RampBase  # noqa: E402
 
 sys.path.insert(0, KIT)
@@ -148,6 +149,99 @@ class LevelsComeFromTheRecord(Held):
         self.assertIn(
             f"{SEAT}.json: '{CAT}' says level 3 but the record says 1", self.inproc("validate", self.d).stdout
         )
+
+
+MISSING = object()
+
+
+class ALevelIsAWholeNumberFromNoughtToThree(Held):
+    def typed(self, value):
+        doc = self.seat_file()
+        doc["categories"][CAT]["level"] = value
+        if value is MISSING:
+            del doc["categories"][CAT]["level"]
+        base.save(os.path.join(self.d, "seats", SEAT + ".json"), doc)
+
+    def bad(self):
+        rng = random.Random("levels")
+        whole = [-1, 4, -(10**9), 10**12, *(rng.choice((-1, 1)) * rng.randint(4, 99) for _ in range(4))]
+        parts = [0.0, 1.0, -0.5, float("inf"), *(rng.uniform(-4, 4) for _ in range(3))]
+        return [*whole, *parts, True, False, "1", "0", "", "three", None, [], [1], {}, {"level": 1}, MISSING]
+
+    def valid(self):
+        self.assertIn(self.held(), (0, 1, 2, 3))
+        self.assertIs(type(self.held()), int)
+
+    def test_a_value_that_is_no_level_is_a_level_above_the_record(self):
+        """A level is a whole number from 0 to 3. Any other value in a seat file is refused as a level above the
+        record is, naming `restore-level`, and no command writes one to the record or the file."""
+        self.at(1, 1)
+        self.evidence(2, outcome="caught_person")  # so that `watch` has a demotion to make
+        kept = os.path.join(self.tmp, "kept")
+        shutil.copytree(self.d, kept)
+        category = ("demote", self.d, *FOR, "--by", OWNER, "--trigger")
+        for value in self.bad():
+            with self.subTest(value=repr(value)):
+                self.typed(value)
+                n = len(self.record())
+                for args, actor in (
+                    ((*category, "counter_measure"), None),
+                    ((*category, "privacy_breach"), None),
+                    ((*category, "model_change"), None),
+                    (("log", self.d, "incident", *FOR, "--by", OWNER, "--kind", "privacy_breach"), None),
+                    (("watch", self.d), SEAT),
+                ):
+                    p = self.inproc(*args, actor=actor)
+                    self.assertIn("restore-level", p.stdout + p.stderr, args)
+                self.inproc("promote", self.d, *FOR, "--approver", OWNER, "--approver", SECOND, ok=1)
+                self.inproc("register", self.d, "--seat", SEAT, "--by", OWNER, ok=1)
+                self.assertNotEqual(self.inproc("validate", self.d).returncode, 0)
+                self.assertEqual([e["type"] for e in self.record()[n:]], ["watch"])
+                self.assertEqual(self.held(), 1)
+                self.assertIn("restore-level", self.trusted())
+                r = {"seat": SEAT, "category": CAT, "summary": "x"}
+                p = self.inproc("gate", self.d, "--request", json.dumps(r), actor=SEAT, ok=3)
+                self.assertIn(f"restore-level FOLDER --seat {SEAT}", json.loads(p.stdout)["reasons"][0])
+                self.inproc("restore-level", self.d, "--seat", SEAT, "--by", OWNER, ok=0)
+                self.assertEqual((self.held(), self.level()), (1, 1))
+                self.assertIn("DEMOTED", self.inproc("watch", self.d).stdout)
+                self.assertEqual((self.held(), self.level()), (0, 0))
+            shutil.rmtree(self.d)
+            shutil.copytree(kept, self.d)
+
+    def trusted(self):
+        return self.inproc("trust", self.d, *FOR, ok=0).stdout
+
+    def test_a_record_that_holds_no_level_is_brought_to_nought_by_a_named_person(self):
+        """Where the record itself holds a value that is no level, nothing is judged on it, and `restore-level`
+        brings the seat to Level 0 in the record and the file by a named person's recorded act."""
+        self.at(1, 1)
+        kept = os.path.join(self.tmp, "kept")
+        shutil.copytree(self.d, kept)
+        for value in (x for x in self.bad() if x is not MISSING and x is not None and x != float("inf")):
+            for said in (value, 0, 1):
+                with self.subTest(value=repr(value), said=repr(said)):
+                    moved = [{"category": CAT, "from": 1, "to": value}]
+                    fields = {"trigger": "counter_measure", "categories": [CAT], "changes": moved}
+                    record.append(self.d, "demotion", seat=SEAT, cooldown_days=0, **fields)
+                    self.typed(said)
+                    self.inproc("demote", self.d, *FOR, "--by", OWNER, "--trigger", "privacy_breach", ok=1)
+                    self.assertIn("LEVEL NOT IN THE RECORD", self.inproc("watch", self.d).stdout)
+                    self.inproc("promote", self.d, *FOR, "--approver", OWNER, ok=1)
+                    self.assertIn("restore-level", self.inproc("validate", self.d, ok=1).stdout)
+                    fix = ("restore-level", self.d, "--seat", SEAT, "--by", OWNER)
+                    self.inproc(*fix, actor=SEAT, ok=1)
+                    self.inproc(*fix, ok=0)
+                    self.valid()
+                    self.assertEqual((self.held(), self.level()), (0, 0))
+                    e = [e for e in self.record() if e["type"] == "demotion"][-1]
+                    self.assertEqual((e["trigger"], e["by"]), ("level_repair", OWNER))
+                    self.assertNotIn("restore-level", self.inproc("validate", self.d).stdout)
+                    r = {"seat": SEAT, "category": CAT, "summary": "x"}
+                    p = self.inproc("gate", self.d, "--request", json.dumps(r), actor=SEAT)
+                    self.assertNotIn("disagree", p.stdout)
+                shutil.rmtree(self.d)
+                shutil.copytree(kept, self.d)
 
 
 class AFileIsTheSeatItIsFiledAs(Held):

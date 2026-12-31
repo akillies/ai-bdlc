@@ -106,7 +106,9 @@ def main():
     a = ap.parse_args()
     try:
         declared_actor()  # a value that is no seat is refused before any command reads it as nobody
-        if a.cmd != "init" and extend.too_old(a.dir):
+        # A seat can always be stopped, and `validate` shows what is wrong. Neither lets a seat act.
+        still = a.cmd in ("init", "validate") or a.cmd == "stop" and not a.resume
+        if not still and extend.too_old(a.dir):
             fail(extend.too_old(a.dir))
         if a.cmd in ("hud", "desk", "init", "anchor"):
             a.fn(a)

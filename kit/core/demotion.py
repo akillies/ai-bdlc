@@ -12,15 +12,17 @@ import json
 
 from .base import DEMOTIONS, fail, load_seat, now, person, policy, save, seat_path
 from .entry import refresh_entry
-from .record import above_record, append, levels_of, of, read_record, recorded_levels, repair_level
+from .record import above_record, append, is_level, levels_of, of, read_record, recorded_levels, repair_level
 
 
-def levels_differ(d, seat, category, held):
-    """For `trust`: how the seat file and the record differ in this category, and what puts it right."""
+def levels_differ(d, seat, category, rec):
+    """For `trust`: how the seat file and the record differ in this category and what puts it right, or None."""
+    held, said = recorded_levels(rec).get((seat["id"], category)), seat["categories"][category].get("level")
     above = above_record({(seat["id"], category): held}, seat)
     if above:
         return repair_level(d, seat, above)
-    said = seat["categories"][category]["level"]
+    if said == held:
+        return None
     return (
         f"the seat file says level {said} and the record holds {held}. Run `promote` again to finish a promotion the "
         "file did not take, or bring the record back with `demote`"
@@ -53,7 +55,9 @@ def demote(d, seat_id, category, trigger, ref=None, model_version=None):
     for c in cats:
         cat, old = seat["categories"][c], held[c]
         new = 0 if target == 0 else max(0, old - 1) if target == "down" else min(old, 1)
-        new = min(new, cat["level"])  # the file is never raised here, so the two agree after any trigger
+        new = max(
+            0, min(new, cat["level"])
+        )  # the file is never raised here, so the two agree after any trigger
         if new == old:
             continue
         cat["level"] = new
@@ -97,8 +101,9 @@ def cmd_demote(a):
 
 
 def cmd_restore_level(a):
-    """Set a seat file back to the levels the record holds, where it states higher ones. It only lowers the
-    file, changes no level the record holds, and leaves an entry, since somebody typed the figure."""
+    """Set a seat file back to the levels the record holds, where it states higher ones or none that can be
+    read, and leave an entry, since somebody typed the figure. Where the record itself holds a value that is no
+    level, both go to Level 0, as a demotion in the record by the person named."""
     d = a.dir
     person(d, a.by, "set a seat file back to the record")
     seat = load_seat(d, a.seat)
@@ -108,15 +113,31 @@ def cmd_restore_level(a):
             f"seats/{a.seat}.json states no level above the record, so nothing is changed. Where it is below, run "
             "`promote` again to finish a promotion the file did not take, or `demote`"
         )
-    changes = []
+    changes, broken = [], []
     for c, (said, held) in above.items():
-        seat["categories"][c]["level"] = held
+        seat["categories"][c]["level"] = held if is_level(held) else 0
         changes.append({"category": c, "file_said": str(said)[:20], "record_holds": held})
+        if not is_level(held):
+            broken.append({"category": c, "from": held, "to": 0})
     save(seat_path(d, a.seat), seat)
+    if broken:
+        e = append(
+            d,
+            "demotion",
+            seat=a.seat,
+            trigger="level_repair",
+            by=a.by,
+            categories=[x["category"] for x in broken],
+            changes=broken,
+            notify=seat["accountable_person"],
+            cooldown_days=policy(d)["cooldown_days_one_level"],
+            action_required="the record held a value that is no level. Find out how it came there",
+        )
+        print(f"{e['id']}: the record held no level that can be read in {', '.join(e['categories'])}")
     e = append(d, "level_restored", seat=a.seat, by=a.by, changes=changes)
     refresh_entry(d, a.seat)
     for x in changes:
-        print(f"{e['id']}: {a.seat}/{x['category']} is at level {x['record_holds']}, as the record holds")
+        print(f"{e['id']}: {a.seat}/{x['category']} is at level {seat['categories'][x['category']]['level']}")
     print("Find out who changed the file. Then run `watch`, which demoted nothing for this seat until now.")
 
 
@@ -130,7 +151,7 @@ def register_demotion(cmd):
     p = cmd(
         "restore-level",
         cmd_restore_level,
-        "set a seat file that states a higher level than the record back to the record's level",
+        "set a seat file back to the record's level, where it states a higher one or none that can be read",
     )
     p.add_argument("--seat", required=True)
     p.add_argument("--by", required=True)

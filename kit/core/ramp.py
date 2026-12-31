@@ -60,7 +60,7 @@ from .base import (
 )
 from .breaker import paused_reason
 from .evidence import level_start
-from .record import append, read_record, request_hash, stopped_seats, verify_chain
+from .record import append, is_level, read_record, request_hash, stopped_seats, verify_chain
 from .signing import unsigned_grant
 from .zones import SAFE_SEAT, contained
 
@@ -237,7 +237,9 @@ def finished_promotion(d, seat_id, category, approvers):
         seat, rec = load_seat(d, seat_id), read_record(d)
         at, cat = level_start(rec, seat_id, category), seat["categories"].get(category)
         e = rec[at] if at is not None else None
-        if not cat or not e or e["type"] != "promotion" or cat["level"] != e["to_level"] - 1:
+        if not cat or not e or e["type"] != "promotion":
+            return False
+        if not is_level(cat.get("level")) or not is_level(e["to_level"]) or cat["level"] != e["to_level"] - 1:
             return False
         for x in approvers:
             person(d, x, "finish a promotion")

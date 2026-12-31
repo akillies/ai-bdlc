@@ -584,7 +584,7 @@ def demoted_by_incident(rec, seat_id, category):
             e["type"] == "demotion"
             and e.get("seat") == seat_id
             and category in e.get("categories", [])
-            and e.get("trigger") != "model_change"
+            and e.get("trigger") not in ("model_change", "level_repair")
         ):
             last = e
     ref = last.get("ref") if last else None

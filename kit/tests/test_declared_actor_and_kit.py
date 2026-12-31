@@ -21,6 +21,8 @@ from test_rehearse import folder_hash  # noqa: E402
 sys.path.insert(0, KIT)
 from core import base, extend, record  # noqa: E402
 
+REFUSED = r"this folder needs kit|which kit this folder needs"
+
 
 class Actor(RampBase):
     def note(self, actor):
@@ -147,18 +149,18 @@ class KitNeeded(RampBase):
                 base.save(mark, dict(plain, requires_kit=needed))
                 before = folder_hash(self.d)
                 for args in (
-                    ("verify",), ("validate",), ("trust", "--seat", SEAT, "--category", CAT), ("watch",), ("layers",),
-                    ("desk", "--person", OWNER), ("gate", "--request", "{}"), ("stop", "--all", "--by", OWNER),
+                    ("verify",), ("trust", "--seat", SEAT, "--category", CAT), ("watch",), ("layers",),
+                    ("desk", "--person", OWNER), ("gate", "--request", "{}"), ("stop", "--all", "--resume", "--by", OWNER),
                 ):  # fmt: skip
                     p = self.inproc(args[0], self.d, *args[1:], ok=1)
-                    self.assertIn("this folder needs kit", p.stderr)
+                    self.assertRegex(p.stderr, REFUSED)
                     self.assertIn(base.KIT_VERSION, p.stderr)
                     if isinstance(needed, dict) and isinstance(needed["version"], str):
                         self.assertIn(needed["version"], p.stderr)
                 self.assertEqual(hook().returncode, 2)
                 policy = os.path.join(KIT, "adapters", "policy", "bdlc_policy.py")
                 p = subprocess.run([sys.executable, policy, "table", self.d], capture_output=True, text=True)
-                self.assertIn("this folder needs kit", p.stderr)
+                self.assertRegex(p.stderr, REFUSED)
                 sdlc = [
                     os.path.join(KIT, "adapters", "ai-sdlc", "bdlc_sdlc.py"),
                     "audit-import",
@@ -168,7 +170,7 @@ class KitNeeded(RampBase):
                 ]
                 about = ["--seat", SEAT, "--category", CAT, "--by", OWNER]
                 p = subprocess.run([sys.executable, *sdlc, *about], capture_output=True, text=True)
-                self.assertIn("this folder needs kit", p.stderr)
+                self.assertRegex(p.stderr, REFUSED)
                 self.assertEqual(folder_hash(self.d), before)
 
     def test_a_kit_as_old_as_the_folder_needs_reads_it_and_a_later_need_is_kept(self):
@@ -183,3 +185,27 @@ class KitNeeded(RampBase):
                 self.d, "promotion", seat=SEAT, category=CAT, to_level=1, ramp={"fraction": 1, "days": 1}
             )
         self.assertEqual(self.needs(), {"version": base.KIT_VERSION, "for": ["another thing", "ramp"]})
+
+    def test_a_folder_whose_need_cannot_be_met_can_still_be_stopped_and_validated(self):
+        """Whatever `requires_kit` says, a person can stop every seat and run `validate`, and nothing that lets a
+        seat act runs. The message names the file, the field and a value this kit accepts."""
+        self.init()
+        mark = os.path.join(self.d, "bdlc.json")
+        plain = bdlc_load(mark)
+        later = {"version": "99.0", "for": ["ramp"]}
+        for needed in (later, "99.0", "junk", {"version": "junk", "for": []}, {"version": "1.0"}, 7, {}):
+            with self.subTest(needed=needed):
+                base.save(mark, dict(plain, requires_kit=needed))
+                trust = self.inproc("trust", self.d, "--seat", SEAT, "--category", CAT, ok=1)
+                said = [self.inproc("validate", self.d, ok=1).stdout, trust.stderr]
+                for text in said:
+                    for part in ("`requires_kit` in bdlc.json", f'"version": "{base.KIT_VERSION}"'):
+                        self.assertIn(part, text)
+                    self.assertEqual("malformed" in text, needed is not later)
+                    self.assertEqual("Update the kit" in text, needed is later)
+                self.inproc("stop", self.d, "--all", "--by", OWNER, ok=0)
+                self.assertIn(SEAT, record.stopped_seats(self.record()))
+                self.inproc("stop", self.d, "--all", "--resume", "--by", OWNER, ok=1)
+                self.assertIn(SEAT, record.stopped_seats(self.record()))
+                base.save(mark, plain)
+                self.inproc("stop", self.d, "--all", "--resume", "--by", OWNER, ok=0)

@@ -375,34 +375,47 @@ def recorded_levels(rec):
     return lv
 
 
+def is_level(x):
+    """Whether a value is a level: a whole number from 0 to 3, and no truth value, fraction or text."""
+    return type(x) is int and 0 <= x <= 3
+
+
 def above_record(levels, seat):
-    """Where a seat file states a higher level than the record holds, as {category: (the file's, the
-    record's)}. `levels` is `recorded_levels`. A level nobody promoted the seat to is never read as held. A
-    figure that is no level counts as above, and a category the record does not hold is left to `register`."""
+    """Where a seat file gives the seat something the record does not hold, as {category: (the file's, the
+    record's)}. `levels` is `recorded_levels`. A level above the record's, and a value that is no level in either,
+    are treated alike: nothing is judged on them until a person puts them right. A category the record does not
+    hold at all is left to `register`."""
     out = {}
     for c, cat in seat["categories"].items():
         held, said = levels.get((seat["id"], c)), cat.get("level")
-        if held is not None and (type(said) is not int or said > held):
+        if held is not None and (not is_level(held) or not is_level(said) or said > held):
             out[c] = (said, held)
     return out
 
 
 def levels_of(rec, seat):
-    """The level the record holds for the seat in each category of its file, and 0 where it holds none. What
-    is shown or counted as a seat's level is this and never the figure in its file."""
+    """The level the record holds for the seat in each category of its file, and 0 where it holds none, or a
+    value that is no level. What is shown or counted as a seat's level is this and never the file's figure."""
     held = recorded_levels(rec)
-    return {c: held.get((seat["id"], c), 0) for c in seat["categories"]}
+    got = {c: held.get((seat["id"], c)) for c in seat["categories"]}
+    return {c: n if is_level(n) else 0 for c, n in got.items()}
 
 
 def repair_level(d, seat, above):
-    """What a person is told where the seat file is above the record, with the command that puts it right."""
+    """What a person is told where the seat file and the record need `restore-level`, with that command."""
+
+    def told(x):
+        if x is None:
+            return "no level"
+        return f"level {x}" if is_level(x) else f"{clean(json.dumps(x), 20)}, which is no level,"
+
     what = ", ".join(
-        f"level {clean(said, 20)} in '{clean(c, 80)}' where the record holds {held}"
+        f"{told(said)} in '{clean(c, 80)}' where the record holds {told(held).rstrip(',')}"
         for c, (said, held) in above.items()
     )
     return (
         f"seats/{seat['id']}.json says {what}. The gate refuses this seat's requests, and it is not demoted from a "
-        "level it was never given. A listed person sets the file back to the record with "
+        "level it was never given. A listed person puts it right with "
         f"`restore-level {d} --seat {seat['id']} --by NAME`, then runs this again"
     )
 
