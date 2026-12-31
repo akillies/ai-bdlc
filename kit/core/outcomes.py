@@ -162,7 +162,8 @@ def follows(earlier, outcome, given, gate_id, who="seat", reason=None):
     """What this report does to the earlier ones, as the field to record, or none for a first report. There is
     one report for each allowed action, and a later entry may add three things: that an action reported as done
     was since reversed, the outside reference an earlier report left out, and what became of one reported as
-    not known. A listed person may also correct what the seat or its hook reported, and theirs then stands.
+    not known. A listed person may also confirm or correct what the seat or its hook reported, and theirs then
+    stands.
     The hook reports what the call returned, so its first report is never refused because the seat spoke
     before it: it takes the place of the seat's, unless it does not know. Once a person has said what became
     of an action, the seat and the hook may add only a missing reference, and a listed person may correct that
@@ -180,6 +181,10 @@ def follows(earlier, outcome, given, gate_id, who="seat", reason=None):
         )
     if who == "hook" and not any(by_the_hook(e) for e in earlier):
         return {} if outcome == "unknown" else {"supersedes": last["id"]}
+    if is_person and not settled and outcome == last.get("outcome") != "unknown":
+        return {
+            "supersedes": last["id"]
+        }  # a confirmation, which then stands over any later report but a person's
     if not (given and has_reference):
         if outcome == "reversed" and last.get("outcome") in ("ok", "unknown"):
             return {"adds_to": last["id"]}
@@ -329,10 +334,9 @@ def outcome_summary(rec, start, seat_id, category):
         if e["id"] in replaced:
             r = replaced[e["id"]]
             if r and e["id"] in reports and (by_a_person(r) or r["outcome"] != e["outcome"]):
+                did = "confirmed" if r["outcome"] == e["outcome"] else "corrected"
                 who = (
-                    f"{clean(r['by'], 80)} corrected that"
-                    if by_a_person(r)
-                    else "the tool hook's report stands"
+                    f"{clean(r['by'], 80)} {did} that" if by_a_person(r) else "the tool hook's report stands"
                 )
                 corrected.append(
                     f"{clean(e['ref'], 20)}: {VOICES[voice(e)]} said it {SAID[e['outcome']]} ({e['id']}), and "

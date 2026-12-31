@@ -8,6 +8,7 @@ Run: python3 -m unittest discover kit/tests
 
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -85,6 +86,42 @@ class Match(unittest.TestCase):
                 self.refused("to pay the invoice now", source, "longer word")
                 self.found("to pay the invoice", source, "to pay the invoice")
         self.found("able to pay the invoice", "he was - able to pay the invoice", "able to pay the invoice")
+
+    def test_no_match_begins_or_ends_inside_a_word_however_it_is_joined(self):
+        """A match never begins or ends inside a run of letters joined by any dash, soft hyphen, zero-width
+        character or line-end break, in any combination."""
+        rng = random.Random("verbatim edges")
+        dashes = [chr(c) for c in range(0x10000) if unicodedata.category(chr(c)) == "Pd"] + ["\u2212", "/"]
+        joiners = [*dashes, *vb.ZERO, vb.ZERO_SPACE]
+        ends = ["\n", "\r\n", "\r", "\u2028", "  \n", "\n\t ", " \r\n  "]
+        letters = "abcdefghijklmnopqrstuvwxyz\u00e9\u00f1"
+        word = lambda: "".join(rng.choice(letters) for _ in range(rng.randint(1, 7)))
+        for n in range(4000):
+            run = [rng.choice(joiners) for _ in range(rng.randint(1, 3))]
+            if rng.random() < 0.6:
+                run.insert(rng.randint(0, len(run)), rng.choice(ends))
+            a, b, gap = word(), word(), "".join(run)
+            rest = " ".join(word() + "xyz" for _ in range(3))
+            with self.subTest(n=n, gap=ascii(gap)):
+                self.refused(f"{b} {rest}", f"zz {a}{gap}{b} {rest} zz", "longer word")
+                self.refused(f"{rest} {a}", f"zz {rest} {a}{gap}{b} zz", "longer word")
+                self.found(rest, f"zz {a}{gap}{b} {rest} {a}{gap}{b}", rest)
+        for gap in (
+            " ",
+            "\n",
+            " - ",
+            " \u2013 ",
+            " \u2013\n",
+            "\n- ",
+            ".\n",
+            ", ",
+            "' ",
+            "'\n",
+            " \u200b",
+            "\u200b ",
+        ):
+            with self.subTest(apart=ascii(gap)):
+                self.found("able to pay the fee", f"he is{gap}able to pay the fee", "able to pay the fee")
 
     def test_a_hyphen_between_figures_at_a_line_break_is_kept(self):
         self.refused("between 1020 and 40 days", "between 10-\n20 and 40 days")

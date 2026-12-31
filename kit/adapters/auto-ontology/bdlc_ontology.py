@@ -23,6 +23,10 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+
+from core.base import TOO_DEEP, load, read_json, too_deep  # noqa: E402
+
 TOOL = os.path.join(HERE, "..", "..", "bdlc.py")
 SYSTEM = "auto-ontology"
 LIMIT = 1000  # the most characters of a description kept on a kind
@@ -44,8 +48,10 @@ def read_model(path):
     except OSError as e:
         stop(f"{path} could not be read ({e.strerror or e})")
     try:
-        doc = json.loads(text)
-    except ValueError:
+        doc = read_json(text)
+    except ValueError as e:
+        if not isinstance(e, json.JSONDecodeError):  # it is JSON, and not in a form that is read
+            stop(f"{path} is refused: {e}")
         try:
             import yaml
         except ImportError:
@@ -56,6 +62,10 @@ def read_model(path):
             )
         try:
             doc = yaml.safe_load(text)
+            if too_deep(doc):
+                raise RecursionError
+        except RecursionError:
+            stop(f"{path} is refused: {TOO_DEEP}")
         except yaml.YAMLError as e:
             stop(f"{path} is neither JSON nor YAML that can be read ({str(e).splitlines()[0]})")
     layer = doc.get("semantic_layer") if isinstance(doc, dict) else None
@@ -154,8 +164,10 @@ def read_kinds(folder):
     path = os.path.join(folder, "ONTOLOGY.json")
     if not os.path.exists(path):
         stop(f"{folder} is not a business folder: it has no ONTOLOGY.json")
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)["kinds"]
+    try:
+        return load(path)["kinds"]
+    except ValueError as e:
+        stop(f"{path} cannot be read ({e})")
 
 
 def compare(folder, doc):

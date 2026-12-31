@@ -54,19 +54,20 @@ def stopped_file(seat):
 
 
 def seat_and_levels(d, seat):
-    """A seat's file, the level the record holds in each of its categories, and why the file is refused, as
-    (seat, levels, None) or (None, None, why)."""
+    """A seat's file, the level the record holds in each of its categories, the record, and why they cannot be
+    used, as (seat, levels, record, None) or (None, None, None, why)."""
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     from core.base import load, seat_path, wrong_seat_file
     from core.record import levels_of, read_record
 
     try:
-        doc = load(seat_path(d, seat))
-    except (OSError, ValueError) as e:
-        return None, None, f"the seat's file cannot be read ({e}). A person must look"
+        doc, rec = load(seat_path(d, seat)), read_record(d)
+    except (OSError, ValueError, SystemExit) as e:  # a command would end here; the server answers and goes on
+        said = "the record is damaged" if isinstance(e, SystemExit) else str(e)
+        return None, None, None, f"the seat's file or the record cannot be read ({said}). A person must look"
     why = wrong_seat_file(seat_path(d, seat), doc)
-    return (None, None, why) if why else (doc, levels_of(read_record(d), doc), None)
+    return (None, None, None, why) if why else (doc, levels_of(rec, doc), rec, None)
 
 
 def halted(rec, seat):
@@ -375,7 +376,7 @@ class Kit:
                 "role",
                 "seat",
             ]
-            s, _, why = seat_and_levels(d, seat)
+            s, _, _, why = seat_and_levels(d, seat)
             if why:
                 return why, True
             parts = {
@@ -420,14 +421,9 @@ class Kit:
                 args += ["--summary", a["summary"]]
             return self.run(*args, hold_ok=True)
         if name == "my_status":
-            s, levels, why = seat_and_levels(d, seat)
+            s, levels, rec, why = seat_and_levels(d, seat)
             if why:
                 return why, True
-            rec = []
-            rp = os.path.join(d, "record", "decisions.jsonl")
-            if os.path.exists(rp):
-                with open(rp) as f:
-                    rec = [json.loads(line) for line in f if line.strip()]
             closed = {e.get("ref") for e in rec if e["type"] in ("review", "superseded", "answer")}
             waiting = [
                 {"id": e["id"], "kind": "action", "decision": e.get("decision")}
@@ -1115,9 +1111,12 @@ def main():
     if a.seat and not os.path.exists(os.path.join(folder, "seats", os.path.basename(a.seat) + ".json")):
         ap.error("no such seat in that folder")
     if a.person:
-        with open(os.path.join(folder, "roles", "role-map.json")) as f:
-            if a.person not in {p["name"] for p in json.load(f)["people"]}:
-                ap.error("that person is not listed in the role map")
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        from core.base import people
+
+        if a.person not in people(folder):
+            ap.error("that person is not listed in the role map")
     serve(Kit(folder, seat=os.path.basename(a.seat) if a.seat else None, person=a.person))
 
 

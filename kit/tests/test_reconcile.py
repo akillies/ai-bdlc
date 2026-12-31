@@ -209,8 +209,8 @@ class Corrected(Outside):
         self.done(a, "ok")
         self.assertIn("already recorded", self.done(a, "failed", ok=1).stderr)
         self.assertIn("a seat may not", self.done(a, "failed", "--by", OWNER, ok=1).stderr)
-        self.correct(a, "ok", ok=1)  # the same thing again is no correction
         self.correct(a, "failed")
+        self.correct(a, "failed", ok=1)  # a person's own report again adds nothing
         self.correct(b, "unknown")
         self.correct(c, "ok")
         for item, outcome in (
@@ -225,6 +225,24 @@ class Corrected(Outside):
         self.assertIn("give --reason", self.correct(a, "ok", ok=1, who=SECOND).stderr)
         self.done(c, "ok", *self.ref("7"))  # a missing reference is still welcome
         self.correct(b, "failed")  # and a person who did not know may say what they learned
+
+    def test_a_persons_confirmation_stands_over_a_later_report_by_the_seat_or_the_hook(self):
+        """A person may confirm what the seat or the hook reported, and what they confirmed is not undone by a
+        later report of either."""
+        for outcome in ("ok", "failed", "cancelled"):
+            a = self.allowed(body=outcome)
+            self.done(a, outcome)
+            self.assertIn("takes the place of", self.correct(a, outcome).stdout)
+            other = "ok" if outcome == "failed" else "failed"
+            self.assertIn("a person has already said", self.done(a, other, ok=1).stderr)
+            args = next(e for e in self.record("gate") if e["id"] == a)["request"]["detail"]
+            hooked = ("done", self.d, "--seat", SEAT, "--tool", TOOL, "--outcome", other, "--args", args)
+            self.assertNotEqual(self.inproc(*hooked, actor=SEAT).returncode, 0)
+            self.assertEqual(self.record("carried_out")[-1]["reported_by"], "person")
+        text, t = self.trust()
+        self.assertEqual(t["outcomes"]["said"]["person"], {"ok": 1, "failed": 1, "cancelled": 1})
+        self.assertEqual((t["outcomes"]["said"]["seat"], t["outcomes"]["said"]["hook"]), ({}, {}))
+        self.assertIn(f"{OWNER} confirmed that: it succeeded", text)
 
     def test_a_person_corrects_a_persons_report_with_a_reason_and_nobody_else_does(self):
         """A person's report gives way to a listed person's later one that states why, its author's included, and

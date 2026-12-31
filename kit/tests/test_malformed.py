@@ -79,8 +79,6 @@ class Malformed(Base):
                     ("put", self.d, "policy", "--by", OWNER, "--file", proposed),
                     ("replay", self.d, "--replace", "policy.json=" + proposed),
                 ):
-                    if args[0] == "replay" and n < 1000 and not deep.endswith("["):
-                        continue  # a file of the folder may be nested as deeply as it can be read
                     p = self.told(args)
                     self.assertEqual(p.returncode, 1)
                     self.assertTrue(p.stderr.startswith("error: "), p.stderr[-500:])
@@ -91,6 +89,47 @@ class Malformed(Base):
                 self.assertEqual(json.loads(out.getvalue())["error"]["code"], -32700)
         with open(path) as f:
             self.assertEqual(f.read(), before)
+
+    def entries(self):
+        with open(os.path.join(self.d, "record", "decisions.jsonl")) as f:
+            return sum(1 for _ in f)
+
+    def test_the_hook_and_the_adapters_read_no_deeper_than_the_gate(self):
+        """Every reader of JSON the kit did not write refuses what the gate refuses, with a message: the hook
+        under a rule written by hand, each adapter that takes a file, and `reconcile`."""
+        adapters = os.path.join(KIT, "adapters")
+        rule = {"tool": "Mail", "category": "invoice-reminders", "reach": "internal", "stakes": 2}
+        with open(self.path("hook-map.json"), "w") as f:
+            json.dump({"rules": [rule]}, f)
+        env = dict(os.environ, BDLC_DIR=self.d, BDLC_SEAT=SEAT)
+        taken = os.path.join(self.tmp, "taken.json")
+        n = self.entries()
+        for depth, refused in ((90, False), (101, True), (5000, True), (100000, True)):
+            deep = "[" * depth + "]" * depth
+            call = f'{{"tool_name": "Mail", "tool_input": {{"x": {deep}}}}}'
+            hook = [sys.executable, os.path.join(adapters, "claude-code", "gate-hook.py")]
+            p = subprocess.run(hook, input=call, capture_output=True, text=True, env=env)
+            self.assertEqual(p.returncode, 2)
+            self.assertEqual("could not be read" in p.stderr, refused, p.stderr)
+            if not refused:
+                n = self.entries()  # it reached the gate
+                continue
+            with open(taken, "w") as f:
+                f.write(deep)
+            for args in (
+                ("auto-ontology/bdlc_ontology.py", "import", self.d, "--model", taken, "--by", OWNER),
+                ("auto-ontology/bdlc_ontology.py", "drift", self.d, "--model", taken),
+                ("ai-sdlc/bdlc_sdlc.py", "audit-verify", taken),
+            ):
+                p = subprocess.run(
+                    [sys.executable, os.path.join(adapters, args[0]), *args[1:]],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(p.returncode, 1, p.stderr)
+                self.assertNotIn("Traceback", p.stderr)
+                self.assertIn("nested too deeply", p.stderr)
+            self.assertEqual(self.entries(), n)
 
     def actions(self):
         with open(self.path(CAT_FILE)) as f:

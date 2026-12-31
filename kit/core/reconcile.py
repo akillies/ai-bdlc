@@ -19,11 +19,10 @@ nothing else of its content is kept but identifiers, states and times."""
 import datetime as dt
 import hashlib
 import io
-import json
 import os
 import stat
 
-from .base import KIT, clean, fail, load, now, once_each, person, ts
+from .base import KIT, TOO_DEEP, clean, fail, load, now, person, read_json, ts
 from .binding import catalogue
 from .outcomes import (
     COUNTS,
@@ -112,12 +111,14 @@ def read_runs(path):
         if not line.strip():
             continue
         try:
-            x = json.loads(line, parse_constant=_constant, object_pairs_hook=once_each)
+            x = read_json(line, _constant)
             why = run_fault(x, schema, latest)
-        except RecursionError:
-            why = "it is nested too deeply to read"
-        except ValueError:
-            why = "it is not one JSON object with each key once"
+        except ValueError as e:
+            why = (
+                "it is nested too deeply to read"
+                if str(e) == TOO_DEEP
+                else "it is not one JSON object with each key once"
+            )
         if not why and x["run"] in runs:
             why = f"it repeats the run of line {runs[x['run']]['line']}. Write each run once, in its latest state"
         if not why and len(runs) == MAX_RUNS:

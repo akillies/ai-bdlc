@@ -484,9 +484,9 @@ def main():
             )
         rules = read_map(map_path)
         try:
-            from core.base import once_each
+            from core.base import read_json
 
-            payload = json.load(sys.stdin, object_pairs_hook=once_each)
+            payload = read_json(sys.stdin.read())
         except ValueError as e:
             if not isinstance(e, json.JSONDecodeError):  # the tool may read the value the gate did not
                 raise Told(f"the tool call could not be read: {str(e)[:200]}.") from None

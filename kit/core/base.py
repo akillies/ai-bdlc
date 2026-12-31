@@ -287,32 +287,34 @@ MAX_DEPTH = 100  # objects and lists inside one another. Readers further in walk
 TOO_DEEP = "it is nested too deeply to read. Send it in a simpler form"
 
 
-def read_json(text):
+def read_json(text, parse_constant=None):
     """JSON given as text, with each key once. Raises ValueError for any text that cannot be read, one
-    nested too deeply included, so a caller refuses it as it refuses any other."""
+    nested too deeply included, so a caller refuses it as it refuses any other. `parse_constant` is given the
+    words NaN and Infinity, for a reader that refuses them. Every file or text the kit did not write itself is
+    read here."""
     try:
-        got = json.loads(text, object_pairs_hook=once_each)
+        got = json.loads(text, object_pairs_hook=once_each, parse_constant=parse_constant)
     except RecursionError:
         raise ValueError(TOO_DEEP) from None
-    level = [got]
-    for _ in range(MAX_DEPTH):
-        level = [
-            x
-            for v in level
-            if isinstance(v, (dict, list))
-            for x in (v.values() if isinstance(v, dict) else v)
-        ]
+    if too_deep(got):
+        raise ValueError(TOO_DEEP)
+    return got
+
+
+def too_deep(value):
+    """Whether a value holds more than MAX_DEPTH objects and lists inside one another."""
+    level = [value]
+    for _ in range(MAX_DEPTH + 1):
+        level = [x for x in level if isinstance(x, (dict, list))]
         if not level:
-            return got
-    raise ValueError(TOO_DEEP)
+            return False
+        level = [x for v in level for x in (v.values() if isinstance(v, dict) else v)]
+    return True
 
 
 def load(path):
     with open(path) as f:
-        try:
-            return json.load(f, object_pairs_hook=once_each)
-        except RecursionError:
-            raise ValueError(TOO_DEEP) from None
+        return read_json(f.read())
 
 
 def save(path, obj):

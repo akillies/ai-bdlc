@@ -22,7 +22,8 @@ The match is word for word. These differences, and no others, are tolerated on e
 Letter case, punctuation, dashes, digits and every word must agree. An ellipsis stands for itself and never for
 words left out: a quote with words left out is given as separate quotes. A match may not begin or end inside a
 word, a hyphenated word, a contraction or a number, since `able to pay` is not what `unable to pay` says. A dash
-of any kind or a slash with a letter or figure on each side counts as inside a word.
+of any kind, a slash, a soft hyphen or a zero-width character with a letter or figure on each side counts as inside
+a word, alone or several together, and also where a line ends among them. White space on one line parts two words.
 
 Where a match rests on any tolerance, the entry keeps the source's own characters beside the quote, and a
 person is shown both, with each line break and each character that does not show written out."""
@@ -40,6 +41,8 @@ MIN_CHARS, MIN_WORDS = 12, 3  # a shorter quote is found in too many places to p
 MAX_QUOTE, MAX_QUOTES, MAX_PLACES = 600, 5, 100
 MAX_SOURCE = 1_000_000  # bytes
 MAX_FOUND = 4 * MAX_QUOTE  # characters of the source one quote may stretch over, white space included
+
+AROUND = 500  # characters read on each side of a recorded place, to see whether it ends inside a word
 
 ZERO_SPACE = "\u200b"
 ZERO = frozenset("\u200c\u200d\u2060\ufeff\u00ad")
@@ -98,24 +101,47 @@ def wordy(c):
     return c.isalnum() or c == "_" or extends(c)
 
 
-def inside(s, i):
-    """Whether position `i` of a folded text falls within a word, a hyphenated word, a contraction or a number."""
-    if not 0 < i < len(s):
+APOSTROPHES = "'\u2018\u2019\u201a\u201b"
+LINE_ENDS = frozenset("\n\r\x0b\x0c\x85\u2028\u2029")
+
+
+def links(c):
+    """Whether a character may stand between two letters of one word, or between two words."""
+    return dash(c) or spacing(c) or c in ZERO or c in APOSTROPHES or c in ".,"
+
+
+def one_word(a, gap, b):
+    """Whether what stands between two letters or figures `a` and `b` makes them parts of one word, hyphenated
+    word, contraction or number. A dash of any kind and a character that does not show join them, in any number and
+    order, and so do these with a line end among them. White space on one line parts them, whatever is beside it."""
+    seen = "".join(c for c in gap if c not in ZERO and c != ZERO_SPACE)
+    dashed = any(map(dash, seen))
+    if UNSPACED.match(a) and UNSPACED.match(b) and not dashed:
         return False
-    left, right = s[i - 1], s[i]
-    before, after = s[i - 2] if i > 1 else " ", s[i + 1] if i + 1 < len(s) else " "
-    if JOINT in (left, right):
+    if not seen or seen in APOSTROPHES:
         return True
-    if wordy(left) and wordy(right):
-        return not (UNSPACED.match(left) and UNSPACED.match(right))
+    if seen in ".,":
+        return a.isdigit() and b.isdigit()
+    if any(c in APOSTROPHES or c in ".," for c in seen):
+        return False
+    if not all(LINE_ENDS & set(run) for run in re.findall(r"\s+", seen)):
+        return False
+    return dashed or len(seen) < len(gap)
 
-    def joins(a, mark, b):
-        return ((dash(mark) or mark == "'") and wordy(a) and wordy(b)) or (
-            mark in ".," and a.isdigit() and b.isdigit()
-        )
 
-    signed = right.isdigit() and left in "-\u2212" and not wordy(before)
-    return joins(left, right, after) or joins(before, left, right) or signed
+def inside(source, at):
+    """Whether offset `at` of a source falls within a word, a hyphenated word, a contraction or a number. This is
+    the one test of a word's edge, and it reads the source's own characters."""
+    i = j = at
+    while i and links(source[i - 1]):
+        i -= 1
+    while j < len(source) and links(source[j]):
+        j += 1
+    beside = i and j < len(source) and wordy(source[i - 1]) and wordy(source[j])
+    if beside and one_word(source[i - 1], source[i:j], source[j]):
+        return True
+    before = [c for c in source[i:at] if c not in ZERO]
+    return at == j < len(source) and source[j].isdigit() and bool(before) and before[-1] in "-\u2212"
 
 
 def pieces(q):
@@ -189,10 +215,11 @@ def find_quote(quote, source):
         a, b = m.span()
         # An accent left behind at either edge would make the quote another word.
         split = (a and spans[a - 1] == spans[a]) or (b < len(s) and spans[b] == spans[b - 1])
-        if split or inside(s, a) or inside(s, b):
+        start, end = spans[a][0], spans[b - 1][1]
+        if split or inside(source, start) or inside(source, end):
             within = within or b
         else:
-            places.append((spans[a][0], spans[b - 1][1]))
+            places.append((start, end))
             if len(places) == MAX_PLACES:
                 break
     if places:
@@ -221,8 +248,8 @@ def still_there(item, source):
     kept = {k: item[k] for k in ("as_in_source", "line_end_hyphen") if k in item}
     if kept != ({} if source[start:end] == item["text"] else rests_on(item["text"], source[start:end])):
         return False
-    first = max(0, start - 50)
-    return (start - first, end - first) in find_quote(item["text"], source[first : end + 50])["places"]
+    first = max(0, start - AROUND)
+    return (start - first, end - first) in find_quote(item["text"], source[first : end + AROUND])["places"]
 
 
 def shown(text, limit=MAX_QUOTE):

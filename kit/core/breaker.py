@@ -19,7 +19,8 @@ Where a listed person corrects a report of the seat or the hook, the person's is
 where the seat reported a call before the hook did, the hook's is read and the seat's is not. A success corrected
 to a failure adds to the run when that is recorded, since that is when it is known. A failure corrected to a
 success is a success at the place of the first report it corrects, so it takes away that
-failure and leaves the ones after it. The hook's standing rests on the hook map: a seat that may run
+failure and leaves the ones after it. A failure a person or the hook confirms is one failure, at the place it was
+first reported. The hook's standing rests on the hook map: a seat that may run
 the kit's own `done --tool` through a rule could report as the hook does."""
 
 import os
@@ -53,12 +54,25 @@ def standing(e):
     return e.get("origin") == HOOKED or (bool(e.get("by")) and not by_the_seat(e))
 
 
+def confirmed_failures(rec, replaced):
+    """The first report of each failure a later report repeats, as {its id: the report that stands}."""
+    out, seen = {}, set()
+    for e in rec:
+        stands = replaced.get(e["id"])
+        if stands and failed_report(e) and failed_report(stands) and stands["id"] not in seen:
+            seen.add(stands["id"])
+            out[e["id"]] = stands
+    return out
+
+
 def scan(rec, seat_id, category):
     """Read the record backward for this seat and category. Returns the failed reports at its end, latest first,
     since the last success that may end them or the last failure a person acknowledged, and the id of the
     acknowledgement that cleared the scan, if one did. A success the seat reported of itself is passed over
     while the run holds a failure of higher standing."""
     acks, run, replaced = {}, [], corrected_reports(rec)
+    first = confirmed_failures(rec, replaced)
+    confirming = {x["id"] for x in first.values()}
     for e in reversed(rec):
         if e["type"] == "acknowledged":
             acks.setdefault(e.get("ref"), e["id"])
@@ -66,10 +80,17 @@ def scan(rec, seat_id, category):
             if e["id"] in replaced:  # a report of higher standing is read in its place
                 if e["id"] in acks:
                     return run, acks[e["id"]]
+                if e["id"] in first:  # a failure confirmed later is one failure, at the place it was reported
+                    if first[e["id"]]["id"] in acks:
+                        return run, acks[first[e["id"]]["id"]]
+                    run.append(first[e["id"]])
+                    continue
                 if e.get("supersedes"):
                     continue  # the first report of the action is the place, and this is a later one
                 if (replaced[e["id"]] or {}).get("outcome") == "ok":
                     return run, None
+                continue
+            if e["id"] in confirming:
                 continue
             if e.get("supersedes") and e.get("outcome") == "ok":
                 continue  # a success where the report it corrects stands, and none now

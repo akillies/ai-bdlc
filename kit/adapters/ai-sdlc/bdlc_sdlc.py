@@ -31,6 +31,10 @@ import unicodedata
 from decimal import Decimal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+
+from core.base import TOO_DEEP, read_json  # noqa: E402
+
 TOOL = os.path.join(HERE, "..", "..", "bdlc.py")
 
 
@@ -121,7 +125,7 @@ def verify(entries):
 def read_record(folder):
     path = os.path.join(folder, "record", "decisions.jsonl")
     with open(path) as f:
-        return [json.loads(line) for line in f if line.strip()]
+        return [read_json(line) for line in f if line.strip()]
 
 
 def folder_mark(rec):
@@ -223,7 +227,10 @@ def cmd_audit_export(a):
 
 def cmd_audit_verify(a):
     with open(a.file, encoding="utf-8") as f:
-        entries = [json.loads(line) for line in f if line.strip()]
+        try:
+            entries = [read_json(line) for line in f if line.strip()]
+        except ValueError as e:
+            sys.exit(f"error: the chain {a.file} cannot be read as JSON on each line ({e})")
     ok, msg = verify(entries)
     print(msg)
     sys.exit(0 if ok else 1)
@@ -297,8 +304,8 @@ def verdict_table(path):
         return dict(BUILT_IN), None
     raw = file_bytes(path, "map", MAX_MAP)
     try:
-        given = json.loads(raw.decode("utf-8"), parse_constant=refuse_constant)
-    except (ValueError, RecursionError):
+        given = read_json(raw.decode("utf-8"), refuse_constant)
+    except ValueError:
         sys.exit(f"error: the map {path} is not JSON in UTF-8. Nothing was imported")
     if not isinstance(given, dict) or any(
         not isinstance(v, str) or v not in VERDICTS or NOT_TEXT in k for k, v in given.items()
@@ -383,15 +390,15 @@ def read_chain(path):
     for n, line in enumerate(io.StringIO(text, newline=None), 1):
         if line.strip():
             try:
-                entries.append(json.loads(line, parse_constant=refuse_constant))
-            except RecursionError:
+                entries.append(read_json(line, refuse_constant))
+            except ValueError as e:
+                if str(e) == TOO_DEEP:
+                    sys.exit(
+                        f"error: line {n} of the chain {path} is nested too deeply to read. Nothing was imported"
+                    )
                 sys.exit(
-                    f"error: line {n} of the chain {path} is nested too deeply to read. Nothing was imported"
-                )
-            except ValueError:
-                sys.exit(
-                    f"error: line {n} of the chain {path} is not JSON, or holds NaN or Infinity, which JSON does "
-                    "not allow. Nothing was imported"
+                    f"error: line {n} of the chain {path} is not JSON, holds NaN or Infinity, which JSON does "
+                    "not allow, or states a key twice. Nothing was imported"
                 )
     for n, e in enumerate(entries, 1):
         if not isinstance(e, dict):
@@ -560,7 +567,6 @@ def cmd_audit_import(a):
     are no guarantee. What limits an import is that it can only count against the seat: a rejection lowers
     the acceptance rate and its bound where stated evidence counts, and an acceptance is shown and adds to
     nothing. Each dated review leaves its digests in the entry, for the check on later chains."""
-    sys.path.insert(0, os.path.join(HERE, "..", ".."))
     from core import signing  # noqa: F401  (its check on a named person is registered when it loads)
     from core.base import clean, load_seat, locked, person, seat_path
     from core.evidence import IMPORT_BOUND, IMPORT_REVIEWS
@@ -808,7 +814,7 @@ def cmd_task(a):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}", a.key) or not os.path.exists(sent):
         sys.exit(f"error: nothing was sent to engineering with the key '{a.key}'. See {a.dir}/to-engineering")
     with open(sent) as f:
-        item = plain(json.load(f))
+        item = plain(read_json(f.read()))
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*-[0-9]+(\.[0-9]+)?", a.id):
         sys.exit("error: --id must look like PREFIX-123")
     title = re.sub(r"\s+", " ", item["title"]).strip()
@@ -944,7 +950,7 @@ def unquoted(v):
         return v[1:-1].replace("''", "'")
     if len(v) > 1 and v[0] == v[-1] == '"':
         try:
-            return json.loads(v)
+            return read_json(v)
         except ValueError:
             return v
     return v
@@ -984,7 +990,7 @@ def sent_key(folder, front):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}", key) or not os.path.exists(sent):
         sys.exit(f"error: nothing was sent to engineering with the key '{key}'. See {folder}/to-engineering")
     with open(sent) as f:
-        item = plain(json.load(f))
+        item = plain(read_json(f.read()))
     if block.get("item") != one_line(item.get("business_item", "")):
         sys.exit(
             f"error: that task's bdlc block names the item '{one_line(block.get('item', ''))}', and the key "

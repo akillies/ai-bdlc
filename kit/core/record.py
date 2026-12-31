@@ -95,7 +95,7 @@ def business_id(d):
             if line.strip():
                 try:
                     return str(json.loads(line).get("hash") or "")[:16]
-                except (ValueError, AttributeError):
+                except (ValueError, AttributeError, RecursionError):
                     return ""
     return ""
 

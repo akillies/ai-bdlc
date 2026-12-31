@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.join(HERE, "..", "..")
 sys.path.insert(0, KIT)
 import core as bdlc  # noqa: E402  the reference rules, used read-only
+from core.base import load  # noqa: E402
 from core.waitflag import age_days, queue_items, say_item  # noqa: E402
 
 LISTED = 20  # items named in one message; the brief holds the rest
@@ -45,8 +46,7 @@ def read_state(path):
     if not path or not os.path.exists(path):
         return {}
     try:
-        with open(path) as f:
-            got = json.load(f)
+        got = load(path)
         return {str(k): str(v) for k, v in got["announced"].items()}
     except (OSError, ValueError, KeyError, AttributeError):
         sys.exit(f"ERROR the state file {path} could not be read. Move it aside to announce everything again")

@@ -22,7 +22,7 @@ import subprocess
 import sys
 import tempfile
 
-from .base import SIGNERS, SIGNING, clean, fail, load, people, person, policy, seats
+from .base import SIGNERS, SIGNING, clean, fail, load, people, person, policy, read_json, seats
 from .record import append, read_record, record_path, verify_chain
 from .rights import table
 from .seal import ENVELOPE, split
@@ -196,7 +196,7 @@ def entry_fault(rec, e, keys):
     if not isinstance(text, str) or not isinstance(signature, str):
         return "carries no signature"
     try:
-        said = json.loads(text)
+        said = read_json(text)
         name = said["person"]
         rebuilt = entry_statement(rec, e, name, said["command"])
     except (ValueError, KeyError, TypeError, IndexError, AttributeError):
@@ -216,7 +216,7 @@ def entry_fault(rec, e, keys):
 def signer_of(e):
     """The person and command an entry's signed statement names, or None when it carries none."""
     try:
-        said = json.loads(e["signed"])
+        said = read_json(e["signed"])
         return str(said["person"]), str(said["command"])
     except (ValueError, KeyError, TypeError):
         return None

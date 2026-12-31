@@ -6,7 +6,7 @@ import json
 import os
 import sys
 
-from .base import KIT
+from .base import KIT, load
 
 
 def load_layers():
@@ -51,8 +51,7 @@ def mark(d):
     path = os.path.join(d, "bdlc.json")
     if not os.path.exists(path):
         return {}
-    with open(path) as f:
-        stated = json.load(f)
+    stated = load(path)
     return stated if isinstance(stated, dict) else {}
 
 

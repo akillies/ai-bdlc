@@ -225,7 +225,7 @@ def desk_call(conn, path, body=None, timeout=120):
     req = urllib.request.Request(url, data=data, headers=headers, method="GET" if body is None else "POST")
     try:
         with urllib.request.build_opener(*handlers).open(req, timeout=timeout) as r:
-            return True, json.loads(r.read(4_000_000).decode("utf-8", "replace")), key
+            return True, read_json(r.read(4_000_000).decode("utf-8", "replace")), key
     except urllib.error.HTTPError as e:
         said = scrubbed(e.read(600).decode("utf-8", "replace"), key)
         return False, f"The place answered with an error ({e.code}). {' '.join(said.split())[:400]}", key
