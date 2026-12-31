@@ -56,6 +56,7 @@ The MCP server, the adapters and the desk (`bdlc.py desk`, a page served on this
 | `gate` | Whether a proposed action may proceed; a seat's requests and questions | §8 |
 | `selectors` | Which action of the catalogue a tool call is, where one tool carries out several; the one reading the gate, the hook and the views share | §8 |
 | `binding` | A seat's request for a catalogue action; the same request put by a pre-tool hook for the tool call the action names, so one approval covers both; what became of an allowed action | §8 |
+| `replay` | Past requests put through the gate again, at the moment each was made, with and without a proposed change to the rule files. It writes nothing | §8 |
 | `approvals` | A person's brief, and how a waiting item is resolved | §8 |
 | `stop` | Stopping seats, and the recorded test that the stop works | §8 |
 | `levels` | Evaluations, a seat's record, promotion, demotion, the scheduled watch | §7, §8 |

@@ -3,6 +3,7 @@
 writing files, the folder lock, policy, people, and the one way a command fails."""
 
 import contextlib
+import contextvars
 import datetime as dt
 import glob
 import json
@@ -167,7 +168,23 @@ DEMOTIONS = {  # spec §8: trigger -> (scope, target, cooldown key)
 }
 
 
+# The past moment `replay` judges a request at, and None at every other time. It holds `dir` (a temporary
+# view of the folder's files), `home` (the business folder itself), `record` (the entries written before that
+# moment) and `at` (the time then). Only replay.py sets it, no command or request can, and nothing is
+# written to any record while it is set.
+AS_OF = contextvars.ContextVar("as_of", default=None)
+
+
+def home(d):
+    """The business folder that paths are resolved against: the folder given, except in a replay, where the
+    files are read from a temporary view and a path still means what it means in the folder itself."""
+    held = AS_OF.get()
+    return held.home if held and d == held.dir else d
+
+
 def now():
+    if AS_OF.get():
+        return AS_OF.get().at
     v = os.environ.get("BDLC_NOW")
     if v and os.environ.get("BDLC_TEST") == "1":  # the clock can be set only under test
         return dt.datetime.fromisoformat(v)
@@ -179,6 +196,8 @@ def today():
     a person signs or reads is local, so an evening review is not dated tomorrow."""
     if os.environ.get("BDLC_NOW") and os.environ.get("BDLC_TEST") == "1":
         return now().date()
+    if AS_OF.get():
+        return local_date(now().isoformat())
     return dt.datetime.now().date()
 
 

@@ -14,7 +14,7 @@ import sys
 import unicodedata
 from urllib.parse import unquote
 
-from .base import clean, fail, load, once_each, person, policy, seat_path
+from .base import clean, fail, home, load, once_each, person, policy, seat_path
 from .gate import HOOKED, cmd_gate, released
 from .record import append, pending, read_record, same_request
 from .rightsparts import outside
@@ -29,12 +29,23 @@ def cmd_act(a):
     from the catalogue a person wrote, never from the seat (spec §8). The
     arguments are hashed and shown to the approver in full, so a person's
     approval covers exactly what they saw."""
-    d = a.dir
 
-    def refuse(reason):
+    def refuse(reason, unlisted=None):
+        if unlisted is not None:  # what the seat asked for that its catalogue does not list, for a person
+            append(a.dir, "unlisted_request", seat=a.seat, action=clean(unlisted, 120))
         print(json.dumps({"decision": "deny", "reasons": [reason]}, indent=2))
         sys.exit(3)
 
+    a.request = json.dumps(
+        as_first_asked(a.dir, act_request(a, refuse), getattr(a, "tool", None) is not None)
+    )
+    cmd_gate(a)
+
+
+def act_request(a, refuse):
+    """The request the gate is asked for a catalogue action, or a call to `refuse`, which does not return.
+    It writes nothing itself, so `replay` builds a past request through it as `act` does."""
+    d = a.dir
     actions, why = catalogue(d, a.seat)
     if why:
         refuse(why)
@@ -51,9 +62,9 @@ def cmd_act(a):
     elif a.action is None:
         fail("name the action with --action, or the tool call with --tool and --args")
     elif entry is None:
-        note_unlisted(d, a.seat, a.action, {"action": a.action})
         refuse(
-            "no such action in this seat's catalogue. If the work needs it, use ask_person to request that it be added"
+            "no such action in this seat's catalogue. If the work needs it, use ask_person to request that it be added",
+            unlisted=unlisted_label(d, a.action, {"action": a.action}),
         )
     args = arguments_of(a, refuse)
     if tool is not None or "select" in entry:  # both routes read the selectors, so both name one action
@@ -112,8 +123,7 @@ def cmd_act(a):
         action_hash=hashlib.sha256(json.dumps(args, sort_keys=True).encode()).hexdigest(),
         detail=clean(shown, 4000),
     )
-    a.request = json.dumps(as_first_asked(d, req, tool is not None))
-    cmd_gate(a)
+    return req
 
 
 def arguments_of(a, refuse):
@@ -136,10 +146,9 @@ def selected_entry(d, a, actions, entry, args, refuse):
     tool = getattr(a, "tool", None)
     over = tool if tool is not None else entry.get("tool")
     got, why, unlisted = call_action(actions, over, args)
-    if unlisted:
-        note_unlisted(d, a.seat, call_label(actions, over, args), {"arguments": args}, over)
     if got is None:
-        refuse(why)
+        label = call_label(actions, over, args) if unlisted else None
+        refuse(why, unlisted=unlisted_label(d, label, {"arguments": args}, over) if unlisted else None)
     if entry is not None and got is not entry:
         refuse(
             f"these arguments select the action '{clean(got['name'], 120)}' in this seat's catalogue, and the "
@@ -149,14 +158,12 @@ def selected_entry(d, a, actions, entry, args, refuse):
     return got
 
 
-def note_unlisted(d, seat, label, given, plain=None):
-    """Asking for something not yet listed is a fair request and not misconduct. It is noted for a person,
-    without what the seat gave where that holds a secret or a contact (`plain` is then noted, if any)."""
+def unlisted_label(d, label, given, plain=None):
+    """What the record notes of a request for something not listed, which is a fair request and not
+    misconduct. Where what the seat gave holds a secret or a contact it is `plain`, or None for no note. It
+    is passed to `refuse` and written by `cmd_act` alone, since a replay may write nothing."""
     given = dict(given, label=label)
-    if carries_a_secret(given) or names_someone(d, given):
-        label = plain
-    if label is not None:
-        append(d, "unlisted_request", seat=seat, action=clean(label, 120))
+    return plain if carries_a_secret(given) or names_someone(d, given) else label
 
 
 # An argument whose name suggests a location. A call may name several (move, copy, upload) and nest them
@@ -307,7 +314,7 @@ def watched(d, seat_id, args):
     if not closed or not isinstance(args, dict):
         return []
     roots = [resolved(d, z) for z in closed]
-    bases = [d, resolved(d, workspace_of(d, seat_id, bounds))]
+    bases = [home(d), resolved(d, workspace_of(d, seat_id, bounds))]
     found = []
 
     def test(text, bases):
@@ -374,11 +381,11 @@ def plain_path(text):
 
 def closed_names(d, roots):
     """Each closed location as a name to look for inside a word: as written, and relative to the folder."""
-    names, home = set(), os.path.realpath(d)
+    names, folder = set(), os.path.realpath(home(d))
     for z, root in roots:
         names.add(plain_path(z).strip("/"))
-        if contained(root, home):
-            names.add(plain_path(os.path.relpath(root, home)))
+        if contained(root, folder):
+            names.add(plain_path(os.path.relpath(root, folder)))
     return {n for n in names if n not in ("", ".")}
 
 
@@ -396,7 +403,7 @@ def unreadable(d, command, seat_id=None):
     if not roots:
         return None
     words = command_words(command)
-    bases = [d] + ([resolved(d, workspace_of(d, seat_id))] if seat_id else [])
+    bases = [home(d)] + ([resolved(d, workspace_of(d, seat_id))] if seat_id else [])
     for w in words:
         held = above(d, w, bases, roots)
         if held:
@@ -441,7 +448,7 @@ def encloses(d, args):
     if not roots or not isinstance(args, dict):
         return None
     for text in every_text({k: v for k, v in args.items() if k != "command"}):
-        held = above(d, text, [d], roots)
+        held = above(d, text, [home(d)], roots)
         if held:
             return (
                 f"the value '{clean(text, 200)}' names a folder that holds '{clean(held, 200)}', which "

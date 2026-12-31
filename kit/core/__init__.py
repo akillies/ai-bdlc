@@ -37,6 +37,7 @@ from . import (
     ranking,
     record,
     rehearse,
+    replay,
     rights,
     roster,
     schemas,
@@ -54,7 +55,7 @@ from . import (
 
 MODULES = (
     base, extend, schemas, seal, screen, record, rights, packs, export, ranking, zones, selectors, gate, binding,
-    breaker, approvals, ramp, rehearse, documents, ontology, roster,
+    breaker, approvals, ramp, rehearse, replay, documents, ontology, roster,
     engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory, statement,
     signing, deskkeys, switches, terminal, deskfields, desktools, deskstate, desk, wiring,
 )  # fmt: skip

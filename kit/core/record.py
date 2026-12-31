@@ -10,7 +10,7 @@ import os
 import secrets
 import tempfile
 
-from .base import KIT, SIGNING, fail, load, locked, now, person, ts
+from .base import AS_OF, KIT, SIGNING, fail, load, locked, now, person, ts
 from .extend import LAYERS
 from .screen import unwritable
 from .seal import (
@@ -33,6 +33,9 @@ def record_path(d):
 
 
 def read_record(d):
+    held = AS_OF.get()
+    if held and d == held.dir:  # a replay: the record as it stood when the request was made
+        return held.record
     p = record_path(d)
     if not os.path.lexists(p):
         return []
@@ -235,6 +238,8 @@ def append(d, type_, **fields):
 def append_many(d, type_, many):
     """Append one entry of this type for each set of fields in `many`, reading the record once, so a
     long list costs no more than the record's length. Each entry is chained to the one before it."""
+    if AS_OF.get():
+        fail("nothing is written to a record while past decisions are replayed")
     if type_ not in record_types():
         fail(
             f"'{type_}' is not a declared kind of record entry. Declare it in "
@@ -292,6 +297,9 @@ def anchor_gap(rec, checking=False):
 
 
 def verify_chain(d):
+    held = AS_OF.get()
+    if held and d == held.dir:  # `replay` checks the whole record, in its own folder, before it begins
+        return True, "the record was checked before the replay began"
     prev, last, rec, form = "", "", read_record(d), 1
     blanked, accounted = {}, {}
     for i, e in enumerate(rec):

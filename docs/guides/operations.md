@@ -24,6 +24,10 @@ When a seat's allowed actions are reported failed (`done --outcome failed`, or t
 
 The seat's accountable person sees the pause in `brief`, with the command that lifts it: `ack --id <last failed report> --by NAME`. Any listed person may run it, a seat may not, and where signed acts are required it is signed like any other act. After it, the count starts again from the next failure.
 
+## Before a change to the rules
+
+`python3 kit/bdlc.py replay FOLDER --replace policy.json=NEW.json` shows which past gate decisions a proposed change to a rule file would have altered, with those that would loosen first. Run it before approving the change. It writes nothing. It holds the folder's lock while it runs, so on a long record narrow it with `--since`, `--seat` or `--action`. [The kit guide](../../kit/README.md) states what it can and cannot tell you.
+
 ## Exit codes
 
 | Command | Exit | Meaning |

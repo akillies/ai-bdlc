@@ -9,7 +9,7 @@ import os
 import re
 import unicodedata
 
-from .base import FORBIDDEN_KINDS, clean, load
+from .base import FORBIDDEN_KINDS, clean, home, load
 from .screen import CONTACT, has_contact
 from .switches import restricts
 
@@ -254,7 +254,7 @@ def workspace_of(d, seat_id, bounds=None):
 def resolved(d, path):
     """A path as the file system would reach it from the business folder: `~` expanded, relative to the
     folder, with links and `..` resolved."""
-    return os.path.realpath(os.path.join(d, os.path.expanduser(path)))
+    return os.path.realpath(os.path.join(home(d), os.path.expanduser(path)))
 
 
 def contained(path, root, fold=False):

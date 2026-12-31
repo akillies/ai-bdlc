@@ -61,9 +61,9 @@ def rehearsal_requests(d, a):
     ]
 
 
-def rehearse_one(d, req, level):
+def rehearse_one(d, req, level, hooked=False):
     """One decision at one level, through the gate's own path. Returns {level, decision, reasons}."""
-    decision, reasons, _flag = decide(d, req, as_if_level=level)
+    decision, reasons, _flag = decide(d, req, hooked=hooked, as_if_level=level)
     return {"level": level, "decision": decision, "reasons": reasons}
 
 
