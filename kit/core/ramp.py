@@ -39,8 +39,11 @@ import hmac
 import os
 import re
 import secrets
+import shutil
+import stat
+import tempfile
 
-from .base import fail, load, local_date, now, person, policy, seat_path, seats, ts
+from .base import fail, load, local_date, now, person, policy, save, seat_path, seats, ts
 from .evidence import level_start
 from .record import append, read_record, request_hash
 from .signing import unsigned_grant
@@ -73,6 +76,19 @@ def in_folder(path, d):
     return contained(os.path.realpath(path), os.path.realpath(d), fold=True)
 
 
+def key_file(path):
+    """The mode and the first bytes of the key file, or None where the path is not an ordinary file. It is
+    opened without waiting, since a named pipe would hold the gate, and the folder's lock with it, until
+    somebody wrote to it. A link is followed, as key stores hand files out by link. Windows has neither
+    constant."""
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0))
+    try:
+        mode = os.fstat(fd).st_mode
+        return (mode, os.read(fd, 1024)) if stat.S_ISREG(mode) else None
+    finally:
+        os.close(fd)
+
+
 def ramp_key(d):
     """The key the draw is made with, as (key, key id, why there is none)."""
     path = os.environ.get(RAMP_KEY_ENV)
@@ -81,9 +97,10 @@ def ramp_key(d):
     if in_folder(path, d):
         return None, None, "the ramp key is inside the business folder, where a seat can read it"
     try:
-        with open(path) as f:
-            mode = os.fstat(f.fileno()).st_mode
-            text = f.read().strip()
+        found = key_file(path)
+        if found is None:
+            return None, None, f"the ramp key named by {RAMP_KEY_ENV} is not an ordinary file"
+        mode, text = found[0], found[1].decode().strip()
     except (OSError, ValueError):  # ValueError: bytes that are not text
         return None, None, f"the ramp key named by {RAMP_KEY_ENV} cannot be read"
     if os.name != "nt" and mode & 0o077:
@@ -121,6 +138,31 @@ def ramp_terms(d):
     if why:
         print(f"A ramp applies, and {why}, so every request in it is judged at the earlier level.")
     return {**terms, **({"key": key_id} if key_id else {}), **({"read_cautiously": True} if cautious else {})}
+
+
+def record_promotion(d, seat_id, seat, **fields):
+    """Write the `promotion` entry and the seat file it speaks of, or neither. The new seat file is made
+    beside the old one and takes its place only once the entry is in the record, so a record that cannot
+    be written leaves the seat file with its earlier content."""
+    path, new = os.path.realpath(seat_path(d, seat_id)), None
+    try:
+        try:
+            fd, new = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-")
+            os.close(fd)
+            save(new, seat)
+            shutil.copymode(path, new)
+            e = append(d, "promotion", seat=seat_id, **fields)
+        except OSError as err:
+            fail(
+                f"the promotion could not be written ({err.strerror or err}), so seats/{seat_id}.json keeps its "
+                "earlier content and the level has not changed. Approvals already recorded stand. Put the cause "
+                "right and run `promote` again"
+            )
+        os.replace(new, path)
+        return e
+    finally:
+        if new and os.path.exists(new):
+            os.remove(new)
 
 
 def _stamped(rec, seat_id, category):
@@ -279,7 +321,19 @@ def cmd_ramp(a):
             fail(
                 "a ramp key is already there. It is kept, since a new key would change the draw of every ramp"
             )
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        parent = os.path.dirname(os.path.abspath(path))
+        if not os.path.isdir(parent):
+            fail(
+                f"the folder {parent} does not exist, so no ramp key was written. Make that folder, where the "
+                f"seats' account cannot read, or set {RAMP_KEY_ENV} to a file in one that exists, and run this again"
+            )
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except OSError as err:
+            fail(
+                f"the ramp key could not be written in {parent} ({err.strerror}). Let this account write there, "
+                f"or set {RAMP_KEY_ENV} to a file elsewhere, and run this again"
+            )
         with os.fdopen(fd, "w") as f:
             f.write(secrets.token_hex(32) + "\n")
         print(f"A ramp key was written to {path}, readable by this account only. Its id is {ramp_key(d)[1]}.")

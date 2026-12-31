@@ -26,6 +26,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 from decimal import Decimal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -228,10 +229,30 @@ def cmd_audit_verify(a):
 
 
 # Words a foreign chain may use for a verdict, and the outcome each stands for. Anything else is unmapped.
+# The outcomes this kit's own reviews use are read as `trust` reads them: approved and minor_edit are
+# acceptances, and a rewrite or a caught mistake is not, so neither is a major edit.
 VERDICTS = {
     "accepted": ["approved", "approve", "accepted", "accept", "allowed", "allow", "pass", "passed"],
     "minor_edit": ["minor_edit", "minor edit", "edited", "overridden", "override", "approved_with_edits"],
-    "rejected": ["rejected", "reject", "denied", "deny", "refused", "failed", "fail"],
+    "rejected": [
+        "rejected",
+        "reject",
+        "denied",
+        "deny",
+        "refused",
+        "failed",
+        "fail",
+        "rewritten",
+        "caught_auto",
+        "caught_person",
+        "major_edit",
+        "major edit",
+        "changes_requested",
+        "changes requested",
+        "request_changes",
+        "request changes",
+        "declined",
+    ],
 }
 
 
@@ -282,11 +303,15 @@ def verdict_word(e):
 
 
 def instant(t):
-    """A timestamp in ISO 8601 form, as the record keeps its own, as a time in UTC. None for any other."""
-    if not isinstance(t, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:\d{2})?)?", t):
+    """A timestamp in ISO 8601 form as a time in UTC, or None for any other: a date alone, or a date and a
+    time parted by `T` or a space, with `Z`, `z`, `+05:00`, `+0500` or no offset, which is read as UTC."""
+    if not isinstance(t, str) or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}([T ][0-9:.]+([Zz]|[+-]\d{2}:?\d{2})?)?", t
+    ):
         return None
     try:
-        when = dt.datetime.fromisoformat(t.replace("Z", "+00:00"))
+        t = re.sub(r"(:\d{2}(?:\.\d+)?[+-]\d{2})(\d{2})$", r"\1:\2", re.sub("[Zz]$", "+00:00", t))
+        when = dt.datetime.fromisoformat(t)
         return when.astimezone(dt.timezone.utc).replace(tzinfo=None) if when.tzinfo else when
     except (ValueError, OverflowError):  # OverflowError: in UTC it falls outside the years a date can hold
         return None
@@ -349,11 +374,50 @@ def inner(e):
     return found if isinstance(found, dict) else {}
 
 
-def named_ids(e):
-    """The ids an entry gives itself, as (where, id as text): its own, and the one in its details."""
-    for where, v in (("id", e.get("id")), ("details.bdlc.id", inner(e).get("id"))):
-        if v is not None and v != "":
-            yield where, v if isinstance(v, str) else canonical(v)
+def plain_id(v):
+    """A review's id in the one form ids are compared in: no spaces around it, no invisible character, no
+    difference of letter case or Unicode form, and without the `bdlc-` that `audit-export` puts before one."""
+    text = unicodedata.normalize("NFC", v if isinstance(v, str) else canonical(v))
+    # Control and format characters, and the fillers and selectors that print as nothing.
+    text = "".join(c for c in text if unicodedata.category(c) not in ("Cc", "Cf") and not UNSEEN.match(c))
+    text = unicodedata.normalize("NFC", text.strip().casefold())
+    return re.sub(r"^(bdlc-)+", "", text).strip()
+
+
+UNSEEN = re.compile(
+    "[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]"
+)
+
+
+def review_ids(e):
+    """Every id an entry gives itself, its own and the one in its details, as `plain_id` reads them."""
+    given = (v for v in (e.get("id"), inner(e).get("id")) if v is not None)
+    return sorted({plain_id(v) for v in given} - {""})
+
+
+def second(e):
+    """The time of an entry in UTC, to the second, as text. None where it cannot be read as a time."""
+    when = instant(e.get("timestamp"))
+    return when.replace(microsecond=0).isoformat() if when else None
+
+
+def said(e):
+    """What a review entry says, its ids and its place in the chain aside and its time read to the second."""
+    body = {k: v for k, v in e.items() if k not in ("id", "hash", "previousHash")}
+    body["timestamp"] = second(e) or e.get("timestamp")
+    if isinstance(e.get("details"), dict):
+        own = {k: v for k, v in inner(e).items() if k != "id"}
+        rest = {k: v for k, v in e["details"].items() if k != "bdlc" or not inner(e)}
+        body["details"] = {**rest, **({"bdlc": own} if own else {})}
+    return canonical({k: v for k, v in body.items() if v not in (None, {})})
+
+
+def digests(e):
+    """The digests a counted review leaves in the import entry, so that the same review is known in another
+    chain: one for each of its ids with its time to the second, and one for what it says. They are hashes
+    and hold no text of the chain."""
+    marks = [f"id\n{x}\n{second(e)}" for x in review_ids(e)] + ["content\n" + said(e)]
+    return [hashlib.sha256(b"bdlc-review/1\n" + m.encode()).hexdigest()[:32] for m in marks]
 
 
 def shown(text):
@@ -363,30 +427,38 @@ def shown(text):
 
 def repeated(entries):
     """The first review entry that repeats an earlier one, in words, or None. Two are the same review where
-    they share an `id` or a `details.bdlc.id`, or, where neither gives an id, where they say the same."""
+    any id of one is an id of the other, or where they say the same with their ids left out."""
     seen = {}
     for n, e in enumerate(entries, 1):
         if verdict_word(e) is None:
             continue
-        ids = list(named_ids(e))
-        if not ids:
-            ids = [("content", canonical({k: v for k, v in e.items() if k not in ("hash", "previousHash")}))]
-        for key in ids:
-            if key in seen:
-                what = "content" if key[0] == "content" else f"{key[0]} '{shown(key[1])}'"
-                return f"review entry {n} has the same {what} as entry {seen[key]}, so one review would count twice"
-        seen.update(dict.fromkeys(ids, n))
+        for key in [("id", x) for x in review_ids(e)] + [("content", said(e))]:
+            if seen.setdefault(key, n) != n:
+                if key[0] == "id":
+                    return (
+                        f"review entry {n} has the same id '{shown(key[1])}' as entry {seen[key]}, so one review "
+                        "would count twice"
+                    )
+                return (
+                    f"review entry {n} says the same as entry {seen[key]} at the same second, ids aside, so one "
+                    "review would count twice. Where they are two, the log has to state what each one reviewed"
+                )
     return None
 
 
-def own_review(e, reviews):
-    """The id of the review of this record that an entry carries, by its id and its time to the second, or
-    None. An id alone says nothing, since every record numbers its entries alike."""
-    when = instant(e.get("timestamp"))
-    for _, v in named_ids(e) if when else ():
-        v = re.sub(r"^bdlc-", "", v.strip())
-        if reviews.get(v) == when.replace(microsecond=0):
-            return v
+def seen_before(reviews, rec):
+    """Why a review of this chain was already counted by an earlier import into this folder, whichever
+    seat and kind of task it was for, or None. `reviews` holds pairs of an entry's place and its digests."""
+    held = {}
+    for old in rec:
+        if old["type"] == "evidence_imported" and isinstance(old.get("review_digests"), list):
+            for x in old["review_digests"]:
+                if isinstance(x, str):
+                    held.setdefault(x, old["id"])
+    for n, marks in reviews:
+        was = next((held[x] for x in marks if x in held), None)
+        if was:
+            return f"review entry {n} was already imported as part of {was}, so it would count twice"
     return None
 
 
@@ -396,19 +468,18 @@ def foreign_to(entries, rec, seat, category):
     that repeats a review would count it twice. All of this reads what the chain says of itself. A review
     that names another seat or another kind of task, where the chain states one, is someone else's."""
     mark, hashes = (rec[0].get("hash") if rec else None), {x.get("hash") for x in rec if x.get("hash")}
-    times = {x["id"]: instant(x["ts"]) for x in rec if x["type"] == "review"}
-    reviews = {k: at.replace(microsecond=0) for k, at in times.items() if at}
+    reviews = {plain_id(x["id"]) for x in rec if x["type"] == "review"}
     for n, e in enumerate(entries, 1):
         b = inner(e)
         if mark and b.get("folder") == mark:
             return f"entry {n} was exported from this business folder, so its verdicts are already in this record"
         if isinstance(b.get("hash"), str) and b["hash"] in hashes:
             return f"entry {n} is entry {b.get('id')} of this record, so its verdict is already counted here"
-        own = own_review(e, reviews) if verdict_word(e) is not None else None
+        own = next((x for x in review_ids(e) if x in reviews), None) if verdict_word(e) is not None else None
         if own:
             return (
-                f"entry {n} has the id and the time of review {own} of this record, so its verdict is already "
-                "counted here"
+                f"entry {n} has the id of review {own} of this record, whatever time it states, and an outside "
+                "log holds no review of this record"
             )
     again = repeated(entries)
     if again:
@@ -433,16 +504,23 @@ def cmd_audit_import(a):
     checks against counting twice read what the chain states about itself, so a person who rewrites a
     chain with new ids or times and computes its hashes again can still import it, and nothing here can
     tell. The import is that person's stated claim, which is why it counts only where stated evidence does,
-    helps toward the minimum count only, and can lower the acceptance rate and its bound but not raise them."""
+    helps toward the minimum count only, and can lower the acceptance rate and its bound but not raise them.
+    Each counted review leaves its digests in the entry, so it is known again in any later chain."""
     sys.path.insert(0, os.path.join(HERE, "..", ".."))
     from core import signing  # noqa: F401  (its check on a named person is registered when it loads)
     from core.base import clean, load, locked, person, seat_path
+    from core.evidence import IMPORT_BOUND, IMPORT_REVIEWS
     from core.record import append, read_record
 
     d = a.dir
     if not any(os.path.exists(os.path.join(d, f)) for f in ("bdlc.json", "COMPASS.json")):
         sys.exit(f"error: '{d}' is not a business folder. Check the name, or create one with `init`")
     raw, entries = read_chain(a.chain)
+    if len(entries) >= IMPORT_BOUND:
+        sys.exit(
+            f"error: the chain holds {len(entries)} entries, and one import takes fewer than {IMPORT_BOUND}. "
+            "Nothing was imported"
+        )
     table, map_hash = verdict_table(a.map)
     good, reason = ("accepted", "minor_edit"), (a.map_reason or "").strip()
     raised = sorted(w for w, k in table.items() if k in good and BUILT_IN.get(w) not in good)
@@ -459,8 +537,8 @@ def cmd_audit_import(a):
         sys.exit(f"error: {a.seat} has no kind of task '{a.category}'")
     person(d, a.by, "import evidence")
     counts = {"accepted": 0, "minor_edit": 0, "rejected": 0, "unmapped": 0}
-    words, by_day, undated = {}, {}, 0
-    for e in entries:
+    words, by_day, undated, counted = {}, {}, 0, []
+    for n, e in enumerate(entries, 1):
         word = verdict_word(e)
         if word is None:
             continue
@@ -472,8 +550,15 @@ def cmd_audit_import(a):
             if when:
                 by_day.setdefault(when, {}).setdefault(got, 0)
                 by_day[when][got] += 1
+                counted.append((n, digests(e)))
             else:
                 undated += 1
+    if len(counted) > IMPORT_REVIEWS:
+        sys.exit(
+            f"error: the chain holds {len(counted)} dated reviews, and one import takes at most {IMPORT_REVIEWS}, "
+            "since each leaves its digests in the record. Export shorter periods and import them one by one. "
+            "Nothing was imported"
+        )
     changes = [
         {"word": clean(w, 60), "built_in": BUILT_IN.get(w, "unmapped"), "mapped": table[w], "count": n}
         for w, n in sorted(words.items())
@@ -494,6 +579,14 @@ def cmd_audit_import(a):
                     f"error: this chain shares entries with the one imported as {old['id']}, so some of its "
                     "verdicts would count twice. Nothing was imported"
                 )
+        why = seen_before(counted, rec)
+        if why:
+            sys.exit(f"error: {why}. Nothing was imported")
+        unmarked = [
+            x["id"]
+            for x in rec
+            if x["type"] == "evidence_imported" and not isinstance(x.get("review_digests"), list)
+        ]
         e = append(
             d,
             "evidence_imported",
@@ -509,6 +602,7 @@ def cmd_audit_import(a):
             last_date=days[-1] if days else None,
             verdicts=counts,
             by_day=dict(sorted(by_day.items())),
+            review_digests=sorted({x for _, marks in counted for x in marks}),
             undated=undated or None,
             map_hash=map_hash,
             map_changes=changes or None,
@@ -521,8 +615,14 @@ def cmd_audit_import(a):
         + (f", {undated} with no date, which count nowhere" if undated else "")
         + (f". A map changed the reading of {sum(x['count'] for x in changes)} verdict(s)" if changes else "")
         + ". This is outside evidence: it counts only where stated evidence does, and only for verdicts dated "
-        "after the seat's current level began. It helps toward the minimum count only, and it can lower the "
-        "acceptance rate and its confidence bound"
+        "after the seat's current level began. Accepted and minor edit verdicts help toward the minimum count "
+        "only, and rejected ones can only lower the acceptance rate and its confidence bound"
+        + (
+            f". {', '.join(unmarked)} came in before imports kept a digest of each review, so whether this chain "
+            "repeats a review of theirs could not be checked"
+            if unmarked
+            else ""
+        )
     )
 
 

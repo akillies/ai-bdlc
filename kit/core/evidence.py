@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from .base import clean, fail, load, people, person, policy, seat_path, seats
 from .learning import lessons
 from .record import append, by_the_seat, of, read_record, unchanged_since
+from .seal import ERASED
 from .stats import wilson_interval
 
 # What a seat itself produces in the record, and so what a person's review can be tied to.
@@ -65,8 +66,12 @@ IMPORT_KEYS = ("accepted", "minor_edit", "rejected", "unmapped")
 IMPORT_OUTCOMES = {"accepted": "approved", "minor_edit": "minor_edit", "rejected": "rejected"}
 # The largest count an import entry may state in any one place. An entry stating more is not read.
 IMPORT_BOUND = 1_000_000
+# The most counted reviews one import takes. Each leaves up to three digests in its entry (two ids and its
+# content), and the record is read at every request, so an entry is kept to a size a person's log needs.
+IMPORT_REVIEWS = 5_000
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
+HEX32 = re.compile(r"[0-9a-f]{32}")
 
 
 def count_ok(v):
@@ -82,28 +87,58 @@ def change_ok(x):
     )
 
 
+def digests_ok(v):
+    """Whether a list of review digests has the form `audit-import` writes."""
+    return (
+        isinstance(v, list)
+        and len(v) <= 3 * IMPORT_REVIEWS
+        and all(isinstance(x, str) and HEX32.fullmatch(x) for x in v)
+    )
+
+
+def form_fault(c):
+    """Why a field of an import entry other than its counts of verdicts is not of the type written, or None."""
+    if not isinstance(c.get("by"), str) or not c["by"].strip():
+        return "it does not name, as text, the person who imported it"
+    for k in ("seat", "category"):
+        if not isinstance(c.get(k), str):
+            return f"its {k} is not text"
+    for k in ("source", "chain_file_hash", "map_hash", "map_override_reason"):  # erased text is still text
+        if c.get(k) is not None and not isinstance(c[k], str):
+            return f"its {k} is not text"
+    for k in ("first_date", "last_date"):
+        v = c.get(k)
+        if v is not None and not (isinstance(v, str) and (DAY.fullmatch(v) or v == ERASED)):
+            return f"its {k} is not a date"
+    if not count_ok(c.get("entries")):
+        return f"its number of entries is not a whole number from 0 below {IMPORT_BOUND}"
+    if c.get("undated") is not None and not count_ok(c["undated"]):
+        return f"its number of undated verdicts is not a whole number from 0 below {IMPORT_BOUND}"
+    changes = c.get("map_changes")
+    if changes is not None and not (isinstance(changes, list) and all(map(change_ok, changes))):
+        return "its map_changes are not a list of words, each with two readings and a count"
+    return None
+
+
 def import_fault(c):
-    """Why an `evidence_imported` entry cannot be read, or None. Every count is a whole number from 0 up
-    to IMPORT_BOUND, and the counts by day are kept under dates, so a count typed into the record by hand
-    as text, as a negative number or as a figure too large to be real is caught and never read. So is a
-    field `trust` shows that is of another type than `audit-import` writes, and an entry without the two
-    hashes that keep its chain from being imported a second time."""
+    """Why an `evidence_imported` entry cannot be read, or None. Every field it may carry is checked for
+    the type `audit-import` writes, so one typed into the record by hand as text, as a negative number or
+    as a figure too large to be real is caught and never read. So is an entry without the hashes that keep
+    its chain from being imported a second time, or with fewer review digests than reviews it counts."""
     verdicts = c.get("verdicts")
     if not isinstance(verdicts, dict) or set(verdicts) - set(IMPORT_KEYS):
         return "its verdict counts are not an object of accepted, minor_edit, rejected and unmapped"
     if not all(count_ok(v) for v in verdicts.values()):
         return f"a verdict count is not a whole number from 0 below {IMPORT_BOUND}"
-    if not isinstance(c.get("by"), str) or not c["by"].strip():
-        return "it does not name, as text, the person who imported it"
-    for k in ("map_hash", "map_override_reason"):  # erased text is still text
-        if c.get(k) is not None and not isinstance(c[k], str):
-            return f"its {k} is not text"
-    changes = c.get("map_changes")
-    if changes is not None and not (isinstance(changes, list) and all(map(change_ok, changes))):
-        return "its map_changes are not a list of words, each with two readings and a count"
-    by_day = c.get("by_day")
-    if by_day is None:
+    fault = form_fault(c)
+    if fault:
+        return fault
+    hashes = ("first_hash", "head_hash") if "by_day" in c else ("head_hash",)
+    if not all(isinstance(c.get(k), str) and HEX64.fullmatch(c[k]) for k in hashes):
+        return "it lacks the first or the head hash of its chain, so the same chain could be imported again"
+    if "by_day" not in c:
         return None  # written before verdicts were kept by day: shown, and none of its verdicts counts
+    by_day = c["by_day"]
     if not isinstance(by_day, dict) or len(by_day) >= IMPORT_BOUND:
         return "its counts by day are not an object of dates"
     for k, v in by_day.items():
@@ -111,18 +146,34 @@ def import_fault(c):
             return f"its counts by day hold '{str(k)[:20]}', which is not a date with counts by outcome"
         if not all(count_ok(x) for x in v.values()):
             return f"a count on {k} is not a whole number from 0 below {IMPORT_BOUND}"
-    if not all(isinstance(c.get(k), str) and HEX64.fullmatch(c[k]) for k in ("first_hash", "head_hash")):
-        return "it lacks the first or the head hash of its chain, so the same chain could be imported again"
+    if "review_digests" in c:  # absent on an entry written before reviews were kept by digest
+        if not digests_ok(c["review_digests"]):
+            return "its review digests are not a list of digests as `audit-import` writes them"
+        if len(set(c["review_digests"])) < sum(sum(v.values()) for v in by_day.values()):
+            return "it holds fewer review digests than reviews it counts, so one could be imported again"
     return None
 
 
+def import_left_out(rec, c):
+    """Why an import entry counts nowhere, or None where it may count: it cannot be read, or it lacks a
+    valid signature where the record requires signed acts. `validate`, `trust` and so the check for a
+    promotion all ask this."""
+    from .signing import unsigned_grant
+
+    why = import_fault(c)
+    if why:
+        return "is not read, since " + why
+    why = unsigned_grant(rec, {c["id"]})
+    return "is not relied on, since " + why if why else None
+
+
 def import_faults(rec):
-    """For `validate`: each import entry that cannot be read, which `trust` leaves out."""
+    """For `validate`: each import entry that `trust` leaves out."""
     return [
-        f"record: {c['id']} (evidence_imported) is not read, since {why}. It counts toward nothing"
+        f"record: {c['id']} (evidence_imported) {why}. It counts toward nothing"
         for c in rec
         if c.get("type") == "evidence_imported"
-        for why in [import_fault(c)]
+        for why in [import_left_out(rec, c)]
         if why
     ]
 
@@ -135,12 +186,10 @@ def imported_evidence(rec, tail, seat_id, category, began):
     `review_figures` says what the counted ones can do.
     An entry that cannot be read, or one that lacks a valid signature where the record requires signed
     acts, is left out altogether."""
-    from .signing import unsigned_grant
-
     chains, set_aside, counted = [], [], dict.fromkeys(IMPORT_OUTCOMES, 0)
     first = str(began)[:10] if began else "9999"  # a level with no stated start counts no outside verdict
     for c in of(tail, "evidence_imported", seat_id, category):
-        if import_fault(c) or unsigned_grant(rec, {c["id"]}):
+        if import_left_out(rec, c):
             set_aside.append(c["id"])
             continue
         chains.append(c)
@@ -156,20 +205,20 @@ def review_figures(reviews, ev, counts_stated):
     """The minimum count, the acceptance rate and the confidence bound a promotion is checked against,
     each rate with what to say where imported verdicts lowered it. Imported verdicts were not witnessed by
     this record and tie to no item in it, so where stated evidence counts they can only hold a seat back
-    on quality: each rate is the worse of this record's own reviews alone and those with the imported
-    verdicts added. Only an accepted or minor edit verdict adds to the count, so a rejection never helps."""
+    on quality: each rate is this record's own accepted reviews over its own reviews and the imported
+    rejections. An imported acceptance enters neither rate, so an import lowers a rate or leaves it as it
+    was, and no later import undoes an earlier one. Only an accepted or minor edit verdict adds to the
+    count, so a rejection never helps. A minor edit is an acceptance here as it is among this record's own
+    reviews, and any other outcome is not."""
     n, accepted = len(reviews), sum(1 for r in reviews if r.get("outcome") in ("approved", "minor_edit"))
     got = ev["imported_counted"] if counts_stated else dict.fromkeys(IMPORT_OUTCOMES, 0)
-    good, bad = got["accepted"] + got["minor_edit"], got["rejected"]
-    total = n + good + bad
+    bad = got["rejected"]
     own_rate, own_bound = accepted / n if n else 0.0, wilson(accepted, n)
-    rate = min(own_rate, (accepted + good) / total) if total else 0.0
-    bound = min(own_bound, wilson(accepted + good, total))
-    told = (
-        f". Lowered by the imported verdicts, {bad} of {good + bad} rejected: this record's own reviews give "
-    )
+    rate, bound = accepted / (n + bad) if n else 0.0, wilson(accepted, n + bad)
+    told = f". Lowered by {bad} imported rejection(s): this record's own reviews give "
     return {
-        "count": n + good,
+        "count": n + got["accepted"] + got["minor_edit"],
+        "imported": sum(got.values()),  # none at Level 0, where the caller counts no import
         "rate": rate,
         "bound": bound,
         "rate_note": told + f"{own_rate:.1%}" if rate < own_rate else "",
@@ -189,6 +238,7 @@ def imported_summary(ev):
         "verdicts": verdicts,
         "dated_in_this_level": sum(ev["imported_counted"].values()),
         "dated_in_this_level_by_outcome": ev["imported_counted"],
+        "undated": sum(c.get("undated") or 0 for c in chains),
         "set_aside": ev["imported_set_aside"],
         "maps": [
             {"entry": c["id"], "changes": c.get("map_changes") or [], "reason": c.get("map_override_reason")}
@@ -200,7 +250,7 @@ def imported_summary(ev):
     }
 
 
-def imported_line(summary, counts, decision):
+def imported_line(summary, counts, decision, level):
     """What `trust` prints about imported evidence."""
     v, dated = summary["verdicts"], summary["dated_in_this_level_by_outcome"]
     line = (
@@ -211,11 +261,12 @@ def imported_line(summary, counts, decision):
         f"accepted, {dated['minor_edit']} minor edit, {dated['rejected']} rejected). "
         + (
             f"Counted here by the decision {decision}, as stated evidence is. Accepted and minor edit "
-            "verdicts help toward the minimum count only. Together the verdicts can lower the acceptance rate "
-            "and its confidence bound and never raise them. The reversal rate and the review rounds are from "
+            "verdicts help toward the minimum count only. Rejected verdicts enter the acceptance rate and its "
+            "confidence bound, which they can only lower. The reversal rate and the review rounds are from "
             "this record's own reviews."
-            if counts
+            if counts and level
             else "Shown and not counted."
+            + (" At Level 0 a promotion rests on the shadow run and no check reads them." if counts else "")
         )
     )
     for m in summary["maps"]:
@@ -236,6 +287,11 @@ def imported_line(summary, counts, decision):
         line += (
             f" {len(summary['set_aside'])} import entry(s) cannot be read or lack a valid signature, so they "
             "are left out. Run `validate` and `verify`."
+        )
+    if v["unmapped"] or summary["undated"]:
+        line += (
+            f"\n  Left out of every figure: {v['unmapped']} imported verdict(s) in a word no table maps and "
+            f"{summary['undated']} with no time that can be read. A rejection among them lowers nothing."
         )
     return line
 

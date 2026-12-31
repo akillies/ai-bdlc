@@ -61,7 +61,9 @@ class NeverEasier(Level1):
         rate, bound = check(after, "acceptance rate"), check(after, "confidence bound")
         self.assertEqual((rate["ok"], bound["ok"]), (False, False))
         self.assertIn("44.4%", rate["detail"])
-        self.assertIn("20 of 20 rejected: this record's own reviews give 100.0%", rate["detail"])
+        self.assertIn(
+            "Lowered by 20 imported rejection(s): this record's own reviews give 100.0%", rate["detail"]
+        )
         self.assertIn(f"own reviews give {before['wilson_lower']:.2f}", bound["detail"])
         self.assertEqual(after["reversal_rate"], before["reversal_rate"])
         self.assertTrue(after["evidence"]["rests_on_stated"])
@@ -78,16 +80,13 @@ class NeverEasier(Level1):
             self.assertEqual(after[rate], before[rate], rate)
         self.assertNotIn("Lowered", check(after, "acceptance rate")["detail"])
 
-    def test_acceptances_beside_rejections_never_lift_a_rate_above_the_records_own(self):
+    def test_acceptances_beside_rejections_do_not_dilute_them(self):
         self.begin(2)
         self.evidence(1, "rejected")
-        own = self.trust()
         self.tick(days=1)
         self.bring(("approved", 200, "yes"), ("rejected", 1, "no"))
-        after = self.trust()
-        self.assertEqual(
-            (after["acceptance"], after["wilson_lower"]), (own["acceptance"], own["wilson_lower"])
-        )
+        after = self.trust()  # two of three here, and the one imported rejection beside them
+        self.assertEqual((after["acceptance"], after["wilson_lower"]), (0.5, round(wilson(2, 4), 4)))
 
     def test_imports_alone_give_no_acceptance(self):
         self.begin(0)
@@ -112,13 +111,13 @@ class OneReviewOnce(Level1):
         p = self.importing(bdlc_sdlc.chain([one] * 30), ok=1)
         self.assertIn("review entry 2 has the same id 'ext-a-0' as entry 1", p.stderr)
         inside = [
-            dict(one, id=f"other-{i}", details={"bdlc": {"id": x, "outcome": "approved"}})
+            dict(one, id=f"other-{i}", details={"item": i, "bdlc": {"id": x, "outcome": "approved"}})
             for i, x in enumerate(("r1", "r2", "r1"))
         ]
         p = self.importing(bdlc_sdlc.chain(inside), ok=1)
-        self.assertIn("review entry 3 has the same details.bdlc.id 'r1' as entry 1", p.stderr)
+        self.assertIn("review entry 3 has the same id 'r1' as entry 1", p.stderr)
         bare = {k: v for k, v in one.items() if k != "id"}
-        self.assertIn("same content", self.importing(bdlc_sdlc.chain([bare, bare]), ok=1).stderr)
+        self.assertIn("says the same as entry 1", self.importing(bdlc_sdlc.chain([bare, bare]), ok=1).stderr)
         self.assertNotIn("evidence_imported", [e["type"] for e in self.record()])
 
     def test_an_entry_that_is_not_a_review_may_share_an_id(self):
@@ -127,7 +126,7 @@ class OneReviewOnce(Level1):
         self.importing(bdlc_sdlc.chain([dict(one, action="execute"), one]))
         self.assertEqual(self.record()[-1]["verdicts"]["accepted"], 1)
 
-    def test_this_records_own_reviews_are_refused_by_id_and_time(self):
+    def test_this_records_own_reviews_are_refused_by_id(self):
         self.begin(3)
         path = os.path.join(self.tmp, "audit.jsonl")
         subprocess.run([sys.executable, SDLC, "audit-export", self.d, "--out", path], check=True,
@@ -137,20 +136,17 @@ class OneReviewOnce(Level1):
         for e in chain:
             for k in ("folder", "hash"):
                 e["details"]["bdlc"].pop(k, None)
-        self.assertIn(
-            "has the id and the time of review", self.importing(bdlc_sdlc.chain(chain), ok=1).stderr
-        )
+        self.assertIn("has the id of review", self.importing(bdlc_sdlc.chain(chain), ok=1).stderr)
         only_outer = [json.loads(json.dumps(e)) for e in chain]
         only_inner = [json.loads(json.dumps(e)) for e in chain]
         for a, b in zip(only_outer, only_inner):
             a["details"]["bdlc"].pop("id")
             b["id"] = "x-" + b["id"]
         for kept in (only_outer, only_inner):
-            self.assertIn("id and the time of review", self.importing(bdlc_sdlc.chain(kept), ok=1).stderr)
-        # The same ids at another time are another record's: every record numbers its entries alike.
-        for e in chain:
+            self.assertIn("has the id of review", self.importing(bdlc_sdlc.chain(kept), ok=1).stderr)
+        for e in chain:  # another time does not make it another log's review
             e["timestamp"] = "2026-05-04T10:00:00.000Z"
-        self.importing(bdlc_sdlc.chain(chain))
+        self.assertIn("has the id of review", self.importing(bdlc_sdlc.chain(chain), ok=1).stderr)
 
     def test_the_hashes_that_stop_a_second_import_are_not_erased(self):
         self.begin(0)
@@ -243,18 +239,18 @@ class MapNeedsAReason(Level1):
     def test_a_word_outside_the_table_read_as_accepted_needs_a_reason(self):
         self.begin(0)
         table = os.path.join(self.tmp, "map.json")
-        chain = bdlc_sdlc.chain(self.reviews_of("declined", 2, "a"))
+        chain = bdlc_sdlc.chain(self.reviews_of("waved on", 2, "a"))
         for reading in ("accepted", "minor_edit"):
             with open(table, "w") as f:
-                json.dump({"declined": reading}, f)
+                json.dump({"waved on": reading}, f)
             p = self.importing(chain, "--map", table, ok=1)
-            self.assertIn("'declined', which is not in the built-in table", p.stderr)
+            self.assertIn("'waved on', which is not in the built-in table", p.stderr)
             self.assertIn("--map-reason", p.stderr)
             self.importing(chain, "--map", table, "--map-reason", "  ", ok=1)
-        self.importing(chain, "--map", table, "--map-reason", "declined means no change was asked for")
-        self.assertEqual(self.record()[-1]["map_override_reason"], "declined means no change was asked for")
+        self.importing(chain, "--map", table, "--map-reason", "waved on means no change was asked for")
+        self.assertEqual(self.record()[-1]["map_override_reason"], "waved on means no change was asked for")
         self.assertIn(
-            "for the reason: declined means", self.inproc("trust", self.d, "--seat", SEAT, "--category", CAT).stdout
+            "for the reason: waved on means", self.inproc("trust", self.d, "--seat", SEAT, "--category", CAT).stdout
         )  # fmt: skip
 
 
@@ -358,7 +354,7 @@ class HookAndTheKeysName(RampBase):
         self.assertEqual(self.bash(f"echo {hidden} | base64 -d | xargs cat").returncode, 0)
         for doc in ("README.md", os.path.join("adapters", "README.md")):
             with open(os.path.join(KIT, doc)) as f:
-                self.assertIn("a program can still build or decode the path", f.read())
+                self.assertIn("read the whole environment or hide the path can still reveal it", f.read())
 
 
 if __name__ == "__main__":

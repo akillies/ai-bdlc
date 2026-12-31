@@ -254,15 +254,23 @@ def append_many(d, type_, many):
         held = anchor_gap(rec)
         if held:  # a write must never re-anchor a record that no longer matches its anchor
             fail("nothing is written: " + held + ". A person must look at the record before work goes on")
+        lines = []
         for fields in many:
             e, line = made(rec, type_, fields)
-            f.write(line)
+            lines.append(line)
             rec.append(e)
             out.append(e)
-        f.flush()
-        os.fsync(f.fileno())  # on disk before the anchor moves
-        if out:
-            move_anchor(rec)
+        size = os.fstat(f.fileno()).st_size
+        try:
+            left = "".join(lines).encode()
+            while left:
+                left = left[os.write(f.fileno(), left) :]
+            os.fsync(f.fileno())  # on disk before the anchor moves
+            if out:
+                move_anchor(rec)
+        except BaseException:  # a full disk, or an anchor that cannot be written: no part of a line stays
+            os.ftruncate(f.fileno(), size)
+            raise
     return out
 
 
@@ -429,8 +437,9 @@ def cmd_anchor(a):
 
 # A signature, the statement it signs and a registered public key are never erased: without them the
 # entry, and every entry signed with that key, could no longer be checked. Nor are the first and head
-# hashes of an imported chain: they are digests, and without them the same chain could be imported again.
-UNERASED = frozenset({"signed", "signature", "public_key", "first_hash", "head_hash"})
+# hashes of an imported chain and the digests of its reviews: without them the same chain, or the same
+# reviews in another chain, could be imported again.
+UNERASED = frozenset({"signed", "signature", "public_key", "first_hash", "head_hash", "review_digests"})
 
 
 def request_hash(req, salt=""):

@@ -1,0 +1,393 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What a third review of `audit-import` and of the ramp after promotion found, each held in place: no
+later import undoes an earlier one, one outside review counts once however its id is spelled and whichever
+chain it comes in, an import entry with any fault counts nowhere and is reported, a ramp key that is a
+named pipe holds nothing up, and a promotion that cannot be recorded changes no seat file.
+
+Run: python3 -m unittest discover kit/tests
+"""
+
+import errno
+import json
+import os
+import subprocess
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_audit_import import bdlc_sdlc  # noqa: E402
+from test_bdlc import CAT, KIT, OWNER, SEAT, SECOND  # noqa: E402
+from test_import_ramp_review import HarnessEnvironment as _Harness  # noqa: E402
+from test_import_ramp_second_review import Level1, check  # noqa: E402
+from test_ramp import RampBase  # noqa: E402
+
+sys.path.insert(0, KIT)
+import core  # noqa: E402
+from core import evidence, ramp, record  # noqa: E402
+from core.evidence import review_figures, wilson  # noqa: E402
+
+harness = _Harness.harness
+del _Harness  # its own tests run in their own module
+
+
+class Rechained(Level1):
+    def rewrite(self, rec):
+        """The record written again with these entries and its chain made good."""
+        prev = ""
+        for e in rec:
+            e["prev"] = prev
+            e["hash"] = prev = core.entry_hash(e)
+        with open(os.path.join(self.d, "record", "decisions.jsonl"), "w") as f:
+            f.write("".join(json.dumps(e, sort_keys=True) + "\n" for e in rec))
+
+    def one(self, **more):
+        return dict(self.reviews_of("approved", 1, "one")[0], **more)
+
+
+class NoImportUndoesAnother(Level1):
+    def test_acceptances_imported_later_do_not_clear_a_block(self):
+        self.begin(30)
+        self.assertTrue(check(self.trust(), "confidence bound")["ok"])
+        self.bring(("rejected", 20, "no"))
+        blocked = self.trust()
+        self.bring(("approved", 400, "yes"))
+        after = self.trust()
+        self.assertEqual(after["reviewed"], 430)
+        for t in (blocked, after):
+            self.assertEqual((t["acceptance"], t["wilson_lower"]), (0.6, round(wilson(30, 50), 4)))
+            self.assertFalse(check(t, "acceptance rate")["ok"])
+            self.assertFalse(check(t, "confidence bound")["ok"])
+
+    def test_no_import_raises_either_rate(self):
+        for own, good in ((0, 0), (1, 1), (5, 3), (30, 30), (40, 0)):
+            reviews = [{"outcome": "approved" if i < good else "rewritten"} for i in range(own)]
+            last = (2.0, 2.0)
+            for bad in (0, 1, 7, 50):
+                for accepted in (0, 1000):
+                    got = {"accepted": accepted, "minor_edit": accepted, "rejected": bad}
+                    q = review_figures(reviews, {"imported_counted": got}, True)
+                    now = (round(q["rate"], 12), round(q["bound"], 12))
+                    self.assertLessEqual(now[0], last[0])
+                    self.assertLessEqual(now[1], last[1])
+                    self.assertEqual(q["count"], own + 2 * accepted)
+                last = now
+
+    def test_the_kits_own_outcomes_are_classed_as_own_reviews_are(self):
+        self.begin(4)
+        words = ("rewritten", "caught_auto", "caught_person", "major_edit", "minor_edit")
+        self.bring(*((w, 1, w) for w in words))
+        self.assertEqual(
+            self.record()[-1]["verdicts"], {"accepted": 0, "minor_edit": 1, "rejected": 4, "unmapped": 0}
+        )
+        self.assertEqual((self.trust()["reviewed"], self.trust()["acceptance"]), (5, 0.5))
+
+
+class LeftOutVerdicts(Rechained):
+    def test_common_words_for_a_rejection_lower_the_rate(self):
+        self.begin(4)
+        words = ("changes_requested", "request_changes", "declined", "denied")
+        self.bring(*((w, 1, w) for w in words))
+        self.assertEqual(self.record()[-1]["verdicts"]["rejected"], 4)
+        self.assertEqual(self.trust()["acceptance"], 0.5)
+
+    def test_an_offset_without_a_colon_and_a_small_z_are_read(self):
+        for text in ("2027-01-20T10:00:00z", "2027-01-20T15:00:00+0500", "2027-01-20T15:00:00.25+05:00",
+                     "2027-01-20 05:00-0500"):  # fmt: skip
+            self.assertEqual(bdlc_sdlc.second({"timestamp": text}), "2027-01-20T10:00:00", text)
+        for text in ("last week", "2027-01-20T10:00:00+9900", "2027-01-20T10:00:00zz"):
+            self.assertIsNone(bdlc_sdlc.second({"timestamp": text}), text)
+
+    def test_trust_says_how_many_were_left_out(self):
+        self.begin(2)
+        show = ("trust", self.d, "--seat", SEAT, "--category", CAT)
+        self.bring(("approved", 1, "a"))
+        self.assertNotIn("Left out of every figure", self.inproc(*show, ok=0).stdout)
+        odd = [self.one(id=f"t{i}", item=i, timestamp="soon") for i in range(2)]
+        self.importing(bdlc_sdlc.chain(self.reviews_of("hmm", 3, "h") + odd))
+        out = self.inproc(*show, ok=0).stdout
+        self.assertIn(
+            "Left out of every figure: 3 imported verdict(s) in a word no table maps and 2 with", out
+        )
+        self.assertEqual(self.trust()["reviewed"], 3)
+
+
+class OneReviewInManyChains(Rechained):
+    def behind(self, i, reviews):
+        lead = {"id": f"lead-{i}", "timestamp": self.clock.isoformat() + "Z", "actor": "a", "action": "note",
+                "resource": "x", "decision": "allowed"}  # fmt: skip
+        return bdlc_sdlc.chain([lead, *reviews])
+
+    def test_the_same_reviews_behind_another_first_entry_are_refused(self):
+        self.begin(16)
+        same = self.reviews_of("approved", 5, "s")
+        self.importing(self.behind(0, same))
+        first = self.record()[-1]
+        self.assertNotIn("ext-s-0", json.dumps(first))
+        self.assertEqual(self.trust()["reviewed"], 21)
+        new = self.reviews_of("approved", 1, "new")
+        p = self.importing(self.behind(1, new + same), ok=1)
+        self.assertIn(f"review entry 3 was already imported as part of {first['id']}", p.stderr)
+        # Another verdict, another spelling of the id, or the id left out: still the same review.
+        for changed in (
+            dict(same[0], decision="denied", details={"bdlc": {"outcome": "rejected"}}),
+            dict(same[0], id=" EXT-S-0\u200b", note="other words"),
+            {k: v for k, v in same[0].items() if k != "id"},
+        ):
+            self.assertIn(
+                "already imported as part of", self.importing(self.behind(2, [changed]), ok=1).stderr
+            )
+        self.assertEqual(self.trust()["reviewed"], 21)
+
+    def test_the_digests_are_not_erased_and_still_refuse(self):
+        self.begin(0)
+        same = self.reviews_of("approved", 3, "s")
+        self.importing(self.behind(0, same))
+        e = self.record()[-1]
+        erase = ("erase", self.d, "--entry", e["id"], "--by", OWNER, "--why", "x")
+        self.assertIn("cannot be erased", self.run_tool(*erase, "--field", "review_digests", ok=1).stderr)
+        self.run_tool(*erase, ok=0)
+        self.assertEqual(self.trust()["reviewed"], 3)
+        self.assertNotIn("evidence_imported", self.run_tool("validate", self.d).stdout)
+        self.assertIn("already imported", self.importing(self.behind(1, same), ok=1).stderr)
+        self.run_tool("verify", self.d, ok=0)
+
+    def test_an_entry_without_digests_still_counts_and_the_import_says_it_was_not_checked(self):
+        self.begin(0)
+        self.bring(("approved", 2, "old"))
+        rec = self.record()
+        rec[-1].pop("review_digests")
+        rec[-1]["salts"].pop("review_digests")
+        self.rewrite(rec)
+        self.assertEqual(self.trust()["reviewed"], 2)
+        p = self.bring(("approved", 2, "new"))
+        self.assertIn(f"{rec[-1]['id']} came in before imports kept a digest", p.stdout)
+        self.assertIn("could not be checked", p.stdout)
+
+    def test_a_chain_with_too_many_reviews_is_refused_whole(self):
+        self.begin(0)
+        n = evidence.IMPORT_REVIEWS + 1
+        p = self.importing(bdlc_sdlc.chain(self.reviews_of("approved", n, "a")), ok=1)
+        self.assertIn(f"one import takes at most {n - 1}", p.stderr)
+        self.assertNotIn("evidence_imported", [e["type"] for e in self.record()])
+
+
+class OneIdHoweverSpelled(Rechained):
+    def test_a_review_under_two_spellings_is_refused(self):
+        self.begin(0)
+        bare = {k: v for k, v in self.one().items() if k != "id"}
+        inside = dict(bare, id="x1", details={"bdlc": {"outcome": "approved", "id": "r9"}, "item": 2})
+        accent = self.one(id="caf\u00e9", note="a")
+        pairs = {
+            "spaces": (self.one(id="r1", note="a"), self.one(id="r1  ", note="b")),
+            "letter case": (self.one(id="A", note="a"), self.one(id="a", note="b")),
+            "Unicode form": (accent, self.one(id="cafe\u0301", note="b")),
+            "an invisible character": (self.one(id="r1", note="a"), self.one(id="r\u200b1\u3164", note="b")),
+            "the export's prefix": (self.one(id="r1", note="a"), self.one(id="BDLC-r1", note="b")),
+            "a number and its text": (self.one(id=7, note="a"), self.one(id="7", note="b")),
+            "outer and inner": (self.one(id="r9", note="a"), inside),
+            "an id on one only": (self.one(id="r1"), bare),
+            "two ids for one content": (self.one(id="r1"), self.one(id="r2")),
+            "two forms of one time": (
+                dict(bare, timestamp="2027-01-20T10:00:00Z"),
+                dict(bare, timestamp="2027-01-20T12:00:00.400+02:00"),
+            ),
+        }
+        for name, pair in pairs.items():
+            with self.subTest(name):
+                p = self.importing(bdlc_sdlc.chain(pair), ok=1)
+                self.assertRegex(p.stderr, "review entry 2 (has the same id|says the same)")
+        self.assertNotIn("evidence_imported", [e["type"] for e in self.record()])
+        spaced = [self.one(id="r" + " " * i, note=i) for i in range(14)]
+        self.assertIn("same id 'r'", self.importing(bdlc_sdlc.chain(spaced), ok=1).stderr)
+
+    def test_a_review_of_this_record_is_known_by_its_id_alone(self):
+        self.begin(1)
+        own = next(e["id"] for e in self.record() if e["type"] == "review")
+        for i in (own, own.upper(), "BDLC-" + own, own + " "):
+            for stamp in ("2027-01-20T10:00:01Z", "not a time"):
+                p = self.importing(bdlc_sdlc.chain([self.one(id=i, timestamp=stamp)]), ok=1)
+                self.assertIn(f"has the id of review {own} of this record", p.stderr)
+
+
+class AnyFaultCountsNowhere(Rechained):
+    def test_validate_and_trust_agree_on_every_field(self):
+        self.begin(1)
+        self.bring(("approved", 2, "a"))
+        good = self.record()
+        whole = good[-1]["review_digests"]
+        for wrong in (
+            {"first_date": [1]},
+            {"last_date": "yesterday"},
+            {"entries": "x"},
+            {"entries": True},
+            {"undated": -1},
+            {"source": 4},
+            {"chain_file_hash": {}},
+            {"by_day": None, "head_hash": None},
+            {"by_day": None},
+            {"first_hash": None},
+            {"review_digests": None},
+            {"review_digests": "abc"},
+            {"review_digests": [1, 2]},
+            {"review_digests": [whole[0]] * 4},
+        ):
+            rec = json.loads(json.dumps(good))
+            rec[-1].update(wrong)
+            self.rewrite(rec)
+            with self.subTest(wrong=wrong):
+                p = self.run_tool("validate", self.d)
+                self.assertIn(f"{rec[-1]['id']} (evidence_imported) is not read", p.stdout)
+                self.assertNotEqual(p.returncode, 0)
+                t = self.trust()
+                self.assertEqual(t["reviewed"], 1)
+                self.assertEqual(t["evidence"]["imported"]["set_aside"], [rec[-1]["id"]])
+        self.rewrite(good)
+        self.assertNotIn("evidence_imported", self.run_tool("validate", self.d).stdout)
+        self.assertEqual(self.trust()["reviewed"], 3)
+
+
+class KeyFile(RampBase):
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "this system has no named pipes")
+    def test_a_named_pipe_as_the_key_holds_nothing_up(self):
+        self.promoted(ramp={"fraction": 1, "days": 10})
+        os.remove(self.keyfile)
+        os.mkfifo(self.keyfile, 0o600)
+        env = dict(os.environ, BDLC_TEST="1", BDLC_NOW=self.clock.isoformat(), **self.env)
+        req = {"seat": SEAT, "category": CAT, "reach": "internal", "stakes": 2, "summary": "a note",
+               "tokens": 100, "reversible": True, "in_coverage": True}  # fmt: skip
+        p = subprocess.run(
+            [sys.executable, os.path.join(KIT, "bdlc.py"), "gate", self.d, "--request", json.dumps(req)],
+            capture_output=True, text=True, timeout=30, env=dict(env, BDLC_ACTOR="seat:" + SEAT),
+        )  # fmt: skip
+        answer = json.loads(p.stdout)
+        self.assertEqual(answer["decision"], "shadow")
+        self.assertIn("is not an ordinary file", answer["reasons"][-1])
+
+    def test_a_folder_is_no_key_a_link_to_one_is_and_missing_constants_are_no_fault(self):
+        self.init()
+        self.env["BDLC_RAMP_KEY"] = self.keyfile
+        self.run_tool("ramp", self.d, "key", "--by", OWNER, ok=0)
+        link = os.path.join(self.tmp, "link.key")
+        os.symlink(self.keyfile, link)
+        with mock.patch.dict(os.environ, {"BDLC_RAMP_KEY": link}):
+            self.assertIsNone(ramp.ramp_key(self.d)[2])
+            with (
+                mock.patch.object(ramp.os, "O_NONBLOCK", create=True),
+                mock.patch.object(ramp.os, "O_NOCTTY"),
+            ):
+                del ramp.os.O_NONBLOCK, ramp.os.O_NOCTTY
+                self.assertIsNone(ramp.ramp_key(self.d)[2])
+        with mock.patch.dict(os.environ, {"BDLC_RAMP_KEY": self.tmp + "/"}):
+            self.assertIsNotNone(ramp.ramp_key(self.d)[2])
+
+    def test_a_missing_parent_folder_is_named(self):
+        self.init()
+        parent = os.path.join(self.tmp, "absent")
+        self.env["BDLC_RAMP_KEY"] = os.path.join(parent, "ramp.key")
+        p = self.run_tool("ramp", self.d, "key", "--by", OWNER, ok=1)
+        self.assertIn(f"the folder {parent} does not exist", p.stderr)
+        self.assertNotIn("defect", p.stderr)
+
+
+class TheKeysPathInTheEnvironment(RampBase):
+    def test_the_hook_command_sets_it_for_the_hook_alone_and_harness_warns_of_an_export(self):
+        self.init()
+        got = harness(self, BDLC_RAMP_KEY=self.keyfile)
+        self.assertIn("unset BDLC_RAMP_KEY", " ".join(got["notes"]))
+        # What a harness does: a shell runs the hook's command, and another runs the seat's own.
+        env = {k: v for k, v in os.environ.items() if k != "BDLC_RAMP_KEY"}
+        subprocess.run(["sh", "-c", got["hook_command"]], input="{}", env=env, capture_output=True, text=True)
+        seen = subprocess.run(["sh", "-c", "env"], env=env, capture_output=True, text=True).stdout
+        self.assertNotIn(self.keyfile, seen)
+        self.assertNotIn("unset", " ".join(harness(self)["notes"]))
+
+    def test_the_documents_say_what_remains_in_one_sentence(self):
+        said = (
+            "commands that read the whole environment or hide the path can still reveal it, and the real "
+            "protection is a key file the seat's account cannot read"
+        )
+        docs = [os.path.join(KIT, "README.md"), os.path.join(KIT, "adapters", "README.md")]
+        changes = os.path.join(KIT, "..", "CHANGELOG.md")
+        for path in docs + ([changes] if os.path.exists(changes) else []):
+            with open(path) as f:
+                self.assertIn(said, f.read(), path)
+
+
+class PromotionWholeOrNotAtAll(RampBase):
+    def ready(self):
+        self.init()
+        self.build_set()
+        self.inproc(
+            "set", self.d, "baseline", "--seat", SEAT, "--category", CAT, "--value", "1", "--by", OWNER, ok=0
+        )
+        self.approve_documents()
+        self.assertEqual(self.evaluate().returncode, 0)
+        self.tick(days=15)
+        self.shadows(30)
+        self.seatfile = os.path.join(self.d, "seats", SEAT + ".json")
+        with open(self.seatfile, "rb") as f:
+            self.before = f.read()
+
+    def approve(self):
+        return self.inproc("promote", self.d, "--seat", SEAT, "--category", CAT, "--approver", OWNER,
+                           "--approver", SECOND)  # fmt: skip
+
+    def test_a_promotion_the_record_cannot_take_leaves_the_seat_file(self):
+        self.ready()
+        real = record.append
+
+        def full(d, type_, **fields):
+            if type_ == "promotion":
+                raise OSError(errno.ENOSPC, "No space left on device")
+            return real(d, type_, **fields)
+
+        with mock.patch.object(ramp, "append", side_effect=full):
+            p = self.approve()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn(f"seats/{SEAT}.json keeps its earlier content", p.stderr)
+        with open(self.seatfile, "rb") as f:
+            self.assertEqual(f.read(), self.before)
+        self.assertEqual([x for x in os.listdir(os.path.dirname(self.seatfile)) if x.startswith(".tmp")], [])
+        self.assertNotIn("promotion", [e["type"] for e in self.record()])
+        mode = os.stat(self.seatfile).st_mode
+        self.assertEqual(self.approve().returncode, 0)
+        self.assertEqual((self.level(), os.stat(self.seatfile).st_mode), (1, mode))
+
+    def test_a_write_that_fails_part_way_leaves_no_part_of_an_entry(self):
+        self.ready()
+        path = os.path.join(self.d, "record", "decisions.jsonl")
+        with open(path, "rb") as f:
+            before = f.read()
+        real, calls = os.write, []
+
+        def short(fd, data):
+            calls.append(fd)
+            if len(calls) > 1:
+                raise OSError(errno.ENOSPC, "No space left on device")
+            return real(fd, data[:20])
+
+        with mock.patch.object(record.os, "write", side_effect=short), self.assertRaises(OSError):
+            record.append(self.d, "lever", lever="x", by=OWNER)
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), before)
+        unmoved = mock.patch.object(record, "move_anchor", side_effect=OSError(errno.EACCES, "no"))
+        with unmoved, self.assertRaises(OSError):
+            record.append(self.d, "lever", lever="x", by=OWNER)
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), before)
+        self.run_tool("verify", self.d, ok=0)
+
+    def test_a_fault_in_the_ramp_terms_leaves_no_approval_behind(self):
+        self.ready()
+        from core import levels
+
+        n = len(self.record())
+        broken = mock.patch.object(levels, "ramp_terms", side_effect=RuntimeError("fault"))
+        with broken, self.assertRaises(RuntimeError):
+            self.approve()
+        self.assertEqual(len(self.record()), n)
+
+
+if __name__ == "__main__":
+    unittest.main()

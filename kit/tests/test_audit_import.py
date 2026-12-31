@@ -30,7 +30,7 @@ def review(word, n, stamp="2026-05-04T10:00:00.000Z", **more):
         "action": "review",
         "resource": "agent/ledger-bot",
         "decision": "allowed",
-        "details": {"bdlc": {"outcome": word}, "comment": "password is hunter2"},
+        "details": {"bdlc": {"outcome": word}, "item": f"piece {n}", "comment": "password is hunter2"},
         **more,
     }
 
@@ -200,12 +200,19 @@ class Import(Helpers):
         self.assertNotIn("rests on stated evidence", self.promote().stdout)
         self.assertNotIn("on_stated_evidence", [e for e in self.record() if e["type"] == "promotion"][-1])
 
-    def test_a_promotion_that_relied_on_it_carries_the_mark(self):
+    def test_a_promotion_from_level_0_rests_on_the_shadow_run_and_not_on_an_import(self):
         self.ready()
-        decision = self.stated_on()
-        self.assertIn("rests on stated evidence", self.promote().stdout)
+        self.stated_on()
+        self.tick(days=1)
+        self.importing(bdlc_sdlc.chain([review("approved", "in", stamp=self.clock.isoformat() + "Z")]))
+        t = self.trust()
+        self.assertGreater(t["evidence"]["imported"]["dated_in_this_level"], 0)
+        self.assertEqual((t["evidence"]["rests_on_stated"], t["reviewed"]), (False, 0))
+        shown = self.inproc("trust", self.d, "--seat", SEAT, "--category", CAT, ok=0).stdout
+        self.assertIn("Shown and not counted. At Level 0", shown)
+        self.assertNotIn("rests on stated evidence", self.promote().stdout)
         promotion = [e for e in self.record() if e["type"] == "promotion"][-1]
-        self.assertEqual(promotion["on_stated_evidence"], decision)
+        self.assertNotIn("on_stated_evidence", promotion)
 
 
 @unittest.skipUnless(shutil.which("ssh-keygen"), "ssh-keygen is not on this machine")

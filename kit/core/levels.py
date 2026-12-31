@@ -47,7 +47,7 @@ from .freshness import annotate, evaluation_lines
 from .gate import week_tokens
 from .learning import waiting
 from .metering import compute
-from .ramp import ramp_lines, ramp_state, ramp_terms, ramp_watch
+from .ramp import ramp_lines, ramp_state, ramp_terms, ramp_watch, record_promotion
 from .record import append, by_the_seat, from_elsewhere, level_since, of, read_record, verify_chain
 from .roster import register_flags
 from .signing import unsigned_grant
@@ -77,7 +77,7 @@ def trust(d, seat_id, category):
     reviews = ev["tied"] + (ev["stated"] + ev["by_hand"] if counts_stated else [])  # this record's own
     n, q = (
         len(reviews),
-        review_figures(reviews, ev, counts_stated),
+        review_figures(reviews, ev, counts_stated and level > 0),
     )  # imports lower a rate in q, never raise it
     reversals = len(of(tail, "reversal", seat_id, category))
     # The denominator is work a reversal could attach to: reviewed outputs, and actions the seat took alone
@@ -126,7 +126,7 @@ def trust(d, seat_id, category):
         sh_n += told["n"]
     sh_agreement = sh_ok / sh_n if sh_n else None
     rests_on_stated = counts_stated and bool(
-        ev["stated"] or told or ev["by_hand"] or ev["hand_compared"] or any(ev["imported_counted"].values())
+        ev["stated"] or told or ev["by_hand"] or ev["hand_compared"] or q["imported"]
     )
     review_note, shadow_note = uncounted(ev, counts_stated, seat_id)
     incidents = of(tail, "incident", seat_id, None)
@@ -371,7 +371,7 @@ def cmd_trust(a):
     elif ev["reviews_stated"] or told or ev["items_made_by_hand"]:
         print("  Stated evidence is shown and not counted.")
     if ev["imported"]["chains"] or ev["imported"]["set_aside"]:
-        print("  " + imported_line(ev["imported"], ev["stated_counts"], ev["stated_decision"]))
+        print("  " + imported_line(ev["imported"], ev["stated_counts"], ev["stated_decision"], t["level"]))
     if ev["items_made_by_hand"]:
         print(
             f"  Made by hand, with no seat actor: {ev['items_made_by_hand']} items, of which "
@@ -434,6 +434,7 @@ def cmd_promote(a):
         and ts(e["ts"]) >= fresh
         and e["by"] in ppl
     ]  # a departed person's approval lapses
+    ramp = ramp_terms(d)  # read before any approval is recorded, so a fault here writes nothing
     for x in dict.fromkeys(a.approver):
         if x not in earlier:
             append(d, "promotion_approval", seat=a.seat, category=a.category, by=x, to_level=cat["level"] + 1)
@@ -449,15 +450,13 @@ def cmd_promote(a):
     if missing:
         print("Approval recorded. Still needed from: " + ", ".join(missing))
         sys.exit(2)
-    ramp = ramp_terms(d)  # read before anything is saved, so a fault here leaves the level as it was
     cat["level"] += 1  # one level at a time; earlier work is not carried forward (spec §8)
     cat["since"] = cat["count_from"] = now().isoformat()
     cat["demoted_at_set_version"] = None
-    save(seat_path(d, a.seat), seat)
-    e = append(
+    e = record_promotion(  # the entry and the seat file together, or neither
         d,
-        "promotion",
-        seat=a.seat,
+        a.seat,
+        seat,
         category=a.category,
         to_level=cat["level"],
         approvers=approvers,

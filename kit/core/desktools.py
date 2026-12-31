@@ -271,7 +271,8 @@ def desk_harness(d, seat):
             "The ramp key's path is written into the server's and the hook's environment, because the gate "
             "draws with it. Where the seat's own account runs them, the seat can read the key and compute "
             "every draw: the ramp gives its full protection only where the gate runs under an account the "
-            "seat cannot use."
+            "seat cannot use. BDLC_RAMP_KEY is set in this shell. Run `unset BDLC_RAMP_KEY` before starting "
+            "the harness from it, or every command the seat runs inherits the path."
         )
     servers = {SERVER: server}
     notes += unbound + unwritten

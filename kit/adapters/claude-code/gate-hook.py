@@ -160,8 +160,10 @@ def ramp_key_reached(folder, seat, tin, command):
     """Why a call could reach the ramp key named by BDLC_RAMP_KEY, or None. The key is closed to the seat
     as a closed location is: a value naming it or a folder above it, its path inside a word, a command that
     names the variable, or a command with a character that leaves its words unsure. No rule of the map lets
-    it through, an exact one included. A program can still build or decode the path, or read it out of the
-    whole environment, so the key is protected only where the seat's account cannot read the file."""
+    it through, an exact one included. Commands that read the whole environment or hide the path can still
+    reveal it, and the real protection is a key file the seat's account cannot read. The settings line sets
+    the variable for this process alone, so a command of the seat inherits it only where the harness was
+    started from a shell that exports it."""
     from core.binding import UNSURE, as_path, command_words, every_text, plain_path
     from core.zones import contained, resolved, workspace_of
 
