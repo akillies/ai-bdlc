@@ -12,6 +12,7 @@ import json
 import os
 import re
 
+from .base import read_json
 from .ramp import RAMP_LINE
 from .record import file_hash, read_record, recorded_levels
 from .zones import listed_action
@@ -83,31 +84,95 @@ REPLACED = re.compile(
 FILLED = ("kind", "data_class", "tokens", "moves_money")  # what the catalogue fills in without a line
 
 
-def as_stated(e, filled=True):
-    """The request of a gate entry as it was put to the gate. An entry that records no route is read from its
-    reason lines, which give each value the catalogue replaced and not one it filled in. With `filled` false
-    the values it could have filled in are left out, so a caller can judge the request both ways."""
-    req, stated = e["request"], e.get("stated")
-    if e.get("route"):
-        if not stated:
-            return req
-        return {**{k: v for k, v in req.items() if k not in stated["left_out"]}, **stated["values"]}
-    out = {k: v for k, v in req.items() if filled or k not in FILLED}
+def stated_lines(e):
+    """What the reason lines of an entry say the request stated and the catalogue replaced, as {field: value}."""
+    out = {}
+    if "reasons" in (e.get("erased") or {}):
+        return out
     for line in e.get("reasons") or []:
         found = REPLACED.match(str(line))
         try:
-            value = json.loads(found.group(2)) if found else None
+            out.update({found.group(1): read_json(found.group(2))} if found else {})
         except ValueError:
-            continue
-        if value is not None:
-            out[found.group(1)] = value
-        elif found:
-            out.pop(found.group(1), None)
+            continue  # the value itself holds the words a line goes on with, so it cannot be told apart
+    return out
+
+
+def kept_values(e):
+    """The `stated` field of an entry where it is in the form the gate writes, or None."""
+    x = e.get("stated")
+    ok = isinstance(x, dict) and isinstance(x.get("values"), dict) and isinstance(x.get("left_out"), list)
+    return x if ok else None
+
+
+def route_fault(e):
+    """How the route a gate entry states goes against the entry's own fields, or None. The chain shows that an
+    entry is as it was written and not that it was written by the gate, so a route is believed only where the
+    rest of the entry agrees with it."""
+    route, lines, stated = e.get("route"), stated_lines(e), kept_values(e)
+    if route is None:
+        return (
+            "it records no route beside fields written with one"
+            if {"rules_hash", "stated"} & set(e)
+            else None
+        )
+    if route not in (ACT, HOOK, GATE):
+        return "its route is not one the gate writes"
+    if (route == HOOK) != (e.get("origin") == HOOKED):
+        return f"its route is '{route}' and its origin says otherwise"
+    if route == HOOK and not (isinstance(e.get("tool"), str) and e["tool"]):
+        return "its route is a tool call and it names no tool"
+    if {"request", "stated"} & set(e.get("erased") or {}):
+        return None  # what would show it is gone, and a replay counts the entry as one it cannot judge
+    if route != GATE:
+        req = e.get("request")
+        if "stated" in e or lines:
+            return f"its route is '{route}', which states no value of its own, and it shows one the catalogue replaced"
+        if not isinstance(req, dict) or not {"action", "action_hash", "detail"} <= set(req):
+            return f"its route is '{route}', and its request holds no arguments as that route records them"
+        return None
+    if "stated" in e and stated is None:
+        return "what it says the request stated is not in the form the gate writes"
+    for k, v in lines.items():
+        given = (stated or {}).get("values", {})
+        if not (
+            given[k] == v if k in given else stated and k in stated["left_out"] and (v is None or k in NAMES)
+        ):
+            return f"its reasons say the request stated '{k}' and its other fields do not"
+    return None
+
+
+def route_faults(rec):
+    """For `validate`: each gate entry whose route cannot be believed."""
+    return [
+        f"record: {e['id']} (gate) cannot be trusted for how the request came, since {why}. `replay` judges it by "
+        "every route"
+        for e in rec
+        if e["type"] == "gate"
+        for why in [route_fault(e)]
+        if why
+    ]
+
+
+def as_stated(e, filled=True):
+    """The request of a gate entry as it was put to the gate. Its reason lines are always read: they give each
+    value the catalogue replaced, and not one it filled in. Where the route is not known, `filled` false leaves
+    out the values it could have filled in, so a caller can judge the request both ways."""
+    req, stated = e["request"], kept_values(e)
+    out = {k: v for k, v in req.items() if filled or k not in FILLED}
+    if stated:
+        out = {**{k: v for k, v in out.items() if k not in stated["left_out"]}, **stated["values"]}
+    for k, v in stated_lines(e).items():
+        if v is not None:
+            out[k] = v
+        else:
+            out.pop(k, None)
     return out
 
 
 def route_of(e):
-    """The route an entry records. An entry written before routes were kept says only whether a hook put it,
-    and gives None where no hook did."""
-    route = e.get("route")
-    return route if route in (ACT, HOOK, GATE) else HOOK if e.get("origin") == HOOK else None
+    """The route an entry records, or None where it records none that can be believed. An entry written before
+    routes were kept says only whether a hook put it."""
+    if route_fault(e):
+        return None
+    return e.get("route") or (HOOK if e.get("origin") == HOOKED else None)

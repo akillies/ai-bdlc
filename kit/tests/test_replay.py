@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_bdlc import KIT, OWNER, SEAT  # noqa: E402
 from test_ramp import RampBase  # noqa: E402
 from test_rehearse import folder_hash  # noqa: E402
-from test_replay_invariants import NEW_FIELDS, as_before, digest  # noqa: E402
+from test_replay_invariants import NEW_FIELDS, as_before, digest, rechained  # noqa: E402
 
 sys.path.insert(0, KIT)
 from core import base, record  # noqa: E402
@@ -299,6 +299,73 @@ class Replay(RampBase):
         self.assertEqual(entry["stated"], {"values": {"stakes": 2}, "left_out": ["kind", "moves_money"]})
         out = self.answer("--replace", self.in_catalogue("send-note", stakes=2, kind="note"))
         self.assertEqual([r["id"] for r in out["loosened"]], [asked["id"]])
+
+    def test_a_route_that_goes_against_its_own_entry_is_not_believed(self):
+        """Replay believes a route only where the rest of the entry agrees with it. Any other is judged by every
+        route, so rewriting one never hides a loosening, and `validate` names the entry."""
+        self.junior()
+        self.edit(f"actions/{SEAT}.json", lambda c: c["actions"][-1].update(stakes=9, kind="payment"))
+        asked = self.stated("send-note", {"to": "a client"}, stakes=2)
+        path = os.path.join(self.d, "record", "decisions.jsonl")
+        with open(path) as f:
+            held = f.read()
+        gone = self.proposal(f"actions/{SEAT}.json", lambda c: c["actions"].pop())
+        truth = self.answer("--replace", gone)
+        self.assertEqual([r["id"] for r in truth["loosened"]], [asked["id"]])
+        self.assertNotIn("cannot be trusted", self.run_tool("validate", self.d).stdout)
+
+        def forged(**fields):
+            def change(e):
+                if e["id"] == asked["id"]:
+                    e.update(fields)
+                    for k in [k for k in fields if fields[k] is None]:
+                        del e[k]
+
+            return change
+
+        for fields in (
+            {"route": "act", "stated": None},
+            {"route": "act"},
+            {"route": "hook", "origin": "hook", "stated": None},
+            {"route": "hook", "stated": None},
+            {"route": "by post"},
+            {"route": 7},
+            {"route": None},
+            {"stated": None},
+            {"stated": "nothing"},
+            {"stated": {"values": {"stakes": 9}, "left_out": []}},
+        ):
+            with self.subTest(fields=fields):
+                rechained(self.d, forged(**fields))
+                self.run_tool("verify", self.d, ok=0)
+                self.assertIn(
+                    f"{asked['id']} (gate) cannot be trusted", self.run_tool("validate", self.d, ok=1).stdout
+                )
+                out = self.answer("--replace", gone)
+                self.assertEqual([r["id"] for r in out["loosened"]], [asked["id"]])
+                self.assertIsNone(out["loosened"][0]["route"])
+                with open(path, "w") as f:
+                    f.write(held)
+
+    def test_an_approval_of_a_direct_request_is_not_counted_for_a_request_by_name(self):
+        """Earlier askings are taken in the proposed form only by the route they came by. A person's approval of
+        a direct request releases no `act`, so a proposal that would let the `act` through is a loosening."""
+        self.junior()
+        note = dict(self.NOTE)
+        first = self.stated("write-note", note, reach="internal", stakes=2)
+        self.approve(first)
+        again = self.stated("write-note", note, reach="internal", stakes=2)
+        self.assertEqual(again["decision"], "allow", again)
+        change = self.in_catalogue("write-note", in_coverage=True)
+        out = self.answer("--replace", change, "--since", "2027-01-19")
+        self.assertEqual({r["id"] for r in out["loosened"]}, {first["id"], again["id"]})
+
+    def test_a_replay_says_it_is_a_preview_and_a_minimum(self):
+        self.junior()
+        text = self.replay("--replace", self.proposal("policy.json")).stdout
+        self.assertIn("PREVIEW", text)
+        self.assertIn("Read what is listed as loosened as a minimum", text)
+        self.assertIn("preview:", " ".join(self.run_tool("--help").stdout.split()))
 
     def test_arguments_a_selector_moves_to_a_lower_action_are_a_loosening(self):
         """The same arguments are judged as the action the proposal makes them, and not only under the name

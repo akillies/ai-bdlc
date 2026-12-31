@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Replay: which past gate decisions a proposed change to the rules would have changed (spec §8).
+"""Replay: a preview of which past gate decisions a proposed change to the rules would have changed (spec §8).
 
 `replay` takes a business folder and a proposed change, stated file by file (`--replace policy.json=NEW` or
 `--remove BOUNDARIES.json`), and puts each past request through the gate's own decision path twice: under the
@@ -24,9 +24,13 @@ sets of rules. Where any of them loosens, the entry is reported as loosened and 
 answer shown is that of the route the entry records. The first two are built again from the catalogue and the
 arguments by the function `act` uses. The last is the request as it was stated.
 
-An entry written before the route was recorded does not say which of the last or the first it was. Both are
-judged and the line says so. Where the record does not hold enough to decide a request again, it is counted with
-the reason and never guessed at."""
+Earlier askings of the same request, with the approvals people gave them, are read in two ways where these rules
+would have given them another form: as if the rules had held then, for those that came by the same route, and as the
+record has them. A loosening by either is reported.
+
+An entry written before the route was recorded, or whose route goes against its other fields, does not say which
+of these it was. All are judged and the line says so. Where the record does not hold enough to decide a request
+again, it is counted with the reason and never guessed at."""
 
 import datetime as dt
 import hashlib
@@ -38,7 +42,7 @@ import types
 import typing
 
 from .base import AS_OF, clean, fail, load, local_date, read_json, seat_path, ts, wrong_seat_file
-from .binding import act_request, catalogue
+from .binding import act_request, as_first_asked, catalogue
 from .extend import each, lacking
 from .ramp import RAMP_PREFIX, ramp_state
 from .record import (
@@ -61,6 +65,10 @@ FAULTS = (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError, 
 CLOCK = (
     "Each request was judged at the moment it was made: the level, budgets, stops, queue, approvals and counts "
     "are the record's at that time, and the rules are the folder's files now, without and with the change."
+)
+PREVIEW = (
+    "This is a PREVIEW that judges each past request alone. Read what is listed as loosened as a minimum, and not as "
+    "the complete effect of the change."
 )
 NOT_SHOWN = (
     "Each past request is judged alone. A different answer to one would have changed what followed, and that is "
@@ -87,16 +95,17 @@ class Way(typing.NamedTuple):
 
     route: str
     tool: str = None
-    filled: bool = (
-        True  # for an entry with no route: whether values the catalogue may have filled in are kept
-    )
+    filled: bool = True  # with no route recorded: whether values the catalogue may have filled in are kept
+    # Whether earlier askings of the same thing by the same route are taken in the form these rules give it, as if
+    # the rules had held then. Otherwise they stand as the record has them, as the gate would find them.
+    carried: bool = False
 
     def told(self):
         return {
             ACT: "asked by the action's name",
             HOOK: f"asked as a call to the tool '{clean(self.tool, 120)}'",
             GATE: "put to `gate` directly, with the values and paths recorded",
-        }[self.route]
+        }[self.route] + ("" if self.carried else ", after the earlier requests as the record has them")
 
 
 class Refused(Exception):
@@ -200,7 +209,7 @@ class Rules:
     def __init__(self, d, changes, out, rec):
         self.home, self.rec, self.dir = d, rec, view(d, changes, out)
         self.levels, self.stopped = recorded_levels(rec), stopped_seats(rec)
-        self.files, self.hashes = {}, {}
+        self.files, self.hashes, self.rewrote = {}, {}, False
 
     def hash_for(self, seat_id):
         """The hash of the rule files for a seat in the folder itself, as a gate entry records it."""
@@ -243,7 +252,11 @@ class Rules:
                 req = overlay(self.dir, asked(self.dir, e, way))[0]
             except Refused as why:
                 return [{"level": None, "decision": "deny", "reasons": [str(why)], "action": None}]
-            held.record = in_this_form(past, e["request"], req)
+            if way.carried:
+                held.record = in_this_form(past, e["request"], req, way.route)
+                self.rewrote = self.rewrote or held.record is not past
+            if way.route != GATE:  # as `act` does: the words a person saw, where they wait or were approved
+                req = as_first_asked(self.dir, req, way.route == HOOK)
             level = levels.get((e["seat"], req.get("category")))
             ramp = ramp_state(self.dir, past, e["seat"], req["category"]) if level is not None else None
             both = ramp and ramp["to_level"] == level
@@ -255,14 +268,15 @@ class Rules:
             AS_OF.reset(token)
 
 
-def in_this_form(past, was, req):
-    """The record before the request, with earlier askings of the same request in the form these rules give it,
-    so that an approval a person gave, or a place in the queue, is matched as it was."""
+def in_this_form(past, was, req, route):
+    """The record before the request, with earlier askings of the same request by the same route in the form these
+    rules give it, so that an approval a person gave, or a place in the queue, is matched as it was. One that
+    came by another route is left as it is: these rules would have given it another form."""
     if req == was:
         return past
     return [
         dict(x, request=req, request_hash=request_hash(req, x.get("request_salt", "")))
-        if x["type"] == "gate" and same_request(x, was)
+        if x["type"] == "gate" and same_request(x, was) and route_of(x) in (None, route)
         else x
         for x in past
     ]
@@ -308,6 +322,13 @@ def before(rec, i):
 
 
 def ways(d, now_, then, e):
+    """The ways the request of an entry could have been put, the one it took first. Earlier askings are taken in
+    the form of these rules for that one alone, or for each where the route is not known."""
+    found, route = possible(d, now_, then, e), route_of(e)
+    return [w._replace(carried=route is None or w.route == route) for w in found]
+
+
+def possible(d, now_, then, e):
     """The ways the request of an entry could have been put, the one it took first. Raises Unknown with the
     reason where the record does not hold enough to decide it again."""
     req = e.get("request")
@@ -432,11 +453,16 @@ def replayed(d, rec, wanted, changes):
             e, side, judged = rec[i], "now", []
             try:
                 past = before(rec, i)
-                for way in ways(d, now_, then, e):
+                todo = ways(d, now_, then, e)
+                while todo:
+                    way = todo.pop(0)
+                    now_.rewrote = then.rewrote = False
                     side = "now"
                     a = now_.judged(e, past, way)
                     side = "as proposed"
                     judged.append((way, a, then.judged(e, past, way)))
+                    if now_.rewrote or then.rewrote:  # the two readings of the earlier askings can differ
+                        todo.append(way._replace(carried=False))
                 known = e.get("rules_hash") and e["rules_hash"] == now_.hash_for(e["seat"])
                 rows.append(compared(e, judged, known))
             except Unknown as why:
@@ -509,6 +535,7 @@ def cmd_replay(a):
         "tightened": tight,
         "differ_from_record_now": since,
         "not_replayable": unknown,
+        "preview": PREVIEW,
         "limits": [*NOT_SHOWN, *([HOOK_MAP] if mapped else [])],
     }
     print(json.dumps(out, indent=2) if a.json else "\n".join(told(out)))
@@ -530,7 +557,7 @@ def told_row(r):
     else:
         lines.append("    recorded      " + because(r["recorded"]))
     if r["route"] is None:
-        lines.append("    route         not recorded, so it was judged by name and as put to `gate` directly")
+        lines.append("    route         not recorded, or not to be believed, so it was judged by every route")
     if r["other_route"] or r["taken_by"]:
         took = (
             f", and the proposal makes it the action '{clean(r['taken_by'], 120)}'" if r["taken_by"] else ""
@@ -586,7 +613,7 @@ def told(out):
             ids = [u["id"] for u in out["not_replayable"] if u["reason"] == why]
             more = f" and {len(ids) - 5} more" if len(ids) > 5 else ""
             lines.append(f"  {len(ids)}: {why} ({', '.join(ids[:5])}{more})")
-    return lines + ["", "Limits:"] + ["  " + x for x in out["limits"]]
+    return lines + ["", out["preview"], "", "Limits:"] + ["  " + x for x in out["limits"]]
 
 
 def register(cmd):
@@ -594,7 +621,7 @@ def register(cmd):
     p = cmd(
         "replay",
         cmd_replay,
-        "show which past gate decisions a proposed change to the rules would have changed, recording nothing",
+        "preview: show past gate decisions a proposed change to the rules would have changed, recording nothing",
     )
     p.add_argument(
         "--replace",

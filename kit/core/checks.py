@@ -30,6 +30,7 @@ from .record import from_elsewhere, read_record, recorded_levels, unchanged_sinc
 from .rights import FILE as RIGHTS_FILE
 from .rights import check_rights
 from .rightsparts import outside_notices
+from .routes import route_faults
 from .schemas import validate_file
 from .selectors import selector_faults, shared_bare, unprintable_selectors
 from .signing import check_signing
@@ -219,6 +220,7 @@ def validate(d):
         check_ext,
         lambda d, errs: check_signing(d, rm, errs),
         lambda d, errs: errs.extend(import_faults(read_record(d)) + outcome_faults(read_record(d))),
+        lambda d, errs: errs.extend(route_faults(read_record(d))),
         lambda d, errs: errs.extend(quote_faults(d, read_record(d))),
         *(lambda d, errs, fn=fn: fn(core(), d, errs) for fn in each("validate", d)),
     )

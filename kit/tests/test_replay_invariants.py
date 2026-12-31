@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Replay never understates a loosening. The cases are generated: small catalogues with and without selectors,
-boundaries, requests by each route and a change to one rule file. Each is put to the real gate on two copies of
+boundaries, requests by each route, some after the same was asked, approved or asked too often, and a change to
+one rule file. Each is put to the real gate on two copies of
 the folder, one with the change made, and compared with what replay says of the entry.
 
 Run: python3 -m unittest discover kit/tests. BDLC_GEN_SEED and BDLC_GEN_RUNS choose what is run and
@@ -19,10 +20,10 @@ import sys
 import types
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_bdlc import CAT, KIT, SEAT, Base  # noqa: E402
+from test_bdlc import CAT, KIT, OWNER, SEAT, Base  # noqa: E402
 
 sys.path.insert(0, KIT)
-from core import base, binding, gate, record, replay, seal  # noqa: E402
+from core import base, binding, gate, record, replay, routes, seal  # noqa: E402
 
 RUNS = int(os.environ.get("BDLC_GEN_RUNS", "200"))
 ONLY = os.environ.get("BDLC_GEN_ONLY")
@@ -35,13 +36,23 @@ KEEP = ("policy.json", "BOUNDARIES.json", "ONTOLOGY.json", "bdlc.json", "roles/r
 
 def as_before(d):
     """Write the record again as a kit that kept no route would have written it, whole and chained."""
+
+    def bare(e):
+        for k in NEW_FIELDS if e["type"] == "gate" else ():
+            e.pop(k, None)
+
+    rechained(d, bare)
+
+
+def rechained(d, change):
+    """Write the record again with `change` made to each entry, whole and chained, as somebody who can write the
+    file and no anchor could."""
     path, prev, out = os.path.join(d, "record", "decisions.jsonl"), "", []
     with open(path) as f:
         rec = [json.loads(line) for line in f if line.strip()]
     for e in rec:
-        for k in NEW_FIELDS if e["type"] == "gate" else ():
-            e.pop(k, None)
-            e["salts"].pop(k, None)
+        change(e)
+        e["salts"] = {k: v for k, v in e["salts"].items() if k in e}
         e["prev"] = prev
         e["hash"] = prev = seal.entry_hash(e)
         out.append(json.dumps(e, sort_keys=True) + "\n")
@@ -112,7 +123,7 @@ class Generated(Base):
         req = {
             "seat": SEAT,
             "category": CAT,
-            "action": x["name"],
+            "action": x["name"].upper() if rng.random() < 0.2 else x["name"],
             "summary": "x",
             "stakes": rng.choice((1, 5, 9)),
         }
@@ -128,6 +139,26 @@ class Generated(Base):
             if rng.random() < 0.3:
                 req[f] = [rng.choice(("vault/x", "drafts/y", f"workspace/{SEAT}/z"))]
         return route, {"request": req}
+
+    def before(self, rng, d, actions, route, given):
+        """What the seat asked in the hour before: the same thing by any route, some of it approved since, and
+        the same action again and again up to the limit on that."""
+        ways = [(route, given)]
+        if route != "gate":
+            ways += [("act", given), ("hook", given)]
+        elif "detail" in given["request"]:
+            args = json.loads(given["request"]["detail"])
+            x = next(x for x in actions if x["name"] == given["request"]["action"].lower())
+            same = {"action": x["name"], "tool": x.get("tool") or OP, "args": args}
+            ways += [("act", same), ("hook", same)]
+        for _ in range(rng.choice((1, 1, 2, 3))):
+            how, what = rng.choice(ways)
+            size = len(record.read_record(d))
+            self.put(d, how, what)
+            asked = [e for e in record.read_record(d)[size:] if e["type"] == "gate"]
+            if asked and asked[0].get("pending") and rng.random() < 0.7:
+                e = asked[0]
+                record.append(d, "review", ref=e["id"], seat=SEAT, category=CAT, outcome="approved", by=OWNER)
 
     def put(self, d, route, given):
         if route == "gate":
@@ -164,13 +195,18 @@ class Generated(Base):
         record.append(d, "promotion", seat=SEAT, category=CAT, to_level=level)
         for rel, doc in now_.items():
             write(d, rel, doc)
+        route, given = self.request(rng, now_[ACTIONS]["actions"])
+        if rng.random() < 0.5:
+            write(
+                d, "policy.json", {**held["policy.json"], "max_same_action_per_hour": rng.choice((2, 3, 30))}
+            )
+            self.before(rng, d, now_[ACTIONS]["actions"], route, given)
         shutil.copytree(d, as_is)
         shutil.copytree(d, as_proposed)
         write(as_proposed, changed, then[changed])
         source = os.path.join(top, "proposal.json")
         write(top, "proposal.json", then[changed])
 
-        route, given = self.request(rng, now_[ACTIONS]["actions"])
         size = len(record.read_record(d))
         self.put(d, route, given)
         if older:
@@ -179,6 +215,11 @@ class Generated(Base):
         at = next((i for i in range(size, len(rec)) if rec[i]["type"] == "gate"), None)
         if at is None:
             return None
+        self.assertIsNone(
+            routes.route_fault(rec[at]), rec[at]
+        )  # nothing the gate writes is taken for a forgery
+        for what in ("approved by", "has been asked for"):
+            self.reached[what] = self.reached.get(what, 0) + any(what in r for r in rec[at]["reasons"])
         rows, unknown = replay.replayed(d, rec, [at], {changed: source})
         said = rows[0]["change"] if rows else "not replayable"
 
@@ -187,7 +228,9 @@ class Generated(Base):
         args = json.loads(req["detail"]) if "detail" in req else None
         tries = [("gate", given if route == "gate" else {"request": req})]
         if args is not None:
-            listed = [x for f in (now_, then) for x in f[ACTIONS]["actions"] if x["name"] == req["action"]]
+            listed = [
+                x for f in (now_, then) for x in f[ACTIONS]["actions"] if x["name"] == req["action"].lower()
+            ]
             tools = {x.get("tool") for x in listed} | ({given["tool"]} if route == "hook" else set())
             tries += [("act", {"action": req["action"], "args": args})]
             tries += [("hook", {"tool": t, "args": args}) for t in sorted(t for t in tools if t)]
@@ -196,11 +239,14 @@ class Generated(Base):
         for how, what in tries:
             got = []
             for folder in (as_is, as_proposed):
-                with open(os.path.join(folder, start)) as f:
-                    before = f.read()
+                held_now = {}
+                for rel in (start, SEATS):  # a loop stops the seat, in its file and the record
+                    with open(os.path.join(folder, rel)) as f:
+                        held_now[rel] = f.read()
                 got.append(self.put(folder, how, what))
-                with open(os.path.join(folder, start), "w") as f:  # each way is asked of the same moment
-                    f.write(before)
+                for rel, text in held_now.items():  # each way is asked of the same moment
+                    with open(os.path.join(folder, rel), "w") as f:
+                        f.write(text)
             moves.append((what.get("tool") or how, *got, replay.direction(*got)))
         loosens = [m for m in moves if m[3] == "loosens"]
         if loosens:
@@ -228,7 +274,7 @@ class Generated(Base):
         env = {"BDLC_ACTOR": "seat:" + SEAT, "BDLC_TEST": "1", "BDLC_NOW": self.clock.isoformat()}
         saved = {k: os.environ.get(k) for k in env}
         os.environ.update(env)
-        seen = {}
+        seen, self.reached = {}, {}
         try:
             for n in [int(ONLY)] if ONLY else range(RUNS):
                 for older in (False, True):
@@ -238,7 +284,8 @@ class Generated(Base):
             for k, v in saved.items():
                 os.environ.pop(k) if v is None else os.environ.update({k: v})
         if os.environ.get("BDLC_GEN_SHOW"):
-            print(seen)
+            print(seen, self.reached)
         if not ONLY and RUNS >= 100:  # the cases reach what they are for
+            self.assertGreater(min(self.reached.values()), 2, self.reached)
             for older in (False, True):
                 self.assertGreater(seen.get(("loosens", older), 0), RUNS // 20, seen)
