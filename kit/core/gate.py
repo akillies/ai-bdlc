@@ -15,6 +15,7 @@ from .base import (
     fail,
     has_control,
     load,
+    load_seat,
     now,
     people,
     person,
@@ -23,12 +24,14 @@ from .base import (
     save,
     seat_path,
     ts,
+    wrong_seat_file,
 )
 from .breaker import lifting, paused_reason
 from .extend import core, each
 from .learning import propose
 from .ramp import ramp_judged
 from .record import (
+    above_record,
     append,
     edited_hash,
     pending,
@@ -241,7 +244,7 @@ def admit(d, req, as_if_stopped=(), as_if_level=None):
         return ("deny", ["the decision record is not intact: " + msg], None), None
     seat, rec = load(p), read_record(d)
     relied = ("seat_registered", "promotion", "resume", "lever")  # what this seat's level and budgets rest on
-    doubt = unsigned_grant(
+    doubt = wrong_seat_file(p, seat) or unsigned_grant(
         rec,
         {e["id"] for e in rec if e.get("seat") == seat["id"] and e["type"] in relied}
         | lifting(rec, seat["id"], req["category"]),
@@ -279,10 +282,18 @@ def admit(d, req, as_if_stopped=(), as_if_level=None):
         # Refusals past the limit are not written one by one. One entry an hour says it happened.
         flag = "norecord" if any(e["type"] == "rate_limited" for e in recent) else "rate_limited"
         return ("deny", ["too many requests from this seat in the last hour; it waits"], flag), None
-    level = recorded_levels(rec).get((seat["id"], req["category"]))
-    if level not in (0, 1, 2, 3) or isinstance(level, bool) or level != cat["level"]:
+    level = agreed_level(recorded_levels(rec), seat, req["category"])
+    if level is None:
         return ("deny", ["the seat file and the record disagree about this seat's level"], None), None
     return None, (seat, rec, level if as_if_level is None else as_if_level)  # after the real check above
+
+
+def agreed_level(held, seat, category):
+    """The seat's level where its file and the record agree, or None. A file above the record in any category
+    refuses the whole seat, since nothing demotes it until that is put right."""
+    level = held.get((seat["id"], category))
+    same = type(level) is int and level in (0, 1, 2, 3) and level == seat["categories"][category]["level"]
+    return level if same and not above_record(held, seat) else None
 
 
 def misplaced(d, seat, req):
@@ -491,7 +502,7 @@ def cmd_gate(a):
     if flag.startswith("waiting:"):
         print(json.dumps({"id": flag[8:], "decision": decision, "reasons": reasons}, indent=2))
         sys.exit(2)
-    seat = load(seat_path(d, req["seat"]))
+    seat = load(seat_path(d, req["seat"]))  # decided above, and refused where it is another seat's
     if decision in ("needs_approval", "person_leads") and req.get("action"):
         # A changed request for the same piece of work replaces the one waiting, so a person sees it once.
         for old in pending(read_record(d)):
@@ -563,7 +574,7 @@ def cmd_ask(a):
     for f in ("purpose", "question", "recommendation", "if_no_answer"):
         if not getattr(a, f):
             fail(f"an ask needs --{f.replace('_', '-')}. An ask with no stated purpose is refused")
-    seat = load(seat_path(d, a.seat))
+    seat = load_seat(d, a.seat)
     rec = read_record(d)
     opened = [e for e in open_asks(rec) if e["to"] == seat["accountable_person"]]
     if sum(1 for e in opened if e["seat"] == a.seat) >= policy(d)["max_open_asks_per_seat"]:

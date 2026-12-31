@@ -11,9 +11,9 @@ import sys
 import tempfile
 from types import SimpleNamespace
 
-from .base import clean, fail, load, people, person, policy, seat_path, seats
+from .base import clean, fail, load, load_seat, people, person, policy, seat_path, seats
 from .learning import lessons
-from .record import append, by_the_seat, of, read_record, recorded_levels, unchanged_since
+from .record import append, by_the_seat, of, read_record, unchanged_since
 from .seal import ERASED
 from .stats import wilson_interval
 
@@ -40,12 +40,6 @@ def level_start(rec, seat_id, category):
         if e.get("seat") == seat_id and sets_level(e, category):
             at = i
     return at
-
-
-def level_held(rec, seat_id, category, in_file):
-    """The level a demotion starts from: the seat file's, or the record's where that is higher, as after a
-    promotion the seat file did not take. A demotion then always brings the two together."""
-    return max(in_file, recorded_levels(rec).get((seat_id, category), in_file))
 
 
 def sets_level(e, category):
@@ -506,7 +500,7 @@ def cmd_eval(a):
     person(d, a.by, "record an evaluation")
     if not re.fullmatch(r"[A-Za-z0-9._-]+", a.seat) or not os.path.exists(seat_path(d, a.seat)):
         fail("no such seat")
-    seat = load(seat_path(d, a.seat))
+    seat = load_seat(d, a.seat)
     if a.category not in seat["categories"] or not os.path.exists(
         os.path.join(d, "evaluations", a.category + ".json")
     ):
@@ -623,7 +617,7 @@ def cmd_case(a):
     seat_id = src.get("seat")
     if not seat_id or not os.path.exists(seat_path(d, seat_id)):
         fail(f"{src['id']} names no seat that exists, so there is no evaluation set to add it to")
-    seat = load(seat_path(d, seat_id))
+    seat = load_seat(d, seat_id)
     category = src.get("category") or a.category
     if category not in seat["categories"]:
         fail(f"{src['id']} names no kind of task of {seat_id}. Give one with --category")

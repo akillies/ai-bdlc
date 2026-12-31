@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Stopping a seat, or all seats, at once, and proving that the stop works."""
 
+import glob
 import os
 import sys
 
@@ -15,17 +16,19 @@ def cmd_stop(a):
     person(d, a.by, "stop or resume a seat")
     if not a.all and (not a.seat or not os.path.exists(seat_path(d, a.seat))):
         fail("give --seat with an existing seat, or --all")
-    targets = seats(d) if a.all else [load(seat_path(d, a.seat))]
+    # By the name each file is filed under and not the id inside it, so a stop holds whatever a file says.
+    paths = sorted(glob.glob(os.path.join(d, "seats", "*.json"))) if a.all else [seat_path(d, a.seat)]
     held = stopped_seats(read_record(d))  # the record says which seats are stopped; the file is a copy
-    for s in targets:
-        was = s["id"] in held
+    for path in paths:
+        s, sid = load(path), os.path.basename(path)[: -len(".json")]
+        was = sid in held
         if was != a.resume and seat_is_stopped(s) == was:
-            print(f"{s['id']}: already {'stopped' if was else 'running'}")
+            print(f"{sid}: already {'stopped' if was else 'running'}")
             continue  # nothing to change, so nothing is written to the record
         s["stopped"] = not a.resume
-        save(seat_path(d, s["id"]), s)
-        append(d, "resume" if a.resume else "stop", seat=s["id"], by=a.by)
-        print(f"{s['id']}: {'running' if a.resume else 'stopped'}")
+        save(path, s)
+        append(d, "resume" if a.resume else "stop", seat=sid, by=a.by)
+        print(f"{sid}: {'running' if a.resume else 'stopped'}")
 
 
 def cmd_stop_test(a):

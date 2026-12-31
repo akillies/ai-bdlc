@@ -46,7 +46,7 @@ def table(folder):
         sp = bdlc.seat_path(folder, sid)
         if not os.path.exists(sp):
             continue
-        seat = bdlc.load(sp)
+        seat = bdlc.load_seat(folder, sid)
         for act in bdlc.load(path)["actions"]:
             req = {
                 k: act[k]
@@ -81,7 +81,7 @@ def table(folder):
                 "category": act["category"],
                 "level": ramp["from_level"]
                 if ramp
-                else seat["categories"].get(act["category"], {}).get("level"),
+                else bdlc.levels_of(bdlc.read_record(folder), seat).get(act["category"]),
                 "reach": act["reach"],
                 "effect": EFFECT.get(decision, "deny"),
                 "because": reasons,

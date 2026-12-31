@@ -37,7 +37,7 @@ import tempfile
 import types
 import typing
 
-from .base import AS_OF, clean, fail, load, local_date, read_json, seat_path, ts
+from .base import AS_OF, clean, fail, load, local_date, read_json, seat_path, ts, wrong_seat_file
 from .binding import act_request, catalogue
 from .extend import each, lacking
 from .ramp import RAMP_PREFIX, ramp_state
@@ -148,11 +148,14 @@ def stated_changes(d, replace, remove):
             fail("give --replace as PATH=FILE: a file of the business folder, and the file to take its place")
         path = governed(d, rel)
         try:
-            load(source)
+            doc = load(source)
         except (OSError, ValueError) as e:
             fail(
                 f"the file '{clean(source)}' cannot be read as JSON ({clean(e, 120)}), so it is not a proposal"
             )
+        why = wrong_seat_file(path, doc) if path.startswith("seats" + os.sep) else None
+        if why:
+            fail("the proposal is not replayed: " + why)
         if path in out:
             fail(f"'{path}' is changed twice. State each file once")
         out[path] = source

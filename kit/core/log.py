@@ -4,12 +4,12 @@
 import os
 import sys
 
-from .base import DEMOTIONS, SCORE, clean, fail, load, person, read_json, seat_path, speaker
+from .base import DEMOTIONS, SCORE, clean, fail, load, load_seat, person, read_json, seat_path, speaker
+from .demotion import demotable, demote
 from .evidence import COMPARABLE, PRODUCED
 from .learning import propose
-from .levels import demote
 from .outcomes import can_be_reversed, can_have_incident
-from .record import append, by_the_seat, pending, read_record
+from .record import append, by_the_seat, levels_of, pending, read_record
 
 BY_A_PERSON = ("review", "outcome", "reversal", "measure", "shadow", "incident", "handoff")
 REQUIRED = {
@@ -32,7 +32,7 @@ def cmd_log(a):
     check_figures(d, a)
     f = {"seat": a.seat, "category": a.category, "by": a.by, "note": a.note}
     if a.what == "review":
-        lvl = load(seat_path(d, a.seat))["categories"][a.category]["level"]
+        lvl = levels_of(read_record(d), load_seat(d, a.seat))[a.category]
         if a.on:
             reviewable(d, a)
         else:
@@ -79,7 +79,7 @@ def cmd_log(a):
     elif a.what == "measure":
         e = append(d, "measure", value=a.value, **f)
     elif a.what == "shadow":
-        version = load(seat_path(d, a.seat))["model"]["version"]
+        version = load_seat(d, a.seat)["model"]["version"]
         if a.on:
             comparable(d, a)
             e = append(d, "shadow", on=a.on, agreed=a.result == "agree", model_version=version, **f)
@@ -91,6 +91,8 @@ def cmd_log(a):
                 file=sys.stderr,
             )
     elif a.what == "incident":
+        if a.kind in DEMOTIONS:  # so no incident is recorded whose demotion is then refused
+            demotable(d, a.seat, a.category, a.kind)
         e = append(d, "incident", kind=a.kind, on=a.on, **f)
         if a.kind in DEMOTIONS:
             demote(d, a.seat, a.category, a.kind, ref=e["id"])
@@ -164,7 +166,7 @@ def check_subject(d, a):
         can_have_incident(read_record(d), a.on, a.seat, a.category)
     if a.what == "run" and not a.category or a.what == "incident" and a.category is None:
         return
-    if a.category not in load(seat_path(d, a.seat))["categories"]:
+    if a.category not in load_seat(d, a.seat)["categories"]:
         fail("--category must be one of the seat's task categories")
 
 
@@ -222,7 +224,7 @@ def check_figures(d, a):
         v = getattr(a, x)
         if v is not None and (v != v or v < 0 or v == float("inf")):
             fail(f"--{x} must be a finite number, zero or more")
-    if a.what == "run" and a.tokens > 10 * load(seat_path(d, a.seat))["limits"]["tokens_per_run"]:
+    if a.what == "run" and a.tokens > 10 * load_seat(d, a.seat)["limits"]["tokens_per_run"]:
         fail(
             "that is more than ten times the seat's per-run budget. Report it to a person; "
             "it is not recorded as a run"

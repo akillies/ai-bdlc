@@ -14,6 +14,7 @@ from . import (
     binding,
     breaker,
     checks,
+    demotion,
     desk,
     deskfields,
     deskkeys,
@@ -60,7 +61,7 @@ from . import (
 MODULES = (
     base, extend, schemas, seal, screen, record, rights, packs, export, ranking, zones, selectors, gate, outcomes,
     binding, reconcile, breaker, approvals, ramp, rehearse, replay, documents, ontology, roster,
-    engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory, statement,
+    engineering, checks, entry, metering, demotion, levels, log, stop, learning, adoption, levers, inventory, statement,
     signing, deskkeys, switches, terminal, deskfields, desktools, deskstate, desk, wiring,
     verbatim, routes,
 )  # fmt: skip

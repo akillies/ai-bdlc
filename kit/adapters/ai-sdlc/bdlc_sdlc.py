@@ -562,7 +562,7 @@ def cmd_audit_import(a):
     nothing. Each dated review leaves its digests in the entry, for the check on later chains."""
     sys.path.insert(0, os.path.join(HERE, "..", ".."))
     from core import signing  # noqa: F401  (its check on a named person is registered when it loads)
-    from core.base import clean, load, locked, person, seat_path
+    from core.base import clean, load_seat, locked, person, seat_path
     from core.evidence import IMPORT_BOUND, IMPORT_REVIEWS
     from core.record import append, read_record, verify_chain
 
@@ -587,7 +587,7 @@ def cmd_audit_import(a):
         )
     if not re.fullmatch(r"[A-Za-z0-9._-]+", a.seat) or not os.path.exists(seat_path(d, a.seat)):
         sys.exit("error: no such seat. Name a seat of this folder with --seat")
-    if a.category not in load(seat_path(d, a.seat)).get("categories", {}):
+    if a.category not in load_seat(d, a.seat).get("categories", {}):
         sys.exit(f"error: {a.seat} has no kind of task '{a.category}'")
     person(d, a.by, "import evidence")
     counts = {"accepted": 0, "minor_edit": 0, "rejected": 0, "unmapped": 0}

@@ -43,10 +43,10 @@ import shutil
 import stat
 import tempfile
 
-from .base import fail, load, local_date, locked, now, person, policy, save, seat_path, seats, ts
+from .base import fail, load, load_seat, local_date, locked, now, person, policy, save, seat_path, seats, ts
 from .breaker import paused_reason
 from .evidence import level_start
-from .record import append, read_record, request_hash, verify_chain
+from .record import append, read_record, request_hash, stopped_seats, verify_chain
 from .signing import unsigned_grant
 from .zones import SAFE_SEAT, contained
 
@@ -184,21 +184,29 @@ def record_promotion(d, seat_id, seat, **fields):
 
 
 def undone_since(d, rec, at, seat, category):
-    """Why the promotion at `at` in the record, which the seat file did not take, may no longer be finished,
-    or None: a cap below its level, or a stop, a demotion or a pause since. Each was a reason to trust the seat
-    with less, given by someone who saw the lower level in the file."""
-    e, cap = rec[at], seat["categories"][category].get("max_level", 3)
+    """Why the promotion at `at` in the record, which the seat file did not take, may not be finished now, or
+    None: a cap below its level, or a stop, a demotion or a pause recorded since that is still in force. Each is
+    a reason to trust the seat with less, given by someone who saw the lower level in the file. One that was
+    lifted since, by a named person or by a new promotion, blocks nothing."""
+    e, cap, sid = rec[at], seat["categories"][category].get("max_level", 3), seat["id"]
     if cap < e["to_level"]:
         return f"max_level for this category is now {cap}, below the promotion's level {e['to_level']}"
-    for i, x in enumerate(rec[at + 1 :], at + 1):
-        stopped = x["type"] == "stop" and x.get("seat") == seat["id"]
-        if stopped or seat["id"] in (x.get("seats_stopped") or []):
-            return f"the seat was stopped after it ({x['id']})"
-        if x["type"] == "demotion" and x.get("seat") == seat["id"]:
-            return f"the seat was demoted after it ({x['id']})"
-        told = x["type"] == "carried_out" and x.get("seat") == seat["id"]
-        if told and paused_reason(rec[: i + 1], policy(d), seat, category):
-            return f"the seat was paused after repeated failures since it ({x['id']})"
+    since = rec[at + 1 :]
+    stops = [
+        x
+        for x in since
+        if x["type"] == "stop" and x.get("seat") == sid or sid in (x.get("seats_stopped") or [])
+    ]
+    if stops and sid in stopped_seats(rec):
+        return f"the seat was stopped after it ({stops[-1]['id']}) and has not been resumed"
+    for i, x in enumerate(since):
+        if x["type"] == "demotion" and x.get("seat") == sid:
+            raised = {y["category"] for y in since[i:] if y["type"] == "promotion" and y.get("seat") == sid}
+            if not x.get("categories") or not raised.issuperset(x["categories"]):
+                return f"the seat was demoted after it ({x['id']}) and has not been promoted again there"
+    told = [x for x in since if x["type"] == "carried_out" and x.get("seat") == sid]
+    if told and paused_reason(rec, policy(d), seat, category):
+        return f"the seat is paused after repeated failures since it ({told[-1]['id']})"
     return None
 
 
@@ -212,7 +220,7 @@ def finished_promotion(d, seat_id, category, approvers):
     if not os.path.exists(path):
         return False
     with locked(d):
-        seat, rec = load(path), read_record(d)
+        seat, rec = load_seat(d, seat_id), read_record(d)
         at, cat = level_start(rec, seat_id, category), seat["categories"].get(category)
         e = rec[at] if at is not None else None
         if not cat or not e or e["type"] != "promotion" or cat["level"] != e["to_level"] - 1:
@@ -226,8 +234,9 @@ def finished_promotion(d, seat_id, category, approvers):
         if undone:
             fail(
                 f"{e['id']} records a promotion the seat file does not show, and it is not finished now: {undone}. "
-                f"Bring the record back to the lower level with `demote {d} --seat {seat_id} --category {category} "
-                "--trigger TRIGGER --by NAME`. The seat can then be promoted again on what it does from there"
+                "Once that is lifted, this command finishes it. To give the promotion up instead, bring the record "
+                f"back to the file's level with `demote {d} --seat {seat_id} --category {category} --trigger TRIGGER "
+                "--by NAME`, which every trigger does. The seat can then be promoted again on what it does from there"
             )
         cat.update(level=e["to_level"], since=e["ts"], count_from=e["ts"], demoted_at_set_version=None)
         fd, new = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-")
@@ -429,7 +438,7 @@ def cmd_ramp(a):
     if not os.path.exists(seat_path(d, a.seat)):
         fail("no such seat. Check the name against `roster`")
     decider = load(os.path.join(d, "roles", "role-map.json")).get("decider")
-    allowed = decider or load(seat_path(d, a.seat))["accountable_person"]
+    allowed = decider or load_seat(d, a.seat)["accountable_person"]
     if a.by != allowed:
         fail(f"ending a ramp early is for {allowed}, who decides for this business")
     state = ramp_state(d, read_record(d), a.seat, a.category)

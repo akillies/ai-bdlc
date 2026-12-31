@@ -10,7 +10,7 @@ import os
 import secrets
 import tempfile
 
-from .base import AS_OF, KIT, SIGNING, fail, load, locked, now, person, ts
+from .base import AS_OF, KIT, SIGNING, clean, fail, load, locked, now, person, ts
 from .extend import LAYERS
 from .screen import unwritable
 from .seal import (
@@ -357,6 +357,38 @@ def recorded_levels(rec):
             for ch in e.get("changes", []):
                 lv[(e["seat"], ch["category"])] = ch["to"]
     return lv
+
+
+def above_record(levels, seat):
+    """Where a seat file states a higher level than the record holds, as {category: (the file's, the
+    record's)}. `levels` is `recorded_levels`. A level nobody promoted the seat to is never read as held. A
+    figure that is no level counts as above, and a category the record does not hold is left to `register`."""
+    out = {}
+    for c, cat in seat["categories"].items():
+        held, said = levels.get((seat["id"], c)), cat.get("level")
+        if held is not None and (type(said) is not int or said > held):
+            out[c] = (said, held)
+    return out
+
+
+def levels_of(rec, seat):
+    """The level the record holds for the seat in each category of its file, and 0 where it holds none. What
+    is shown or counted as a seat's level is this and never the figure in its file."""
+    held = recorded_levels(rec)
+    return {c: held.get((seat["id"], c), 0) for c in seat["categories"]}
+
+
+def repair_level(d, seat, above):
+    """What a person is told where the seat file is above the record, with the command that puts it right."""
+    what = ", ".join(
+        f"level {clean(said, 20)} in '{clean(c, 80)}' where the record holds {held}"
+        for c, (said, held) in above.items()
+    )
+    return (
+        f"seats/{seat['id']}.json says {what}. The gate refuses this seat's requests, and it is not demoted from a "
+        "level it was never given. A listed person sets the file back to the record with "
+        f"`restore-level {d} --seat {seat['id']} --by NAME`, then runs this again"
+    )
 
 
 def stopped_seats(rec):

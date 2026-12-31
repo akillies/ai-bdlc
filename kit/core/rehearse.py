@@ -9,11 +9,11 @@ import json
 import os
 import sys
 
-from .base import fail, load, read_json, seat_path
+from .base import fail, load_seat, read_json, seat_path
 from .binding import catalogue
 from .gate import decide
 from .ramp import ramp_state
-from .record import read_record
+from .record import levels_of, read_record
 
 # The catalogue fields that make a request, as `act` copies them from an entry.
 FROM_ENTRY = (
@@ -89,7 +89,7 @@ def cmd_rehearse(a):
     d = a.dir
     if not os.path.exists(seat_path(d, str(a.seat))):
         fail("no such seat. Check the name against `roster`")
-    seat = load(seat_path(d, a.seat))
+    seat = load_seat(d, a.seat)
     rows = []
     for label, req in rehearsal_requests(d, a):
         cat = seat["categories"].get(req.get("category"))
@@ -108,7 +108,7 @@ def cmd_rehearse(a):
             {
                 "action": label,
                 "category": req["category"],
-                "current_level": cat["level"],
+                "current_level": levels_of(read_record(d), seat)[req["category"]],
                 "answers": [rehearse_one(d, req, n) for n in levels],
                 **({"ramp": ramp} if ramp else {}),
             }

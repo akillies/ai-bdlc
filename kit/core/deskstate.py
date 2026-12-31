@@ -14,6 +14,7 @@ from .base import (
     DEMOTIONS,
     clean,
     load,
+    load_seat,
     local_date,
     now,
     people,
@@ -32,7 +33,7 @@ from .gate import acting_for, open_asks
 from .learning import lessons, role_of, waiting
 from .levels import trust
 from .outcomes import SAID
-from .record import level_since, pending, read_record, stopped_seats
+from .record import level_since, levels_of, pending, read_record, stopped_seats
 from .rights import waiting_on
 from .switches import seat_is_stopped
 from .terminal import PROTOCOLS, desk_connections, place_refusal
@@ -133,12 +134,13 @@ def _trust_rows(d, rec, rm):
     The criteria are whatever the kit returns, in its order, with the figure behind each."""
     rows = []
     for s in seats(d):
+        held = levels_of(rec, s)
         for name, cat in s["categories"].items():
             row = {
                 "seat": s["id"],
                 "category": name,
-                "level": cat["level"],
-                "level_name": DESK_SEAT_LEVELS[cat["level"]],
+                "level": held[name],
+                "level_name": DESK_SEAT_LEVELS[held[name]],
                 "answers": s["accountable_person"],
             }
             t, why = _quiet(trust, d, s["id"], name)
@@ -237,7 +239,7 @@ def _detail(d, action, f, me):
     if action in ("promote", "demote"):
         if not os.path.exists(seat_path(d, f["seat"])):
             return ["There is no such seat."]
-        seat = load(seat_path(d, f["seat"]))
+        seat = load_seat(d, f["seat"])
     if action == "promote":
         row = next(
             (
@@ -436,7 +438,7 @@ def _folder(d, me):
                 "accountable": s["accountable_person"],
                 "stopped": seat_is_stopped(s) or s["id"] in halted,
                 "runs_in": s["model"].get("runs_in", ""),
-                "categories": {c: v["level"] for c, v in s["categories"].items()},
+                "categories": levels_of(rec, s),
             }
             for s in seats(d)
         ],

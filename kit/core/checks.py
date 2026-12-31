@@ -7,7 +7,19 @@ import os
 import re
 import sys
 
-from .base import FORBIDDEN_KINDS, SPEC_VERSION, clean, load, looser, people, policy, seat_path, unread
+from .base import (
+    FORBIDDEN_KINDS,
+    SPEC_VERSION,
+    clean,
+    load,
+    load_seat,
+    looser,
+    people,
+    policy,
+    seat_path,
+    unread,
+    wrong_seat_file,
+)
 from .breaker import limit_faults
 from .evidence import import_faults
 from .extend import MARK_NAMES, core, each, lacking
@@ -41,6 +53,17 @@ def doubled_keys(d):
                         out.append(f"{os.path.relpath(os.path.join(root, n), d)}: {e}")
                 except OSError:
                     continue  # a file that cannot be opened is reported where it is read
+    return out
+
+
+def misfiled(d):
+    """For `validate`: each seat file that is not the seat it is filed as. Every reader refuses one, so these are
+    reported before anything that reads the seats. A file that cannot be read is reported later."""
+    out = []
+    for p in files(d, "seats"):
+        with contextlib.suppress(OSError, ValueError):
+            why = wrong_seat_file(p, load(p))
+            out += [why] if why else []
     return out
 
 
@@ -134,7 +157,9 @@ def waiting_fields(d):
 
 def validate(d):
     """Every file against its schema, then the rules that span files. Returns a list of problems."""
-    errs = []
+    errs = misfiled(d)
+    if errs:
+        return errs
     for name, schema in (("COMPASS.json", "compass"), ("BOUNDARIES.json", "boundaries")):
         doc = validate_file(os.path.join(d, name), schema, errs)
         changed_since_signed(d, name, schema, doc, errs)
@@ -419,7 +444,7 @@ def check_actions(d, errs):
             f"actions/{sid}.json: {text}. The gate refuses this seat's requests until then"
             for text in selector_faults(catalogue["actions"])
         ]
-        cats = load(seat_path(d, sid))["categories"]
+        cats = load_seat(d, sid)["categories"]
         for twice in doubled_actions(catalogue["actions"]):
             errs.append(
                 f"actions/{sid}.json: the action '{twice}' is named twice (letter case and surrounding space "

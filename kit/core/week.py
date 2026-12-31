@@ -13,6 +13,7 @@ from .base import (
     clean,
     fail,
     load,
+    load_seat,
     local_date,
     now,
     people,
@@ -194,7 +195,7 @@ def cmd_week(a):
     if start > today():
         fail("that week has not started")
     person(d, a.by, "draft, open or close a week")
-    owner = load(seat_path(d, who))["accountable_person"] if kind == "seat" else who
+    owner = load_seat(d, who)["accountable_person"] if kind == "seat" else who
     if kind == "person" and a.by != who:
         fail("a person's week is their own. Only they draft, open or close it")
     if kind == "seat" and owner not in acting_for(rec, a.by):

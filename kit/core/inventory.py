@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from .base import fail, load, people, person, policy, seats
 from .learning import lessons
-from .record import append, file_hash, from_elsewhere, read_record, unchanged_since, verify_chain
+from .record import append, file_hash, from_elsewhere, levels_of, read_record, unchanged_since, verify_chain
 from .schemas import validate_file
 from .stats import holm, mcnemar_exact, paired_difference, wilson_interval
 from .switches import restricts
@@ -29,7 +29,7 @@ def quality(d):
         if not p_.endswith("role-map.json")
     ]
     sets = [load(p_) for p_ in sorted(glob.glob(os.path.join(d, "evaluations", "*.json")))]
-    cats = [(s_["id"], c, v) for s_ in seats(d) for c, v in s_["categories"].items()]
+    cats = [(s_["id"], c, level) for s_ in seats(d) for c, level in levels_of(rec, s_).items()]
     routines = [r for pk in packs for r in pk["routines"]]
     passed = {(e["seat"], e["category"]) for e in rec if e["type"] == "evaluation" and e.get("passed")}
     lessons_ = lessons(rec)
@@ -70,7 +70,7 @@ def quality(d):
                 sum(1 for sid, c, _ in cats if (sid, c) in passed), len(cats)
             ),
             "seat_categories_by_level": {
-                str(n): sum(1 for _, _, v in cats if v["level"] == n) for n in range(4)
+                str(n): sum(1 for _, _, level in cats if level == n) for n in range(4)
             },
         },
         "dependence_on_individuals": {

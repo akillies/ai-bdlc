@@ -53,6 +53,22 @@ def stopped_file(seat):
     return seat_is_stopped(seat)
 
 
+def seat_and_levels(d, seat):
+    """A seat's file, the level the record holds in each of its categories, and why the file is refused, as
+    (seat, levels, None) or (None, None, why)."""
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    from core.base import load, seat_path, wrong_seat_file
+    from core.record import levels_of, read_record
+
+    try:
+        doc = load(seat_path(d, seat))
+    except (OSError, ValueError) as e:
+        return None, None, f"the seat's file cannot be read ({e}). A person must look"
+    why = wrong_seat_file(seat_path(d, seat), doc)
+    return (None, None, why) if why else (doc, levels_of(read_record(d), doc), None)
+
+
 def halted(rec, seat):
     """Whether the record has this seat stopped. The seat's file says the same, as a copy."""
     state = False
@@ -359,8 +375,9 @@ class Kit:
                 "role",
                 "seat",
             ]
-            with open(os.path.join(d, "seats", seat + ".json")) as f:
-                s = json.load(f)
+            s, _, why = seat_and_levels(d, seat)
+            if why:
+                return why, True
             parts = {
                 "map": lambda: text_file(d, "MAP.md"),
                 "boundaries": lambda: (
@@ -403,9 +420,9 @@ class Kit:
                 args += ["--summary", a["summary"]]
             return self.run(*args, hold_ok=True)
         if name == "my_status":
-            with open(os.path.join(d, "seats", seat + ".json")) as f:
-                s = json.load(f)
-            levels = {c: v["level"] for c, v in s["categories"].items()}
+            s, levels, why = seat_and_levels(d, seat)
+            if why:
+                return why, True
             rec = []
             rp = os.path.join(d, "record", "decisions.jsonl")
             if os.path.exists(rp):

@@ -127,12 +127,16 @@ def decide(payload, folder, seat, rules):
     fault = rule_fault(rules)
     if fault:
         return 2, fault
-    from core.base import load
+    from core.base import load, wrong_seat_file
     from core.binding import buried, encloses, unreadable, watched
     from core.switches import seat_is_stopped
     from core.zones import out_of_bounds
 
-    if seat_is_stopped(load(os.path.join(folder, "seats", seat + ".json"))):  # as the gate reads it
+    path = os.path.join(folder, "seats", seat + ".json")
+    held = load(path)
+    if wrong_seat_file(path, held):
+        return 2, wrong_seat_file(path, held) + "."
+    if seat_is_stopped(held):  # as the gate reads it
         return 2, "this seat is stopped."
     exact = any(names_exactly(r, tool, command) for r in rules)
     try:  # a word that cannot be split, at any depth of the command, is refused and never passed

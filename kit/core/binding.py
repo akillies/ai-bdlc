@@ -508,7 +508,7 @@ def as_first_asked(d, req, hooked):
     saw. Anything else about it must already be identical: `same_request` is still what decides."""
     rec = read_record(d)
     waiting = {e["id"] for e in pending(rec)}
-    seat, pol = load(seat_path(d, req["seat"])), policy(d)
+    seat, pol = load(seat_path(d, req["seat"])), policy(d)  # the gate refuses another seat's file
     for g in reversed(rec):
         r = g.get("request")
         if g["type"] != "gate" or g.get("seat") != req["seat"] or not isinstance(r, dict):

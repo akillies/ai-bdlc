@@ -501,8 +501,8 @@ class PromotionWholeOrNotAtAll(RampBase):
         return ("promote", self.d, "--seat", SEAT, "--category", CAT, "--approver", OWNER)
 
     def test_a_promotion_is_not_finished_past_a_cap_a_stop_or_a_pause_set_since(self):
-        """Finishing a half-written promotion never gives a seat more than what was decided about it since: a
-        cap below the level, a stop, a demotion or a pause after the promotion each refuses it."""
+        """What blocks finishing a half-written promotion is a cap, stop, demotion or pause recorded since the
+        promotion that is still in force now. Lifting any of them lets it finish, and the message says so."""
         finish = self.half()
         self.tick()
         path = os.path.join(self.d, "record", "decisions.jsonl")
@@ -512,19 +512,33 @@ class PromotionWholeOrNotAtAll(RampBase):
         failures = [("carried_out", dict(about, ref=f"r{i:06d}", outcome="failed")) for i in range(1, 4)]
         moved = dict(about, trigger="counter_measure", categories=["another"], changes=[])
         cases = (
-            ("stopped", [("stop", dict(seat=SEAT, by=OWNER)), ("resume", dict(seat=SEAT, by=OWNER))]),
-            ("demoted", [("demotion", moved)]),
-            ("paused", failures),
+            ("stopped", [("stop", dict(seat=SEAT, by=OWNER))], [("resume", dict(seat=SEAT, by=OWNER))]),
+            (
+                "demoted",
+                [("demotion", moved)],
+                [("promotion", dict(seat=SEAT, category="another", to_level=1))],
+            ),
+            ("paused", failures, [("acknowledged", dict(ref=None, by=OWNER))]),
         )
-        for said, entries in cases:
+        with open(self.seatfile, "rb") as f:
+            file = f.read()
+        for said, entries, lifting in cases:
             for type_, fields in entries:
                 record.append(self.d, type_, **fields)
             p = self.inproc(*finish, ok=1)
             self.assertIn(said, p.stderr)
             self.assertIn("demote", p.stderr)
+            self.assertIn("Once that is lifted", p.stderr)
             self.assertEqual(self.level(), 0)
+            last = self.record()[-1]["id"]
+            for type_, fields in lifting:
+                record.append(self.d, type_, **{**fields, **({"ref": last} if "ref" in fields else {})})
+            self.inproc(*finish, ok=0)
+            self.assertEqual(self.level(), 1, said)
             with open(path, "w") as f:
                 f.write(held)
+            with open(self.seatfile, "wb") as f:
+                f.write(file)
         cap = ("set", self.d, "max_level", "--seat", SEAT, "--category", CAT, "--by", OWNER, "--value")
         self.inproc(*cap, "0", ok=0)
         self.assertIn("max_level for this category is now 0", self.inproc(*finish, ok=1).stderr)
@@ -534,8 +548,8 @@ class PromotionWholeOrNotAtAll(RampBase):
         self.assertEqual(self.level(), 1)
 
     def test_a_demotion_after_a_half_written_promotion_is_recorded_and_mends_the_two(self):
-        """A demotion starts from the higher of the two levels, so an event that demotes is never lost because
-        the seat file had not caught up, and the gate can answer the seat again."""
+        """A demotion starts from the level the record holds, so an event that demotes is never lost because the
+        seat file had not caught up, and the gate can answer the seat again."""
         finish = self.half()
         self.tick()
         self.inproc(

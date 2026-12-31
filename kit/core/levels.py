@@ -9,29 +9,28 @@ import re
 import sys
 
 from .base import (
-    DEMOTIONS,
     SCORE,
     clean,
     fail,
     load,
+    load_seat,
     local_date,
     now,
     people,
-    person,
     policy,
-    save,
     seat_path,
     signed_by,
     ts,
+    wrong_seat_file,
 )
 from .breaker import paused_reason, register_ack
+from .demotion import demote, levels_differ, register_demotion
 from .entry import refresh_entry
 from .evidence import (
     demoted_by_incident,
     gathered,
     imported_line,
     imported_summary,
-    level_held,
     level_start,
     made_by_hand,
     named_errors,
@@ -50,7 +49,19 @@ from .learning import waiting
 from .metering import compute
 from .outcomes import outcome_lines, outcome_summary
 from .ramp import finished_promotion, ramp_lines, ramp_state, ramp_terms, ramp_watch, record_promotion
-from .record import append, by_the_seat, from_elsewhere, level_since, of, read_record, verify_chain
+from .record import (
+    above_record,
+    append,
+    by_the_seat,
+    from_elsewhere,
+    level_since,
+    levels_of,
+    of,
+    read_record,
+    recorded_levels,
+    repair_level,
+    verify_chain,
+)
 from .roster import register_flags
 from .signing import unsigned_grant
 from .switches import restricts
@@ -60,7 +71,7 @@ from .waitflag import stalled_lines
 def trust(d, seat_id, category):
     if not re.fullmatch(r"[A-Za-z0-9._-]+", str(seat_id)) or not os.path.exists(seat_path(d, seat_id)):
         fail("no such seat")
-    seat = load(seat_path(d, seat_id))
+    seat = load_seat(d, seat_id)
     if category not in seat["categories"]:
         fail("that is not one of the seat's task categories")
     cat = seat["categories"][category]
@@ -72,7 +83,8 @@ def trust(d, seat_id, category):
     since = ts(rec_since)
     start = level_start(rec, seat_id, category)
     tail = rec[start + 1 :]  # what happened after the entry that set the current level, by record order
-    level, target = cat["level"], cat["level"] + 1
+    level = levels_of(rec, seat)[category]  # the record's: a figure typed into the seat file is not a level
+    target = level + 1
     mv = seat["model"]["version"]
     ev = gathered(rec, seat_id, category, start, mv)
     counts_stated, decision = stated_decision(d, rec)
@@ -141,6 +153,8 @@ def trust(d, seat_id, category):
         target <= min(3, cat.get("max_level", 3)),
         f"level {level}, cap {cat.get('max_level', 3)}",
     )
+    if cat["level"] != level:
+        add("the seat file and the record agree", False, levels_differ(d, seat, category, level))
     cd = rec_cooldown
     add("no cooldown in force", not cd or now() >= ts(cd), cd or "none")
     need_days = pol["min_days_at_level"].get(str(level), 0)
@@ -412,7 +426,7 @@ def cmd_promote(a):
             if not c["ok"]:
                 print(f"  blocked: {c['check']} ({c['detail']})")
         fail("promotion criteria are not met")
-    seat = load(seat_path(d, a.seat))
+    seat = load_seat(d, a.seat)
     cat = seat["categories"][a.category]
     owner = load(os.path.join(d, "evaluations", cat["evaluation_set"] + ".json"))["owner"]
     ppl = people(d)
@@ -480,62 +494,11 @@ def cmd_promote(a):
     print(f"{e['id']}: {a.seat}/{a.category} is now level {cat['level']}")
 
 
-def demote(d, seat_id, category, trigger, ref=None, model_version=None):
-    seat = load(seat_path(d, seat_id))
-    scope, target, cool = DEMOTIONS[trigger]
-    pol = policy(d)
-    if scope == "category" and category not in seat["categories"]:
-        fail("--category must be one of the seat's task categories")
-    cats = list(seat["categories"]) if scope == "all" or category is None else [category]
-    rec, changed = read_record(d), []
-    for c in cats:
-        cat = seat["categories"][c]
-        old = level_held(rec, seat_id, c, cat["level"])
-        new = 0 if target == 0 else max(0, old - 1) if target == "down" else min(old, 1)
-        if new == old:
-            continue
-        cat["level"] = new
-        cat["since"] = cat["count_from"] = now().isoformat()  # task count resets (spec §8)
-        if cool:
-            cat["cooldown_until"] = (now() + dt.timedelta(days=pol[cool])).isoformat()
-        evals = of(rec, "evaluation", None, c)
-        if trigger != "model_change":
-            cat["demoted_at_set_version"] = evals[-1]["set_version"] if evals else "none"
-        changed.append({"category": c, "from": old, "to": new})
-    if not changed and trigger != "model_change":
-        return {
-            "id": "none",
-            "trigger": trigger,
-            "changes": [],
-            "notify": seat["accountable_person"],
-            "action_required": "no level changed",
-        }
-    save(seat_path(d, seat_id), seat)
-    refresh_entry(d, seat_id)
-    e = append(
-        d,
-        "demotion",
-        seat=seat_id,
-        trigger=trigger,
-        model_version=model_version,
-        categories=[c["category"] for c in changed],
-        changes=changed,
-        notify=seat["accountable_person"],
-        ref=ref,
-        cooldown_days=pol[cool] if cool else 0,
-        action_required="review recent actions and decide within one working day who must be contacted",
-    )
-    return e
-
-
-def cmd_demote(a):
-    person(a.dir, a.by, "demote a seat by hand")
-    e = demote(a.dir, a.seat, a.category, a.trigger)
-    print(json.dumps({k: e[k] for k in ("id", "trigger", "changes", "notify", "action_required")}, indent=2))
-
-
 def watch_seat(d, seat, pol):
     out, rec = [], read_record(d)
+    held, above = levels_of(rec, seat), above_record(recorded_levels(rec), seat)
+    if above:  # nothing below could demote it until then, so nothing below is looked at yet
+        return [f"LEVEL NOT IN THE RECORD {seat['id']}: {repair_level(d, seat, above)}"]
     for c, cat in seat["categories"].items():
         since = ts(level_since(rec, seat["id"], c)[0] or cat["since"])
         reviews = of(rec, "review", seat["id"], c, since)
@@ -561,7 +524,7 @@ def watch_seat(d, seat, pol):
             delta = ms[-1]["value"] - cm["baseline"]
             if (delta if cm.get("lower_is_better", True) is not False else -delta) > cm["margin"]:
                 trig = "counter_measure"
-        if trig and cat["level"] > 0:
+        if trig and held[c] > 0:
             e = demote(d, seat["id"], c, trig)
             out.append(f"DEMOTED {seat['id']}/{c}: {trig} ({e['id']}). Tell {seat['accountable_person']}")
     last = max(
@@ -642,13 +605,21 @@ def cmd_watch(a):
     except Exception as e:
         print(f"ERROR policy.json could not be read ({type(e).__name__}). A person must look")
         sys.exit(1)
+    filed_wrong = False
     for path in sorted(glob.glob(os.path.join(d, "seats", "*.json"))):
         try:
-            out += watch_seat(d, load(path), pol)
+            seat = load(path)
+            wrong = wrong_seat_file(path, seat)
+            filed_wrong = filed_wrong or bool(wrong)
+            out += [f"ERROR {wrong}"] if wrong else watch_seat(d, seat, pol)
         except Exception as e:  # one bad seat must not stop the check for the rest
             out.append(
                 f"ERROR {os.path.basename(path)}: check failed ({type(e).__name__}: {e}). A person must look"
             )
+    if filed_wrong:  # each check below reads every seat, and refuses a file that is another seat's
+        print("\n".join([*out, "The checks that read all seats together wait until that file is put right."]))
+        append(d, "watch", findings=len(out))
+        return
     for row in compute(d):
         if row["flag"]:
             out.append(f"REVIEW {row['key']}: {row['flag']}")
@@ -690,10 +661,6 @@ def register(cmd):
     p.add_argument("--category", required=True)
     p.add_argument("--approver", action="append", required=True)
     register_evidence(cmd)
-    p = cmd("demote", cmd_demote, "apply a demotion trigger")
-    p.add_argument("--seat", required=True)
-    p.add_argument("--category")
-    p.add_argument("--trigger", required=True, choices=list(DEMOTIONS))
-    p.add_argument("--by", required=True)
+    register_demotion(cmd)
     register_ack(cmd)
     cmd("watch", cmd_watch, "scheduled check: automatic demotions, overruns, spend without impact")

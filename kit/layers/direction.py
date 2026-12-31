@@ -1038,7 +1038,7 @@ def cmd_allocate(core, a):
     if not a.reason:
         core.fail("an allocation needs --reason")
     for sid, n in budgets.items():
-        s = core.load(core.seat_path(d, sid))
+        s = core.load_seat(d, sid)
         was = dict(s["limits"])
         s["limits"]["tokens_per_week"] = n
         s["limits"]["tokens_per_run"] = min(s["limits"]["tokens_per_run"], n)

@@ -7,8 +7,22 @@ import json
 import os
 import re
 
-from .base import clean, fail, load, now, person, policy, save, seat_path, seat_text, seats, speaker, today
-from .record import append, file_hash, read_record
+from .base import (
+    clean,
+    fail,
+    load,
+    now,
+    person,
+    policy,
+    save,
+    seat_file,
+    seat_path,
+    seat_text,
+    seats,
+    speaker,
+    today,
+)
+from .record import append, file_hash, levels_of, read_record
 from .verbatim import checked_quotes, say_quotes
 
 WORD = re.compile(r"[a-z0-9]+")
@@ -194,7 +208,7 @@ def waiting(d, rec, for_=None):
 
 def role_of(d, item):
     sp = seat_path(d, item["seat"]) if item.get("seat") else None
-    return load(sp)["role"] if sp and os.path.exists(sp) else None
+    return seat_file(sp)["role"] if sp and os.path.exists(sp) else None
 
 
 def leave(d, a, item):
@@ -351,9 +365,7 @@ def own_record(d, me):
         s = load(p)
         sets[s["category"]] = (s.get("owner"), len(s.get("cases", [])))
     mine = [s for s in seats(d) if s["accountable_person"] == me]
-    with_a_seat = {
-        c: (s["id"], v["level"]) for s in mine for c, v in s["categories"].items() if v["level"] >= 2
-    }
+    with_a_seat = {c: (s["id"], level) for s in mine for c, level in levels_of(rec, s).items() if level >= 2}
     rm = load(os.path.join(d, "roles", "role-map.json"))
     need = policy(d)["min_held_back_to_act_alone"]
     next_work = []

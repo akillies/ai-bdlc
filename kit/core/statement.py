@@ -11,7 +11,7 @@ import os
 from .adoption import conformance, stage
 from .base import SPEC_VERSION, load, now, people, seats
 from .extend import declared, mark
-from .record import approved_version, read_record, stopped_seats, verify_chain
+from .record import approved_version, levels_of, read_record, stopped_seats, verify_chain
 from .switches import seat_is_stopped
 
 LEVEL_NAMES = {0: "not yet conforming", 1: "Compass", 2: "Record", 3: "Governed", 4: "Compounding"}
@@ -86,8 +86,7 @@ def conformance_statement(d):
     tally = collections.Counter()
     all_seats = seats(d)
     for s in all_seats:
-        for c in s["categories"].values():
-            tally[c["level"]] += 1
+        tally.update(levels_of(rec, s).values())
     halted = stopped_seats(rec)
     stopped = sum(1 for s in all_seats if seat_is_stopped(s) or s["id"] in halted)
     out.append(f"- {len(all_seats)} seat{'s' if len(all_seats) != 1 else ''}, {stopped} stopped.")

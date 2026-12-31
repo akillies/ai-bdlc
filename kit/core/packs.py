@@ -13,6 +13,7 @@ from .base import (
     clean,
     fail,
     load,
+    load_seat,
     now,
     reopened,
     save,
@@ -446,7 +447,7 @@ def apply_pack(d, pack, owner, by):
         cats = [x["category"] for x in routines if x["category"] in info]
         path = seat_path(d, sid)
         if os.path.exists(path):
-            seat = load(path)
+            seat = load_seat(d, sid)
         else:
             seat = {
                 "id": sid,

@@ -14,6 +14,7 @@ from .metering import compute
 from .record import (
     append,
     from_elsewhere,
+    levels_of,
     of,
     read_record,
     record_types,
@@ -221,10 +222,11 @@ def enforced(d, rec, bnd, names, pol):
     if not tests or not tests[-1]["passed"] or not recent:
         out.append("no passed stop test on record within the stated interval")
     for s in seats(d):
+        level = levels_of(rec, s)
         for c, cat in s["categories"].items():
             if not cat.get("counter_measure"):
                 out.append(f"{s['id']}/{c}: no paired counter-measure")
-            if cat["level"] >= 2 and not passed_evaluations(rec, c):
+            if level[c] >= 2 and not passed_evaluations(rec, c):
                 out.append(f"{s['id']}/{c}: acts without per-action approval and has no passed evaluation")
     return out
 
@@ -233,8 +235,8 @@ def measured(d, rec, pol):
     """Level 4: evaluations are kept current and the return on automation is measured."""
     out = []
     for s in seats(d):
-        for c, cat in s["categories"].items():
-            ev = passed_evaluations(rec, c) if cat["level"] >= 2 else []
+        for c, level in levels_of(rec, s).items():
+            ev = passed_evaluations(rec, c) if level >= 2 else []
             if ev and (now() - ts(ev[-1]["ts"])).days > pol["revalidation_days"]:
                 out.append(f"{s['id']}/{c}: evaluation not rerun within {pol['revalidation_days']} days")
     out += [

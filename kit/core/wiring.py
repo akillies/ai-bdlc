@@ -12,7 +12,7 @@ import os
 import re
 import sys
 
-from .base import FORBIDDEN_KINDS, clean, fail, load, now, ts
+from .base import FORBIDDEN_KINDS, clean, fail, load, now, ts, wrong_seat_file
 from .checks import near
 from .deskfields import DeskRefusal
 from .desktools import desk_harness
@@ -461,7 +461,12 @@ def _unreadable(d, out):
     for path in paths:
         if os.path.lexists(path):
             try:
-                load(path)
+                doc = load(path)
+                wrong = (
+                    wrong_seat_file(path, doc) if os.path.basename(os.path.dirname(path)) == "seats" else None
+                )
+                if wrong:
+                    out.append(_item("seat-misfiled", os.path.relpath(path, d), doc.get("id"), wrong))
             except (OSError, ValueError) as e:
                 why = e.strerror if isinstance(e, OSError) and e.strerror else "it is not valid JSON"
                 rel = os.path.relpath(path, d)
@@ -481,9 +486,11 @@ def _seats_readable(d):
     found = []
     for path in sorted(glob.glob(os.path.join(d, "seats", "*.json"))):
         try:
-            found.append(load(path))
+            seat = load(path)
         except (OSError, ValueError):
             continue
+        if not wrong_seat_file(path, seat):
+            found.append(seat)
     return found
 
 

@@ -5,10 +5,10 @@ import datetime as dt
 import os
 import re
 
-from .base import SCORE, clean, fail, load, seat_path, seats, today
+from .base import SCORE, clean, fail, load, load_seat, seats, today
 from .learning import lessons, waiting
 from .outcomes import corrected_reports, weekly_event
-from .record import approved_version, pending, read_record
+from .record import approved_version, levels_of, pending, read_record
 from .week import bounds, carried, iso, within
 
 PATH = re.compile(r"[\w@.~/-]{1,200}")
@@ -19,10 +19,10 @@ def cmd_entry(a):
 
 
 def write_entry(d, seat_id):
-    s = load(seat_path(d, seat_id))
+    s = load_seat(d, seat_id)
     b = load(os.path.join(d, "BOUNDARIES.json"))
     lv = ["Observer", "Junior", "Senior", "Principal"]
-    cats = "\n".join(f"  - {c}: level {v['level']} ({lv[v['level']]})" for c, v in s["categories"].items())
+    cats = "\n".join(f"  - {c}: level {n} ({lv[n]})" for c, n in levels_of(read_record(d), s).items())
     rp = os.path.join(d, "roles", s["role"] + ".json")
     pack = load(rp) if os.path.exists(rp) else {"routines": [], "skills": []}
     # A seat takes instructions from approved material: the pack as a person last approved it. A change

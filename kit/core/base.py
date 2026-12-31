@@ -419,8 +419,34 @@ def seat_path(d, seat):
     return os.path.join(d, "seats", seat + ".json")
 
 
+def wrong_seat_file(path, seat):
+    """Why a seat file is refused as another seat's, or None. A seat file is the seat it is filed as. One that
+    states another id would be judged on that seat's level, budgets and stops."""
+    filed = os.path.basename(path)[: -len(".json")]
+    if not isinstance(seat, dict) or seat.get("id") == filed:
+        return None
+    said = f"states the id '{clean(seat['id'], 80)}'" if "id" in seat else "states no id"
+    return (
+        f"seats/{clean(filed, 80)}.json {said}, and a seat file is the seat it is filed as. A person sets its id to "
+        f"'{clean(filed, 80)}', or files it under the id it states"
+    )
+
+
+def seat_file(path):
+    """A seat file, refused where it is not the seat it is filed as."""
+    seat = load(path)
+    why = wrong_seat_file(path, seat)
+    if why:
+        fail(why)
+    return seat
+
+
+def load_seat(d, seat_id):
+    return seat_file(seat_path(d, seat_id))
+
+
 def seats(d):
-    return [load(p) for p in sorted(glob.glob(os.path.join(d, "seats", "*.json")))]
+    return [seat_file(p) for p in sorted(glob.glob(os.path.join(d, "seats", "*.json")))]
 
 
 def people(d):

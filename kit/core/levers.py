@@ -6,14 +6,14 @@ import json
 import os
 
 from .adoption import conformance
-from .base import DEFAULT_POLICY, fail, load, people, person, policy, save, seat_path, seats
+from .base import DEFAULT_POLICY, fail, load, people, person, policy, save, seat_file, seat_path, seats
 from .extend import core, each
 from .freshness import reason_key
 from .gate import week_tokens
 from .learning import lessons
 from .metering import compute
 from .ranking import rank
-from .record import append, pending, read_record, stopped_seats
+from .record import append, levels_of, pending, read_record, stopped_seats
 from .switches import seat_is_stopped, switch_word
 
 LEVERS = {  # name: (where, tighter means lower?)
@@ -134,7 +134,7 @@ def state(d):
                 "budget_week": s["limits"]["tokens_per_week"],
                 "return_on_compute": r.get("return_on_compute"),
                 "flag": r.get("flag", ""),
-                "categories": {c: v["level"] for c, v in s["categories"].items()},
+                "categories": levels_of(rec, s),
                 "waiting": sum(1 for e in wait if e["seat"] == s["id"]),
             }
         )
@@ -301,7 +301,7 @@ def set_on_seat(d, a):
     path = seat_path(d, a.seat or fail("--seat is required"))
     if not os.path.exists(path):
         fail(f"there is no seat called '{a.seat}'")
-    obj = load(path)
+    obj = seat_file(path)
     if a.lever == "baseline" and a.category not in obj["categories"]:
         fail(f"seat '{a.seat}' has no kind of task called '{a.category}'. Give one with --category")
     if a.lever == "baseline":  # recorded during the Observer period (spec §8)
@@ -365,14 +365,14 @@ def cmd_set(a):
         new = in_range(a.lever, new)
         if where == "seat":
             path, obj = seat_path(d, a.seat or fail("--seat is required")), None
-            obj = load(path)
+            obj = seat_file(path)
             old, obj["limits"][a.lever] = obj["limits"].get(a.lever), new
         elif where == "category":
             path = seat_path(d, a.seat or fail("--seat is required"))
-            obj = load(path)
+            obj = seat_file(path)
             cat = obj["categories"][a.category or fail("--category is required")]
             old, cat["max_level"] = cat.get("max_level", 3), new
-            if cat["level"] > new:
+            if min(cat["level"], levels_of(read_record(d), obj)[a.category]) > new:
                 fail("the seat is above that level now. Demote it first")
         elif where == "person":
             path = os.path.join(d, "roles", "role-map.json")

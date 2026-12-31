@@ -32,7 +32,7 @@ import os
 import re
 import unicodedata
 
-from .base import clean, fail, has_control, load, seat_path
+from .base import clean, fail, has_control, load_seat
 from .zones import boundaries_of, contained, resolved, workspace_of
 
 RULE = "verbatim/2"  # the tolerances above. A change to them is a new rule, so a recorded check keeps its meaning
@@ -287,7 +287,7 @@ def readable_by(d, seat_id):
     """What a seat may quote from: what it reads at the start of work, its own workspace, and what its file
     says it may read. The answer to a check says where a match stopped, so checking a file a seat may not
     read would tell it what the file holds."""
-    seat = load(seat_path(d, seat_id))
+    seat = load_seat(d, seat_id)
     may = seat.get("may_read")
     return (
         ["MAP.md", "BOUNDARIES.json", "COMPASS.json", "PRIORITIES.json", "WORKING-KNOWLEDGE.md"]

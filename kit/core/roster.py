@@ -12,6 +12,7 @@ from .base import (
     KIT,
     fail,
     load,
+    load_seat,
     now,
     people,
     person,
@@ -27,6 +28,7 @@ from .packs import ACTIONS_NOTE, apply_pack, kept_packs, new_category, seat_acti
 from .record import (
     append,
     business_id,
+    levels_of,
     pending,
     read_record,
     recorded_levels,
@@ -125,7 +127,7 @@ def cmd_seat(a):
         if r["id"] == a.role and sid not in r["held_by"]:
             r["held_by"].append(sid)
     save(os.path.join(d, "roles", "role-map.json"), rm)
-    limits = load(seat_path(d, sid))["limits"]
+    limits = load_seat(d, sid)["limits"]
     e = append(d, "seat_registered", seat=sid, levels={c: 0 for c in a.category}, limits=limits, by=a.by)
     print(f"{e['id']}: added {sid} at Level 0 in {', '.join(a.category)}")
 
@@ -135,12 +137,12 @@ def cmd_register(a):
     category, and a higher start is rejected (spec §8)."""
     d = a.dir
     person(d, a.by, "register a seat")
-    seat = load(seat_path(d, a.seat))
+    seat = load_seat(d, a.seat)
     have = recorded_levels(read_record(d))
     new = {c: v["level"] for c, v in seat["categories"].items() if (a.seat, c) not in have}
     if not new:
         fail("nothing to register: every category of this seat is already in the record")
-    if any(v > 1 for v in new.values()):
+    if any(type(v) is not int or v not in (0, 1) for v in new.values()):
         fail("a seat must start at Level 0 or 1 in every category")
     if any(v == 1 for v in new.values()) and not a.reason:
         fail("starting a seat at Level 1 skips the Observer period. Give --reason; it is recorded")
@@ -342,7 +344,7 @@ def remove_person(d, a, rm, path, names):
             h
             for h in r["held_by"]
             if os.path.exists(seat_path(d, h))
-            and (a.successor or load(seat_path(d, h))["accountable_person"] in left)
+            and (a.successor or load_seat(d, h)["accountable_person"] in left)
         ]
         if held and not left.intersection(r["held_by"]) and covered:
             r["stand_in"] = {"seats": covered, "for": a.remove, "since": today().isoformat()}
@@ -379,7 +381,7 @@ def remove_person(d, a, rm, path, names):
         seats_stopped=stopped,
     )
     for r in standing:
-        answer = sorted({load(seat_path(d, s))["accountable_person"] for s in r["stand_in"]["seats"]})
+        answer = sorted({load_seat(d, s)["accountable_person"] for s in r["stand_in"]["seats"]})
         append(d, "stand_in", role=r["id"], seats=r["stand_in"]["seats"], answers_to=answer, by=a.by)
         print(
             f"Role '{r['id']}' has no person. Its seat{'s' if len(r['stand_in']['seats']) > 1 else ''} "
@@ -485,8 +487,8 @@ def cmd_briefcase(a):
     seat_ids = [h for h in role["held_by"] if os.path.exists(seat_path(d, h))]
     levels = {}
     for sid in seat_ids:
-        for c, v in load(seat_path(d, sid))["categories"].items():
-            levels[c] = (sid, v["level"])
+        for c, level in levels_of(read_record(d), load_seat(d, sid)).items():
+            levels[c] = (sid, level)
     approved = (pack.get("approval") or {}).get("approved_by")
     as_signed = bool(approved) and unchanged_since(d, path, "document_approved", "role:" + a.role)
     standing = role.get("stand_in") if not held else None
@@ -495,7 +497,7 @@ def cmd_briefcase(a):
             **standing,
             "answers_to": sorted(
                 {
-                    load(seat_path(d, x))["accountable_person"]
+                    load_seat(d, x)["accountable_person"]
                     for x in standing.get("seats", [])
                     if os.path.exists(seat_path(d, x))
                 }

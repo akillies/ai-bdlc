@@ -12,6 +12,7 @@ from .base import (
     clean,
     fail,
     load,
+    load_seat,
     now,
     people,
     person,
@@ -29,7 +30,7 @@ from .gate import acting_for, edited_hash, open_asks, reach_of
 from .learning import propose, say_mechanisms, waiting
 from .outcomes import logs_to_read, say_logs
 from .ranking import engineering_returns
-from .record import append, pending, read_record
+from .record import append, levels_of, pending, read_record
 from .rights import agreement, row_for, waiting_on
 from .rightsparts import input_called_for, say_told, stamp, to_tell
 from .selectors import wrong_action
@@ -285,7 +286,7 @@ def cmd_approve(a):
             fail("this item is held after a demotion. Review it, then pass --release")
         append(d, "release", ref=item["id"], by=a.by)
     sp = seat_path(d, item["seat"])
-    lvl = load(sp)["categories"].get(item["category"], {}).get("level") if os.path.exists(sp) else None
+    lvl = levels_of(rec, load_seat(d, item["seat"])).get(item["category"]) if os.path.exists(sp) else None
     repeat = None
     e = append(
         d,
