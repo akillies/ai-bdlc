@@ -19,6 +19,7 @@ from .desktools import desk_harness
 from .record import read_record
 from .rights import FILE as RIGHTS_FILE
 from .rights import decider_for
+from .selectors import as_text, unprintable_selectors
 from .zones import (
     READ_TOOLS,
     WRITE_TOOLS,
@@ -162,15 +163,16 @@ def _closed_notices(d, out):
             )
 
 
-def _hook_faults(d, catalogue_names, tools, out):
-    """A hook map kept in the folder: each rule bound to an action names one the catalogues have."""
+def _hook_faults(d, stated, tools, out):
+    """A hook map kept in the folder: each rule bound to an action names one the catalogues have,
+    with the same selector. `stated` holds each action's name and the selectors catalogues give it."""
     for path in sorted(glob.glob(os.path.join(d, "*hook-map.json"))):
         rules = (_read(path) or {}).get("rules")
         for r in rules if isinstance(rules, list) else []:
             if not isinstance(r, dict):
                 continue
             name, label = r.get("action"), os.path.basename(path)
-            if isinstance(name, str) and name not in catalogue_names:
+            if isinstance(name, str) and name not in stated:
                 out.append(
                     _item(
                         "hook-rule-matches-nothing",
@@ -178,6 +180,16 @@ def _hook_faults(d, catalogue_names, tools, out):
                         name,
                         f"a rule is bound to the action '{name}', which no seat's catalogue has. Write the "
                         "map again with `harness`",
+                    )
+                )
+            elif isinstance(name, str) and as_text(r.get("select")) not in stated[name]:
+                out.append(
+                    _item(
+                        "hook-rule-behind-catalogue",
+                        label,
+                        name,
+                        f"the rule for the action '{name}' has another `select` than the catalogue, so the hook "
+                        "refuses its calls. Write the map again with `harness`",
                     )
                 )
             elif isinstance(r.get("tool"), str) and not r.get("skip") and not name:
@@ -497,6 +509,10 @@ def wiring_report(d, seat=None, idle_days=90):
                         "so the gate refuses every request that names it. Retype the name with plain characters",
                     )
                 )
+        faults += [
+            _item("selector-nonprinting", f"actions/{s['id']}.json", name, text)
+            for name, text in unprintable_selectors(xs)
+        ]
         unusable = catalogue_fault(d, s["id"])
         if unusable:
             faults.append(_item("catalogue-unusable", f"actions/{s['id']}.json", s["id"], unusable))
@@ -506,7 +522,9 @@ def wiring_report(d, seat=None, idle_days=90):
             _approver_faults(d, s, xs, people, faults)
     if seat is None:
         roles = {r["id"] for r in (rm or {}).get("roles") or [] if isinstance(r, dict) and "id" in r}
-        names = {x["name"] for xs in _catalogues(d, ids).values() for x in xs}
+        names = {}
+        for x in (x for xs in _catalogues(d, ids).values() for x in xs):
+            names.setdefault(x["name"], []).append(as_text(x.get("select")))
         tools = {t for xs in actions.values() for x in xs for t in tool_names(x.get("tool"))}
         tools |= set(READ_TOOLS) | set(WRITE_TOOLS) | {"mcp__bdlc__x"}
         reg = _read(os.path.join(d, "REGISTER.json"))

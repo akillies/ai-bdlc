@@ -18,6 +18,7 @@ from .rights import FILE as RIGHTS_FILE
 from .rights import check_rights
 from .rightsparts import outside_notices
 from .schemas import validate_file
+from .selectors import selector_faults, unprintable_selectors
 from .signing import check_signing
 from .zones import doubled_actions, nonprinting, ontology_fault, plain_name, tool_names
 
@@ -409,6 +410,11 @@ def check_actions(d, errs):
                     "The gate refuses a request that names it, so the entry cannot be used. Retype the name "
                     "with plain characters"
                 )
+        errs += [f"actions/{sid}.json: {text}" for _, text in unprintable_selectors(catalogue["actions"])]
+        errs += [
+            f"actions/{sid}.json: {text}. The gate refuses this seat's requests until then"
+            for text in selector_faults(catalogue["actions"])
+        ]
         cats = load(seat_path(d, sid))["categories"]
         for twice in doubled_actions(catalogue["actions"]):
             errs.append(

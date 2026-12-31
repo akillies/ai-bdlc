@@ -69,6 +69,29 @@
           "tool": {
             "type": "string"
           },
+          "select": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "array"
+              ],
+              "minLength": 1,
+              "minItems": 1,
+              "maxItems": 20,
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ],
+                "minLength": 1
+              }
+            },
+            "description": "Which calls to the tool are this action, for a tool that carries out several. Each name is an argument of the call, with a dot between nested names, and each value is the exact text, number, true or false it must hold, or a list of those allowed. Every argument named must match. No pattern is read."
+          },
           "data_class": {
             "type": "string",
             "minLength": 1,

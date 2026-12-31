@@ -1,0 +1,34 @@
+{
+  "actions": [
+    {
+      "name": "update-address",
+      "description": "Change a client's postal address",
+      "category": "client-operations",
+      "reach": "internal",
+      "reversible": true,
+      "in_coverage": false,
+      "stakes": 2,
+      "tool": "mcp__ops__run_operation",
+      "select": {
+        "operation_type": "update_address"
+      }
+    },
+    {
+      "name": "issue-refund",
+      "description": "Pay money back to a client",
+      "category": "client-operations",
+      "reach": "one_party",
+      "reversible": false,
+      "in_coverage": false,
+      "stakes": 7,
+      "tool": "mcp__ops__run_operation",
+      "select": {
+        "operation_type": [
+          "issue_refund",
+          "issue_partial_refund"
+        ],
+        "request.dry_run": false
+      }
+    }
+  ]
+}

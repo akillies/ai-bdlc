@@ -51,6 +51,29 @@
             "minLength": 1,
             "description": "The action in the seat's catalogue that names this tool. The hook then asks the gate about that action with the tool's input as its arguments, and the catalogue supplies the figures. A figure repeated in the rule must equal the catalogue's."
           },
+          "select": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "array"
+              ],
+              "minLength": 1,
+              "minItems": 1,
+              "maxItems": 20,
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ],
+                "minLength": 1
+              }
+            },
+            "description": "The selector of the catalogue action the rule names, written by `harness`. The rule covers only a call that matches it, and it must equal the catalogue's. Used only with `action`."
+          },
           "category": {
             "type": "string",
             "minLength": 1

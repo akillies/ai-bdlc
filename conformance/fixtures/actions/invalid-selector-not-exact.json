@@ -1,0 +1,19 @@
+{
+  "actions": [
+    {
+      "name": "update-address",
+      "description": "Change a client's postal address",
+      "category": "client-operations",
+      "reach": "internal",
+      "reversible": true,
+      "in_coverage": false,
+      "stakes": 2,
+      "tool": "mcp__ops__run_operation",
+      "select": {
+        "operation_type": {
+          "pattern": "update_.*"
+        }
+      }
+    }
+  ]
+}

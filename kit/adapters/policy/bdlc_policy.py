@@ -24,6 +24,8 @@ sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import core as bdlc  # noqa: E402  the reference rules, used read-only
 from core.ramp import ramp_state  # noqa: E402
 from core.rehearse import rehearse_one  # noqa: E402
+from core.selectors import values_of  # noqa: E402
+from core.zones import nonprinting  # noqa: E402
 
 EFFECT = {
     "allow": "allow",
@@ -75,6 +77,7 @@ def table(folder):
                 "seat": sid,
                 "action": act["name"],
                 "tool": act.get("tool"),
+                **({"select": act["select"]} if "select" in act else {}),
                 "category": act["category"],
                 "level": ramp["from_level"]
                 if ramp
@@ -118,11 +121,30 @@ def q(s):
     return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def selected(select):
+    """A selector as a Cedar condition on `context.arguments`, or None where Cedar cannot state it: it has
+    no fractions, its whole numbers are limited, and a text that does not print matches no call."""
+    tests = []
+    for path, wanted in select.items():
+        values, at = values_of(wanted), "context"
+        for v in [path, *values]:
+            if isinstance(v, float) or nonprinting(v) or (isinstance(v, int) and not -(2**63) <= v < 2**63):
+                return None
+        for step in ["arguments", *path.split(".")]:
+            tests.append(f"{at} has {q(step)}")
+            at += f"[{q(step)}]"
+        said = [q(v) if isinstance(v, str) else json.dumps(v) for v in values]
+        tests.append("(" + " || ".join(f"{at} == {v}" for v in said) + ")")
+    return " && ".join(dict.fromkeys(tests))
+
+
 def cedar(t):
     out = [
         "// Generated from an AI-BDLC business folder. Illustrative: adapt the entity types and action names",
         "// to the schema your gateway generates from its tool manifest. The default is deny.",
         f"// Head of the decision record when generated: {t['head_of_record']}",
+        "// A rule that reads `context.arguments` states a catalogue selector. The kit's hook also refuses a call",
+        "// that gives a selected argument twice under names that nearly agree, which Cedar cannot test.",
         "",
     ]
     for z in t["closed_zones"]:
@@ -133,22 +155,32 @@ def cedar(t):
         ]
     for s in t["stopped_seats"]:
         out += [f"// Stopped: {s}", f"forbid (principal == Seat::{q(s)}, action, resource);", ""]
+    bare = [(r["seat"], r["tool"]) for r in t["rows"] if r["tool"] and "select" not in r]
     for r in t["rows"]:
         head = f"// {r['seat']} / {r['action']} (category {r['category']}, level {r['level']}): {r['effect']}"
         who = f"principal == Seat::{q(r['seat'])}, action == Action::{q(r['tool'] or r['action'])}, resource"
+        only = selected(r["select"]) if "select" in r else ""
+        if only is None or bare.count((r["seat"], r["tool"])) > 1:
+            why = "Its selector cannot be written here" if only is None else "Another action names its tool"
+            out += [f"{head}. {why}, so no permit is written and the default refuses it.", ""]
+            continue
+        if only:
+            who += f")\nwhen {{ {only} }}"
+        else:
+            who += ")"
         if r["effect"] == "allow":
-            out += [head, f"permit ({who});", ""]
+            out += [head, f"permit ({who};", ""]
         elif r["effect"] == "allow_with_approval":
             out += [
                 head,
-                f"permit ({who})",
+                f"permit ({who}",
                 "when { context has approved_content_hash && context.approved_content_hash == context.content_hash };",
                 "",
             ]
         elif r["effect"] == "workspace_only":
             out += [
                 head,
-                f"permit ({who})",
+                f"permit ({who}",
                 'when { resource has zone && resource.zone == "workspace" };',
                 "",
             ]

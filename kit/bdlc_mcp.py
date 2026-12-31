@@ -358,7 +358,8 @@ class Kit:
                 "\n\nA person sets every field. reach: who the action touches. reversible: it can be undone cleanly. "
                 "correctable: it goes to one existing client on an existing thread, creates no commitment, and a "
                 "mistake can be put right with a follow-up. in_coverage: the evaluation set has tested this kind of "
-                "case. stakes: 1 to 10, what an error would cost. You name an action; you do not change these."
+                "case. stakes: 1 to 10, what an error would cost. select: the exact values your arguments must "
+                "hold for the call to be this action. You name an action; you do not change these."
             ), False
         if name == "request_action":
             args = [
@@ -1015,6 +1016,10 @@ def handle(kit, msg):
 
 
 def serve(kit, stdin=sys.stdin, stdout=sys.stdout):
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    from core.base import once_each
+
     for line in stdin:
         line = line.strip()
         if not line:
@@ -1022,7 +1027,7 @@ def serve(kit, stdin=sys.stdin, stdout=sys.stdout):
         rid = None
         try:
             try:
-                msg = json.loads(line)
+                msg = json.loads(line, object_pairs_hook=once_each)  # a key stated twice is not guessed at
             except ValueError:
                 raise Reply(-32700, "Parse error") from None
             rid = (

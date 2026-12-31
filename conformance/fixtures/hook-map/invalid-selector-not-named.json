@@ -1,0 +1,14 @@
+{
+  "rules": [
+    {
+      "tool": "mcp__ops__run_operation",
+      "action": "issue-refund",
+      "select": "issue_refund",
+      "category": "client-operations",
+      "reach": "one_party",
+      "reversible": false,
+      "in_coverage": false,
+      "stakes": 7
+    }
+  ]
+}

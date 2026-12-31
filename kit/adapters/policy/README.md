@@ -19,11 +19,13 @@ One row per seat and action, with the effect at the seat's current level, the re
 | `person` | A person does this |
 | `deny` | Refused |
 
+A row carries `select` where its catalogue entry has one. The row then covers only a call to the tool whose arguments hold exactly those values, and a call that matches no row is denied. An engine that ignores `select` would let one action's effect cover every operation of the tool.
+
 The table is plain JSON, so any engine can load it: Cedar, OPA, or a gateway's own rule format.
 
 ## Cedar
 
-The `cedar` rendering is an illustration. Gateways generate their schema from their own tool manifest, so entity types (`Seat`), action names and context attributes (`approved_content_hash`, `content_hash`, `zone`) must be adapted to yours. Where the catalogue entry names a `tool`, that name is used as the action.
+The `cedar` rendering is an illustration. Gateways generate their schema from their own tool manifest, so entity types (`Seat`), action names and context attributes (`approved_content_hash`, `content_hash`, `zone`) must be adapted to yours. Where the catalogue entry names a `tool`, that name is used as the action, and a `select` becomes a condition on `context.arguments`, which your gateway must fill with the call's arguments. No permit is written for a selector Cedar cannot state (a fraction, or a character that does not print), or for a tool two actions name with no selector. The gate also refuses a call that gives a selected argument twice under names that nearly agree, which the rendering cannot test.
 
 ## Keeping it current
 

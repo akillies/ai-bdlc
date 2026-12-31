@@ -16,7 +16,7 @@ ANNOTATIONS = {"$schema", "$id", "title", "description", "default", "examples"}
 
 def wrong_form(obj, types):
     """What to add to a type fault. A switch written as text or a number is read as its more cautious setting."""
-    if "boolean" in types:
+    if "boolean" in types and "string" not in types:
         return f", found {obj!r}. Write true or false without quotes. The more cautious setting applies until then"
     return ""
 

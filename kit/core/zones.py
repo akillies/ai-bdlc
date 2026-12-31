@@ -60,6 +60,7 @@ def catalogue_fault(d, seat_id):
     that does not fit its schema, or names one action twice, leaves no way to tell which entry a request
     means, so the gate takes none of its stated values on trust."""
     from .schemas import validate_file  # the schemas module reads the base module, as this one does
+    from .selectors import selector_faults  # which reads this module
 
     path = os.path.join(d, "actions", str(seat_id) + ".json")
     if not SAFE_SEAT.fullmatch(str(seat_id)) or not os.path.lexists(path):
@@ -80,6 +81,12 @@ def catalogue_fault(d, seat_id):
         return (
             f"this seat's action catalogue actions/{seat_id}.json {what}, so the gate cannot tell which entry a "
             "request means. A person corrects it (run `validate`)"
+        )
+    unclear = selector_faults(found["actions"])
+    if unclear:
+        return (
+            f"this seat's action catalogue actions/{seat_id}.json does not say which action a tool call is: "
+            f"{unclear[0]}. A person corrects it (run `validate`)"
         )
     return None
 

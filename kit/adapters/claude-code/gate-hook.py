@@ -11,7 +11,8 @@ BDLC_SEAT (the seat), BDLC_HOOK_MAP (path to the map; defaults to
 A rule that carries `action` binds its tool to that action of the seat's
 catalogue. The gate is then asked about the catalogue action, with the tool's
 input as its arguments, exactly as `act` asks, so one approval covers the
-request and the call.
+request and the call. Where several actions name one tool, each rule carries the
+action's `select`, and a call no selector matches is refused as unlisted.
 
 Started with `--done ok` or `--done failed`, as a post-tool hook, it records
 what became of a call the gate allowed and blocks nothing.
@@ -41,6 +42,7 @@ RULE_KEYS = {
     "command",
     "skip",
     "arg_match",
+    "select",
     "category",
     "reach",
     "reversible",
@@ -89,6 +91,19 @@ def touched(tool, tin):
     return derive(tool, tin)
 
 
+def rule_fault(rules):
+    """Why the rules of the map cannot be used, or None."""
+    for r in rules:
+        if not isinstance(r, dict) or set(r) - RULE_KEYS or "tool" not in r:
+            return "the hook map has a rule with an unknown or missing key. A person must correct it"
+        if "select" in r and "action" not in r:
+            return (
+                "the hook map has a rule with `select` and no `action`. A person must correct it: `arg_match` is "
+                "the key for a rule written by hand"
+            )
+    return None
+
+
 def decide(payload, folder, seat, rules):
     if not isinstance(payload, dict):
         return (
@@ -109,9 +124,9 @@ def decide(payload, folder, seat, rules):
     raw = paths[0] if paths else ""
     if bad_text(command, 4096) or any(bad_text(x, 1024) for x in paths):
         return 2, "the path or command is too long or contains control characters"
-    for r in rules:
-        if not isinstance(r, dict) or set(r) - RULE_KEYS or "tool" not in r:
-            return 2, "the hook map has a rule with an unknown or missing key. A person must correct it"
+    fault = rule_fault(rules)
+    if fault:
+        return 2, fault
     from core.base import load
     from core.binding import buried, encloses, unreadable, watched
     from core.switches import seat_is_stopped
@@ -145,15 +160,30 @@ def decide(payload, folder, seat, rules):
     def absolute(x):
         return os.path.join(folder, os.path.expanduser(x)) if x and not os.path.isabs(x) else x
 
+    r, held = governing(rules, tool, tin, command, [absolute(x) for x in paths], folder)
+    if r is None and held:
+        return ask_unselected(folder, seat, tool, tin)
+    if r is None:
+        return 2, f"no rule covers this use of '{tool}' for this seat."
+    if "action" in r:
+        return ask_bound(r, folder, seat, tool, tin, paths, writes)
+    if r.get("skip"):
+        return 0, ""
+    return ask_gate(r, folder, seat, tool, tin, raw or command, paths, writes)
+
+
+def governing(rules, tool, tin, command, targets, folder):
+    """The first rule that covers a call, or None, and whether the tool is held by rules with a selector.
+    Once a rule with a selector names the tool, only another such rule can cover the call, so a call no
+    selector matches never falls to a wider rule further down."""
+    held = False
     for r in rules:
-        if not matches(r, tool, tin, command, [absolute(x) for x in paths], folder):
+        if held and "select" not in r:
             continue
-        if "action" in r:
-            return ask_bound(r, folder, seat, tool, tin, paths, writes)
-        if r.get("skip"):
-            return 0, ""
-        return ask_gate(r, folder, seat, tool, tin, raw or command, paths, writes)
-    return 2, f"no rule covers this use of '{tool}' for this seat."
+        if matches(r, tool, tin, command, targets, folder):
+            return r, held
+        held = held or ("select" in r and re.fullmatch(r["tool"], tool) is not None)
+    return None, held
 
 
 def ramp_key_reached(folder, seat, tin, command):
@@ -218,6 +248,11 @@ def matches(r, tool, tin, command, targets, folder):
             return False
     if "command" in r and not re.fullmatch(r["command"], command):  # the exact string the shell would run
         return False
+    if "select" in r:  # read as the gate reads it
+        from core.selectors import selects
+
+        if not selects(r["select"], tin):
+            return False
     if "arg_match" in r:  # for connector tools: match on an argument, such as a channel or a folder id
         wanted = r["arg_match"]
         if not isinstance(wanted, dict):
@@ -307,7 +342,11 @@ def ask_bound(r, folder, seat, tool, tin, paths=(), writes=()):
             f"the hook map binds '{tool}' to the action '{r['action']}', and this seat's catalogue does not. "
             "A person must run `harness` again."
         )
+    from core.selectors import as_text
+
     stale = sorted(k for k in PASS_ON if k in r and r[k] != listed[0].get(k))
+    if as_text(r.get("select")) != as_text(listed[0].get("select")):
+        stale.append("select")
     if stale:
         return 2, (
             f"the hook map and the catalogue disagree about {', '.join(stale)} for the action '{r['action']}'. "
@@ -342,6 +381,30 @@ def ask_bound(r, folder, seat, tool, tin, paths=(), writes=()):
     return 2, refusal(p.stdout)
 
 
+def ask_unselected(folder, seat, tool, tin):
+    """A call to a tool the map holds with selectors, where none matches. `act` finds no action for it, notes
+    the unlisted request for a person and refuses. Nothing here lets a call through: where the catalogue does
+    select an action, the map has fallen behind it or limits the action further."""
+    from core.base import load
+    from core.selectors import call_action
+
+    got, _, _ = call_action(load(os.path.join(folder, "actions", seat + ".json"))["actions"], tool, tin)
+    if got is not None:
+        return 2, (
+            f"this call is the action '{got['name']}' in this seat's catalogue, and no rule of the hook map covers "
+            "it. Keep to the paths the map allows, or a person must run `harness` again."
+        )
+    p = subprocess.run(
+        [sys.executable, KIT, "act", folder, f"--seat={seat}", f"--tool={tool}"]
+        + ["--args=" + json.dumps(tin, sort_keys=True)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env=dict(os.environ, BDLC_ACTOR="seat:" + seat),
+    )
+    return 2, refusal(p.stdout)
+
+
 def report(payload, folder, seat, rules, outcome):
     """After a call: record what became of it against the gate entry that allowed it. A call a rule
     lets through without the gate has no entry, and nothing is recorded for it."""
@@ -360,8 +423,8 @@ def report(payload, folder, seat, rules, outcome):
     targets = [
         os.path.join(folder, os.path.expanduser(x)) if x and not os.path.isabs(x) else x for x in paths
     ]
-    rule = next((r for r in rules if matches(r, tool, tin, command, targets, folder)), None)
-    if rule is None or (rule.get("skip") and "action" not in rule):
+    rule, held = governing(rules, tool, tin, command, targets, folder)
+    if (rule is None and not held) or (rule and rule.get("skip") and "action" not in rule):
         return 0, ""
     p = subprocess.run(
         [sys.executable, KIT, "done", folder, f"--seat={seat}", f"--tool={tool}", f"--outcome={outcome}"]
@@ -417,8 +480,12 @@ def main():
             )
         rules = read_map(map_path)
         try:
-            payload = json.load(sys.stdin)
-        except ValueError:
+            from core.base import once_each
+
+            payload = json.load(sys.stdin, object_pairs_hook=once_each)
+        except ValueError as e:
+            if not isinstance(e, json.JSONDecodeError):  # the tool may read the value the gate did not
+                raise Told(f"the tool call could not be read: {str(e)[:200]}.") from None
             raise Told(
                 "the hook was given input that is not JSON. It expects the tool call as a JSON object."
             ) from None

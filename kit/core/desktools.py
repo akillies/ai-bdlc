@@ -157,13 +157,14 @@ def bound_rules(d, seat, mine):
         said = f"The hook map for '{seat}' was not written. The action '{x['name']}' names the tool '{tool}'"
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", tool):
             raise DeskRefusal(f"{said}, which is not a plain tool name. Give the tool's exact name.")
-        if tool in by_tool:
+        if tool in by_tool and "select" not in x:  # `catalogue` has refused selectors that overlap
             raise DeskRefusal(
                 f"{said}, and so does the action '{by_tool[tool]}'. A call to that tool could not be bound "
-                "to one of them. Give each tool to one action."
+                "to one of them. Give each tool to one action, or give each action a `select` that states "
+                "which calls are its own."
             )
         by_tool[tool] = x["name"]
-        figures = {k: x[k] for k in REPEATED if k in x}
+        figures = {k: x[k] for k in ("select", *REPEATED) if k in x}
         if tool in WRITE_TOOLS:  # a built-in tool that writes files, limited to the seat's workspace
             where = workspace_of(d, seat).rstrip("/")
             rules.append({"tool": re.escape(tool), "action": x["name"], "path_prefix": where, **figures})
@@ -311,7 +312,9 @@ def desk_harness(d, seat):
         "'action' is bound to that action of the catalogue: the hook asks the gate about the action with the "
         "tool's input as its arguments, and the catalogue supplies category, reach, stakes and the rest. "
         "The figures repeated here are compared with the catalogue at every call, and a difference is "
-        "refused. To change one, change the catalogue and write this file again with `harness`. To let the "
+        "refused. A rule with 'select' covers only a call whose arguments hold exactly the values it states, "
+        "and a call to that tool that no such rule covers is refused as an unlisted action. To change a figure "
+        "or a selector, change the catalogue and write this file again with `harness`. To let the "
         "seat use a tool, name the tool in a catalogue action. Reading is let through inside the seat's "
         "workspace, its entry file, the orientation files and its role pack. A write with a built-in file "
         "tool goes to the gate as the catalogue action that names the tool, inside the workspace only. "

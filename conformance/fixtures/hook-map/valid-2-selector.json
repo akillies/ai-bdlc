@@ -1,0 +1,24 @@
+{
+  "rules": [
+    {
+      "tool": "mcp__bdlc__.*",
+      "skip": true
+    },
+    {
+      "tool": "mcp__ops__run_operation",
+      "action": "issue-refund",
+      "select": {
+        "operation_type": [
+          "issue_refund",
+          "issue_partial_refund"
+        ],
+        "request.dry_run": false
+      },
+      "category": "client-operations",
+      "reach": "one_party",
+      "reversible": false,
+      "in_coverage": false,
+      "stakes": 7
+    }
+  ]
+}

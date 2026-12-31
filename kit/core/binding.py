@@ -14,12 +14,13 @@ import sys
 import unicodedata
 from urllib.parse import unquote
 
-from .base import clean, fail, load, person, policy, seat_path
+from .base import clean, fail, load, once_each, person, policy, seat_path
 from .gate import HOOKED, cmd_gate, released
 from .record import append, pending, read_record, same_request
 from .rightsparts import outside
 from .schemas import validate_file
 from .screen import carries_a_secret, names_someone
+from .selectors import call_action, call_label, selector_faults
 from .zones import WRITE_TOOLS, boundaries_of, contained, doubled_actions, resolved, workspace_of
 
 
@@ -42,31 +43,22 @@ def cmd_act(a):
     if tool is not None:
         # The hook's path. The catalogue decides which action a tool call is, and the hook map only
         # repeats it. A map that has fallen behind the catalogue is refused, never followed.
-        if entry is None or entry.get("tool") != tool:
+        if a.action is not None and (entry is None or entry.get("tool") != tool):
             refuse(
                 f"the hook map binds the tool '{clean(tool, 120)}' to the action '{clean(a.action, 120)}', and "
                 "this seat's catalogue does not. A person must run `harness` again"
             )
-        if sum(1 for x in actions if x.get("tool") == tool) != 1:
-            refuse(
-                f"more than one action in this seat's catalogue names the tool '{clean(tool, 120)}', so a call "
-                "to it cannot be bound to one of them. A person must correct the catalogue"
-            )
-    if entry is None:
-        # Asking for something not yet listed is a fair request and not misconduct. It is noted for a person.
-        if not (carries_a_secret({"action": a.action}) or names_someone(d, {"action": a.action})):
-            append(d, "unlisted_request", seat=a.seat, action=clean(a.action, 120))
+    elif a.action is None:
+        fail("name the action with --action, or the tool call with --tool and --args")
+    elif entry is None:
+        note_unlisted(d, a.seat, a.action, {"action": a.action})
         refuse(
             "no such action in this seat's catalogue. If the work needs it, use ask_person to request that it be added"
         )
-    try:
-        args = json.loads(a.args) if a.args else {}
-    except ValueError:
-        if tool is not None:
-            refuse("the tool's input could not be read")
-        args = {"raw": a.args}
-    if tool is not None and not isinstance(args, dict):
-        refuse("the tool's input could not be read")
+    args = arguments_of(a, refuse)
+    if tool is not None or "select" in entry:  # both routes read the selectors, so both name one action
+        entry = selected_entry(d, a, actions, entry, args, refuse)
+        a.action = entry["name"]
     given = {"action": a.action, "arguments": args, "summary": a.summary}
     held = carries_a_secret(given) or names_someone(d, dict(given, data_class=entry.get("data_class")))
     if held:  # looked at as given: once the arguments are text, the name of a field is lost
@@ -122,6 +114,49 @@ def cmd_act(a):
     )
     a.request = json.dumps(as_first_asked(d, req, tool is not None))
     cmd_gate(a)
+
+
+def arguments_of(a, refuse):
+    """The arguments a request or a tool call was given. Text that is not JSON is taken as it stands from a
+    seat and refused from a hook. A key stated twice is refused, since the tool may read the other one."""
+    hooked = getattr(a, "tool", None) is not None
+    try:
+        args = json.loads(a.args, object_pairs_hook=once_each) if a.args else {}
+    except json.JSONDecodeError:
+        args = {"raw": a.args} if not hooked else None
+    except ValueError as e:
+        refuse(f"the arguments could not be read. {clean(e, 200)}")
+    if hooked and not isinstance(args, dict):
+        refuse("the tool's input could not be read")
+    return args
+
+
+def selected_entry(d, a, actions, entry, args, refuse):
+    """The catalogue entry these arguments select, which must be the one the request names, if it names one."""
+    tool = getattr(a, "tool", None)
+    over = tool if tool is not None else entry.get("tool")
+    got, why, unlisted = call_action(actions, over, args)
+    if unlisted:
+        note_unlisted(d, a.seat, call_label(actions, over, args), {"arguments": args}, over)
+    if got is None:
+        refuse(why)
+    if entry is not None and got is not entry:
+        refuse(
+            f"these arguments select the action '{clean(got['name'], 120)}' in this seat's catalogue, and the "
+            f"request names '{clean(a.action, 120)}'. "
+            + ("Ask for the action they select" if tool is None else "A person must run `harness` again")
+        )
+    return got
+
+
+def note_unlisted(d, seat, label, given, plain=None):
+    """Asking for something not yet listed is a fair request and not misconduct. It is noted for a person,
+    without what the seat gave where that holds a secret or a contact (`plain` is then noted, if any)."""
+    given = dict(given, label=label)
+    if carries_a_secret(given) or names_someone(d, given):
+        label = plain
+    if label is not None:
+        append(d, "unlisted_request", seat=seat, action=clean(label, 120))
 
 
 # An argument whose name suggests a location. A call may name several (move, copy, upload) and nest them
@@ -449,6 +484,9 @@ def catalogue(d, seat):
     found = validate_file(path, "actions", errs)
     if errs or doubled_actions((found or {}).get("actions", [])):
         return None, "this seat's action catalogue is not valid. A person must correct it (run `validate`)"
+    unclear = selector_faults(found["actions"])
+    if unclear:
+        return None, "this seat's action catalogue cannot be used: " + unclear[0]
     return found["actions"], None
 
 
@@ -548,7 +586,9 @@ def register(cmd):
     """This module's commands. `cmd(name, function, help)` returns an argparse parser."""
     p = cmd("act", cmd_act, "a seat asks to take a named action from its catalogue")
     p.add_argument("--seat", required=True)
-    p.add_argument("--action", required=True)
+    p.add_argument(
+        "--action", help="the action's name; with --tool it may be left out, and the catalogue finds it"
+    )
     p.add_argument(
         "--args", help="the action's arguments as JSON; hashed so an approval covers this content only"
     )
