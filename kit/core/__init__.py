@@ -32,9 +32,11 @@ from . import (
     log,
     metering,
     ontology,
+    outcomes,
     packs,
     ramp,
     ranking,
+    reconcile,
     record,
     rehearse,
     replay,
@@ -54,8 +56,8 @@ from . import (
 )
 
 MODULES = (
-    base, extend, schemas, seal, screen, record, rights, packs, export, ranking, zones, selectors, gate, binding,
-    breaker, approvals, ramp, rehearse, replay, documents, ontology, roster,
+    base, extend, schemas, seal, screen, record, rights, packs, export, ranking, zones, selectors, gate, outcomes,
+    binding, reconcile, breaker, approvals, ramp, rehearse, replay, documents, ontology, roster,
     engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory, statement,
     signing, deskkeys, switches, terminal, deskfields, desktools, deskstate, desk, wiring,
 )  # fmt: skip

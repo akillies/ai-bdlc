@@ -7,6 +7,7 @@ import re
 
 from .base import SCORE, clean, fail, load, seat_path, seats, today
 from .learning import lessons, waiting
+from .outcomes import weekly_event
 from .record import approved_version, pending, read_record
 from .week import bounds, carried, iso, within
 
@@ -229,9 +230,9 @@ def cmd_carry(a):
         f"- {sum(1 for e in week if e['type'] == 'gate' and e['decision'] == 'allow')} actions taken without approval"
     )
     for e in week:
-        if e["type"] in ("promotion", "demotion", "incident", "overrun", "reversal"):
+        if weekly_event(e):
             lines.append(
-                f"- {e['type']}: {e.get('category') or ', '.join(e.get('categories', []))} ({e['id']})"
+                f"- {weekly_event(e)}: {e.get('category') or ', '.join(e.get('categories', []))} ({e['id']})"
             )
     lines += ["", "## Carried from the last closed week (read from the week close, not kept here)", ""]
     shown = False

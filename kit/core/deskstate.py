@@ -31,6 +31,7 @@ from .documents import ATTESTATIONS, FOUNDING, PRACTICES, compass_gaps
 from .gate import acting_for, open_asks
 from .learning import lessons, role_of, waiting
 from .levels import trust
+from .outcomes import SAID
 from .record import level_since, pending, read_record, stopped_seats
 from .rights import waiting_on
 from .switches import seat_is_stopped
@@ -301,7 +302,7 @@ def _detail(d, action, f, me):
             f"Action {clean(str(req.get('action', '')), 80)} by {g.get('seat')}: "
             + seat_text(req.get("summary", ""), 200),
             "Records that it "
-            + ("was carried out" if f["outcome"] == "ok" else "failed")
+            + ("was carried out" if f["outcome"] == "ok" else SAID[f["outcome"]])
             + f", on your word, {me}. The kit cannot see the work itself.",
         ]
     if action == "waive":

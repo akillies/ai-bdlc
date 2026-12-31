@@ -215,7 +215,33 @@ A call no selector matches is an unlisted action. So is one where a selected arg
 
 A request that is already waiting is not queued a second time by either route. A seat at Level 0 is answered `shadow`. The bound call is refused, unless it is a draft a built-in file tool writes inside the seat's own workspace. An action with no `tool`, and a rule a person wrote by hand without `action`, work as before: the hook asks about the tool call under the tool's name, and a `request_action` for the same work is a separate request.
 
-**Carried out.** `allow` says the seat may act. Whether it did is a separate fact. `done <folder> --id <gate entry> --outcome ok|failed [--note TEXT] [--by NAME]` records what became of an allowed action as a `carried_out` entry, one for each gate entry. The hook does the same when registered as a post-tool hook with `--done ok`, and with `--done failed` on whatever event the harness raises for a failed tool call, where it has one: see [adapters/README.md](adapters/README.md#claude-code) for both registrations. It finds the gate entry from the seat, the tool and the input. The entry is a report by the harness or by the named person. The kit cannot see the tool run. A failed attempt does not give the approval back.
+**Carried out.** `allow` says the seat may act. Whether it did is a separate fact. `done <folder> --id <gate entry> --outcome ok|failed|cancelled|reversed|unknown [--system ID --run RUN] [--note TEXT] [--by NAME]` records what became of an allowed action as a `carried_out` entry, one for each gate entry. The hook does the same when registered as a post-tool hook with `--done ok`, and with `--done failed` on whatever event the harness raises for a failed tool call, where it has one: see [adapters/README.md](adapters/README.md#claude-code) for both registrations. It finds the gate entry from the seat, the tool and the input. The entry is a report by the harness or by the named person. The kit cannot see the tool run. A failed attempt does not give the approval back.
+
+`succeeded` is accepted for `ok`, and the record keeps `ok`. `cancelled` means it never ran, `reversed` that it ran and was undone, `unknown` that the reporter cannot say. None of these three adds to a run of failures or ends one. `--system` is the id of a `system` in the register and `--run` is the identifier that system gave the run, kept exactly as given (up to 200 characters, none invisible). One run belongs to one allowed action. Each entry says in `reported_by` whether the seat, the tool hook or a person made it, and `trust` counts each apart. A later `done` may add three things to a report: that a finished action was since reversed, the reference it left out, or what became of an action reported as `unknown`. A reversed action is listed by `trust`, `carry` and `week` and does not enter the reversal rate until a person records it with `log <folder> reversal --seat ID --category ID --on <gate entry> --by NAME`, which counts once for each action.
+
+<a id="reconcile"></a>
+**Checking the reports against an outside log.** A report is the word of whoever made it. `reconcile <folder> --system ID --log FILE --by NAME [--from TIME] [--to TIME]` lets a listed person, and never a seat, compare the allowed actions with a file of runs exported from the system that carried them out. The file has one JSON object on each line, in the form of [schemas/outside-run.schema.json](schemas/outside-run.schema.json):
+
+```
+{"run": "run-1042", "state": "succeeded", "time": "2027-01-31T09:30:00Z"}
+{"run": "run-1043", "state": "reversed", "time": "2027-01-31T11:00:00+01:00", "action": "send-invoice-reminders"}
+{"run": "run-1044", "state": "failed", "time": "2027-01-31T10:05:00Z", "action": "send-invoice-reminders", "arguments_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}
+```
+
+To produce it, export the system's run history for a period and write one line for each run, in its latest state, with a script or a spreadsheet formula. `state` is `succeeded`, `failed`, `cancelled`, `reversed` or `unknown`. `time` is when the run reached that state and carries `Z` or an offset. `action` (the catalogue action's name or its tool's) and `arguments_hash` are optional and work together: they find the action behind a run no report gave a reference for, as when only the hook reported. The hash is `hashlib.sha256(json.dumps(arguments, sort_keys=True).encode()).hexdigest()` in Python. A line in any other form, a repeated run, a time before 2000 or in the future, or a file over 20 MB or 100,000 runs is refused with the line number, and nothing is recorded.
+
+| Finding (`status`) | Meaning |
+|---|---|
+| `confirmed` | The log agrees with the report |
+| `settled` | The report was `unknown`, and the log says what happened |
+| `differs` | The log and the report say different things |
+| `not_in_log` | The report gives a run the log does not hold, though the file covers the time. State the period with `--from` and `--to`; without them it runs from the file's first run to its last, and a report outside it is counted as not judged |
+| `unreported` | The gate allowed it, nobody reported on it, and the log holds the run |
+| `other_run` | The run under that reference had other arguments, or ended before the gate allowed the action (five minutes are allowed for clocks that differ) |
+
+Runs that match no allowed action are printed first, under `NO GATE`: they reached the outside system without passing the gate, or their report gave no reference. Runs that ended before the record began are counted apart. Where several runs and actions share a name and arguments, which is which cannot be told, and only a surplus of runs is reported.
+
+Each finding is an `outside_finding` entry, and each reading a `reconciliation` entry with the file's hash, the counts and up to 50 unmatched runs by identifier and state. Nothing else in the file is kept. The same file read again writes nothing. A later file that shows a change adds an entry, and an older one never undoes it. `trust` shows the findings beside what the seat says, and the `brief` of the seat's accountable person, the system's owner and the decider shows a reading that needs a look until they `ack` it. A finding moves no level, pauses no seat and counts in no criterion. The file proves nothing about itself: the entry names the person who read it in, and it is a signed act where the folder requires them.
 
 **Evidence for a promotion.** A person records each piece, on the command line or over MCP:
 
@@ -433,7 +459,7 @@ Every command takes the business folder first: `bdlc.py <command> <folder> ...`.
 | Documents | `get`, `put`, `sign`, `attest`, `validate`, `wiring`, `conformance`, `ontology` |
 | The list | `rank`, `score` |
 | Direction | `position`, `plan`, `checkpoint`, `allocate`, `signal`, `experiment`, `close-forecast`, `owns` |
-| The gate | `gate`, `act`, `rehearse` (what the gate would decide at another level, recording nothing), `replay` (which past decisions a proposed change to the rules would have changed, recording nothing), `brief`, `approve`, `ask`, `answer`, `done` (what became of an allowed action) |
+| The gate | `gate`, `act`, `rehearse` (what the gate would decide at another level, recording nothing), `replay` (which past decisions a proposed change to the rules would have changed, recording nothing), `brief`, `approve`, `ask`, `answer`, `done` (what became of an allowed action), `reconcile` (compare those reports with an outside system's log) |
 | Evidence and levels | `bakeoff` (check or prove a skill on real tasks when the model changes; a rewrite takes its place only by winning a paired test; `--export` writes the cases out for an evaluation tool), `log`, `eval`, `trust`, `promote`, `ramp` (make the key a ramp after promotion is drawn with, or end a ramp early with a reason), `demote`, `watch`, `ack` |
 | Learning | `lessons`, `carry`, `week`, `mine` |
 | Controls | `levers`, `hud`, `set`, `stop`, `stop-test`, `compute`, `quality`, `statement` |

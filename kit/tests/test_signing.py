@@ -328,6 +328,29 @@ class Signed(Base):
         with open(os.path.join(self.d, "roles", "role-map.json")) as f:
             return json.load(f)
 
+    def test_a_reconciliation_is_a_signed_act_and_a_typed_finding_is_not_read(self):
+        self.switch_on()
+        self.run_tool(
+            "owns", self.d, "add", "--kind", "system", "--id", "billing", "--name", "Billing", "--owner", OWNER,
+            "--by", OWNER, ok=0,
+        )  # fmt: skip
+        log = os.path.join(self.tmp, "runs.jsonl")
+        with open(log, "w") as f:
+            f.write(json.dumps({"run": "x", "state": "failed", "time": self.clock.isoformat() + "Z"}) + "\n")
+        said = ("reconcile", self.d, "--system", "billing", "--log", log, "--by", OWNER)
+        self.sign_with(None)
+        self.assertIn("only with that person's signature", self.run_tool(*said, ok=1).stderr)
+        self.sign_with("ada")
+        self.run_tool(*said, ok=0)
+        self.assertIn("signature", self.record()[-1])
+        self.run_tool("verify", self.d, ok=0)
+        self.assertIn("OUTSIDE LOG", self.run_tool("brief", self.d, "--person", OWNER, ok=0).stdout)
+        rec = self.record()
+        del rec[-1]["signed"], rec[-1]["signature"]
+        rec[-1]["salts"] = {k: v for k, v in rec[-1]["salts"].items() if k in rec[-1]}
+        self.rewrite(rec)
+        self.assertNotIn("OUTSIDE LOG", self.run_tool("brief", self.d, "--person", OWNER, ok=0).stdout)
+
     def test_the_requirement_outlasts_an_edit_to_the_policy_file(self):
         self.switch_on()
         _, held = self.gate(**REQ)

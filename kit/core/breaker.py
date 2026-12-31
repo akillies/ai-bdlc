@@ -12,7 +12,8 @@ A success ends a run of failures only where it has at least the standing of the 
 pre-tool hook made (origin `hook`), or one a listed person made under their own name outside the seat's actor,
 ends any run. A report the seat made of itself (`report_done`, or `done` under its own actor) ends only a run
 made wholly of reports the seat made of itself, so a seat cannot report its own successes between the failures
-the hook reports and keep them from adding up. The hook's standing rests on the hook map: a seat that may run
+the hook reports and keep them from adding up. A report that an action was cancelled, was reversed or is
+not known neither adds to a run nor ends one. The hook's standing rests on the hook map: a seat that may run
 the kit's own `done --tool` through a rule could report as the hook does."""
 
 import os
@@ -55,7 +56,9 @@ def scan(rec, seat_id, category):
         if e["type"] == "acknowledged":
             acks.setdefault(e.get("ref"), e["id"])
         elif e["type"] == "carried_out" and e.get("seat") == seat_id and e.get("category") == category:
-            if e.get("outcome") != "failed":
+            if e.get("outcome") not in ("ok", "failed") or e.get("adds_to"):
+                continue  # neither a success nor a failure of the seat, or a later word on a report already read
+            if e["outcome"] == "ok":
                 if standing(e) or not any(standing(f) for f in run):
                     return run, None
                 continue
@@ -137,12 +140,15 @@ def cmd_ack(a):
             e
             for e in read_record(d)
             if e["id"] == a.id
-            and (e["type"] in ("violation", "overrun", "from_engineering", "review") or failed_report(e))
+            and (
+                e["type"] in ("violation", "overrun", "from_engineering", "review", "reconciliation")
+                or failed_report(e)
+            )
         ),
         None,
     )
     if not found:
-        fail("no such flag, return from engineering or decision")
+        fail("no such flag, return from engineering, decision or reconciliation")
     if found["type"] == "review" and a.by not in (found.get("told") or []):
         fail(
             f"{a.id} is a decision {a.by} was not told of. Each person told of a decision acknowledges it "

@@ -12,6 +12,7 @@ from .breaker import limit_faults
 from .evidence import import_faults
 from .extend import MARK_NAMES, core, each, lacking
 from .gate import reach_of
+from .outcomes import outcome_faults
 from .ranking import WEIGHTS, confirmations, confirmed, known
 from .record import from_elsewhere, read_record, recorded_levels, unchanged_since, verify_chain
 from .rights import FILE as RIGHTS_FILE
@@ -190,7 +191,7 @@ def validate(d):
         check_version,
         check_ext,
         lambda d, errs: check_signing(d, rm, errs),
-        lambda d, errs: errs.extend(import_faults(read_record(d))),
+        lambda d, errs: errs.extend(import_faults(read_record(d)) + outcome_faults(read_record(d))),
         *(lambda d, errs, fn=fn: fn(core(), d, errs) for fn in each("validate", d)),
     )
     skipped = 0

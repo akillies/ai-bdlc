@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI-BDLC outside run",
+  "description": "One line of the file `reconcile` reads: one run of an outside system, in its latest state. The file has one such object on each line.",
+  "type": "object",
+  "required": [
+    "run",
+    "state",
+    "time"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "run": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The identifier the system gave the run, exactly as `done --run` states it."
+    },
+    "state": {
+      "enum": [
+        "succeeded",
+        "failed",
+        "cancelled",
+        "reversed",
+        "unknown"
+      ],
+      "description": "The latest state: cancelled never ran, reversed ran and was undone, unknown where the log does not say."
+    },
+    "time": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "When the run reached that state, in ISO 8601 with Z or an offset."
+    },
+    "action": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The name of the catalogue action, or of the tool it names."
+    },
+    "arguments_hash": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "description": "SHA-256, in lower-case hexadecimal, of the action's arguments as JSON with sorted keys, `, ` and `: ` as separators and every character outside ASCII escaped. With `action`, it matches a run no report gave a reference for."
+    }
+  }
+}

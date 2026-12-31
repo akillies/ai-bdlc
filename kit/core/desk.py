@@ -282,7 +282,11 @@ DESK_ACTIONS = {
         "Decline a proposed lesson",
     ),
     "done": (
-        {"id": ("ref", True), "outcome": (("ok", "failed"), True), "note": _L},
+        {
+            "id": ("ref", True),
+            "outcome": (("ok", "failed", "cancelled", "reversed", "unknown"), True),
+            "note": _L,
+        },
         lambda f, me: [
             "done",
             f"--id={f['id']}",
@@ -291,7 +295,7 @@ DESK_ACTIONS = {
             *_opt(f, "note"),
         ],
         False,
-        "Record that an allowed action was carried out, or that it failed",
+        "Record what became of an allowed action",
     ),
     "attest": (
         {"what": ("id", True), "note": _L},

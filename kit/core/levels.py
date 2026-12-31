@@ -47,6 +47,7 @@ from .freshness import annotate, evaluation_lines
 from .gate import week_tokens
 from .learning import waiting
 from .metering import compute
+from .outcomes import outcome_lines, outcome_summary
 from .ramp import ramp_lines, ramp_state, ramp_terms, ramp_watch, record_promotion
 from .record import append, by_the_seat, from_elsewhere, level_since, of, read_record, verify_chain
 from .roster import register_flags
@@ -75,10 +76,8 @@ def trust(d, seat_id, category):
     ev = gathered(rec, seat_id, category, start, mv)
     counts_stated, decision = stated_decision(d, rec)
     reviews = ev["tied"] + (ev["stated"] + ev["by_hand"] if counts_stated else [])  # this record's own
-    n, q = (
-        len(reviews),
-        review_figures(reviews, ev, counts_stated and level > 0),
-    )  # imports lower a rate in q, never raise it
+    n = len(reviews)
+    q = review_figures(reviews, ev, counts_stated and level > 0)  # imports lower a rate in q, never raise it
     reversals = len(of(tail, "reversal", seat_id, category))
     # The denominator is work a reversal could attach to: reviewed outputs, and actions the seat took alone
     # that reached outside the business. Internal requests the seat can make at will do not count, or it
@@ -314,6 +313,7 @@ def trust(d, seat_id, category):
         "trust_score": score,
         "evaluation_freshness": evaluation_lines(d, rec, seat, seat_id, category),
         "waiting_on_time_only": time_only,
+        "outcomes": outcome_summary(rec, start, seat_id, category),
         "reviewed": q["count"],
         "evidence": {
             "reviews_tied_to_items": len(ev["tied"]),
@@ -383,7 +383,7 @@ def cmd_trust(a):
             f"  [{'ok' if c['ok'] else '--'}] {c['check']}: {c['detail']}"
             + (f" Why: {c['reason']}" if c.get("reason") else "")
         )
-    for line in t["evaluation_freshness"] + ramp_lines(a.dir, t.get("ramp")):
+    for line in t["evaluation_freshness"] + ramp_lines(a.dir, t.get("ramp")) + outcome_lines(t["outcomes"]):
         print("  " + line)
     if t["waiting_on_time_only"]:
         print(

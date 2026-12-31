@@ -305,10 +305,21 @@ class Kit:
             ),
             (
                 "report_done",
-                "Report what became of an action the gate allowed: it was carried out (ok) or the attempt "
-                "failed. Give the id the gate returned with the allow. One report for each allowed action. "
+                "Report what became of an action the gate allowed: it was carried out (ok), the attempt failed, "
+                "it was cancelled and never ran, it was reversed after it ran, or you do not know (unknown). Give "
+                "the id the gate returned with the allow, and where an outside system ran it, `system` (its id in "
+                "the register) and `run` (the identifier it gave the run). One report for each allowed action. "
                 "The gate cannot see your tool run, so this is your own account of it and the record says so.",
-                obj({"id": S, "outcome": {"enum": ["ok", "failed"]}, "note": S}, ["id", "outcome"]),
+                obj(
+                    {
+                        "id": S,
+                        "outcome": {"enum": ["ok", "failed", "cancelled", "reversed", "unknown"]},
+                        "system": S,
+                        "run": S,
+                        "note": S,
+                    },
+                    ["id", "outcome"],
+                ),
                 False,
             ),
             (
@@ -432,8 +443,7 @@ class Kit:
             return self.run(*args)
         if name == "report_done":
             args = ["done", "--id", a["id"], "--seat", seat, "--outcome", a["outcome"]]
-            if a.get("note"):
-                args += ["--note", a["note"]]
+            args += [f"--{k}={a[k]}" for k in ("note", "system", "run") if a.get(k)]
             return self.run(*args)
         if name == "report_run":
             args = ["log", "run", "--seat", seat, "--category", a["category"], "--tokens", a["tokens"]]

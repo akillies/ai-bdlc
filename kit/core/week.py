@@ -26,6 +26,7 @@ from .base import (
 )
 from .gate import acting_for
 from .learning import failed_times, lessons, say_mechanisms, waiting
+from .outcomes import weekly_event
 from .record import append, file_hash, pending, read_record
 
 WEEK = re.compile(r"(\d{4})-W(\d{2})")
@@ -111,9 +112,9 @@ def seat_facts(d, rec, seat, start, end):
         "reviews_by_routine": dict(by_routine.most_common()),
         "done_without_approval": sum(1 for e in mine if e["type"] == "gate" and e["decision"] == "allow"),
         "events": [
-            f"{e['type']}: {e.get('category') or ', '.join(e.get('categories') or [])} ({e['id']})"
+            f"{weekly_event(e)}: {e.get('category') or ', '.join(e.get('categories') or [])} ({e['id']})"
             for e in mine
-            if e["type"] in ("promotion", "demotion", "incident", "overrun", "reversal")
+            if weekly_event(e)
         ],
         "waiting_on_a_person": [e["id"] for e in pending(rec) if e["seat"] == seat],
     }

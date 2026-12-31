@@ -999,7 +999,8 @@ DRAW.brief = (w) => {
         note,
         h('div', { class: 'row' },
           h('button', { class: 'btn', onclick: () => confirmAct('done', f('ok'), 'It was carried out') }, 'It was carried out...'),
-          h('button', { class: 'btn', onclick: () => confirmAct('done', f('failed'), 'It failed') }, 'It failed...'))));
+          h('button', { class: 'btn', onclick: () => confirmAct('done', f('failed'), 'It failed') }, 'It failed...'),
+          h('button', { class: 'btn', onclick: () => confirmAct('done', f('cancelled'), 'It was cancelled') }, 'It was cancelled...'))));
     }
   }
   const c = S.compass || {};

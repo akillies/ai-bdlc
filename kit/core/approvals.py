@@ -26,6 +26,7 @@ from .breaker import paused_now, say_paused
 from .extend import core, each
 from .gate import acting_for, edited_hash, open_asks, reach_of
 from .learning import propose, say_mechanisms, waiting
+from .outcomes import logs_to_read, say_logs
 from .ranking import engineering_returns
 from .record import append, pending, read_record
 from .rights import agreement, row_for, waiting_on
@@ -115,7 +116,17 @@ def cmd_brief(a):
     returned = returned_items(d, rec, pri, for_)
     told = to_tell(rec, for_)
     paused = paused_now(rec, policy(d), seats(d), for_)
-    n = len(mine) + len(asks) + len(open_lessons) + len(to_agree) + len(returned) + len(told) + len(paused)
+    logs = logs_to_read(d, rec, seats(d), for_)
+    n = (
+        len(logs)
+        + len(mine)
+        + len(asks)
+        + len(open_lessons)
+        + len(to_agree)
+        + len(returned)
+        + len(told)
+        + len(paused)
+    )
     docs = unapproved(d)
     print(
         f"Brief for {who}, {today().strftime('%a %d %b')}. "
@@ -211,6 +222,7 @@ def cmd_brief(a):
             )
         print("  Reply: accept, as it is or reworded  |  decline  |  leave behind, with a reason")
     k = say_paused(paused, k, n, who)
+    k = say_logs(rec, logs, k, n, who)
     k = say_returned(returned, k, n, who)
     k = say_told(rec, for_, who, k, n)
     since = now() - dt.timedelta(days=1)

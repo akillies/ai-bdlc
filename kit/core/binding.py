@@ -16,6 +16,7 @@ from urllib.parse import unquote
 
 from .base import clean, fail, home, load, once_each, person, policy, seat_path
 from .gate import HOOKED, cmd_gate, released
+from .outcomes import RECORDED_AS, SAID, follows, reference, reporter
 from .record import append, pending, read_record, same_request
 from .rightsparts import outside
 from .schemas import validate_file
@@ -521,9 +522,10 @@ def as_first_asked(d, req, hooked):
 
 
 def cmd_done(a):
-    """What became of an action the gate allowed: it was carried out, or the attempt failed. One
-    report for each gate entry. The gate cannot see the tool run, so this is a report by whoever
-    makes it, and the record says who that was."""
+    """What became of an action the gate allowed: it succeeded, failed, was cancelled before it ran, ran
+    and was reversed, or is not known. One report for each gate entry, and what `follows` lets a later one
+    add. The gate cannot see the tool run, so this is a report by whoever makes it, and the record says
+    who that was."""
     d = a.dir
     rec = read_record(d)
     reported = {e.get("ref") for e in rec if e["type"] == "carried_out"}
@@ -535,8 +537,6 @@ def cmd_done(a):
             fail(f"{a.id} is not a gate entry that allowed an action")
         if a.seat and g.get("seat") != a.seat:
             fail(f"{a.id} belongs to another seat")
-        if g["id"] in reported:
-            fail(f"what became of {a.id} is already recorded")
     else:
         if not (a.seat and a.tool):
             fail("name the gate entry with --id, or the call with --seat, --tool and --args")
@@ -568,6 +568,10 @@ def cmd_done(a):
         fail("a seat speaks for itself only, and this names another seat's action")
     if a.by:
         person(d, a.by, "report what became of an action")
+    outcome = RECORDED_AS[a.outcome]
+    given = reference(d, rec, g["id"], a.system, a.run)
+    earlier = [e for e in rec if e["type"] == "carried_out" and e.get("ref") == g["id"]]
+    given |= follows(earlier, outcome, given, g["id"])
     off = outside(d, g.get("category"), a.by, g.get("seat"))
     e = append(
         d,
@@ -575,13 +579,15 @@ def cmd_done(a):
         ref=g["id"],
         seat=g.get("seat"),
         category=g.get("category"),
-        outcome=a.outcome,
+        outcome=outcome,
         by=a.by,
         origin=HOOKED if a.tool else None,
+        reported_by=reporter(a.by, a.tool),
         note=clean(a.note, 300) if a.note else None,
+        **given,
         **({"outside_carries_out": True} if off else {}),
     )
-    print(f"{e['id']}: {g['id']} {'was carried out' if a.outcome == 'ok' else 'failed'}")
+    print(f"{e['id']}: {g['id']} {'was carried out' if outcome == 'ok' else SAID[outcome]}")
     if off:
         print(
             f"Notice: the decision rights name others to carry out '{g.get('category')}', and this was "
@@ -605,9 +611,13 @@ def register(cmd):
         help="for a pre-tool hook: the tool being called, which the catalogue's action must name. "
         "--args is then the tool's input",
     )
-    p = cmd("done", cmd_done, "record that an allowed action was carried out, or that the attempt failed")
+    p = cmd("done", cmd_done, "record what became of an allowed action, and who says so")
     p.add_argument("--id", help="the gate entry that allowed the action")
-    p.add_argument("--outcome", required=True, choices=("ok", "failed"))
+    p.add_argument(
+        "--outcome", required=True, choices=tuple(RECORDED_AS), help="ok and succeeded are one outcome"
+    )
+    p.add_argument("--system", help="the outside system that ran it: the id of a system in the register")
+    p.add_argument("--run", help="with --system: the identifier that system gave the run, exactly as given")
     p.add_argument("--note")
     p.add_argument("--by", help="the listed person reporting it, where a person does")
     p.add_argument("--seat", help="with --tool and --args, in place of --id: the seat that made the call")

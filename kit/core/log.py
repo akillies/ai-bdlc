@@ -9,6 +9,7 @@ from .base import DEMOTIONS, SCORE, fail, load, person, seat_path
 from .evidence import COMPARABLE, PRODUCED
 from .learning import propose
 from .levels import demote
+from .outcomes import can_be_reversed
 from .record import append, by_the_seat, pending, read_record
 
 BY_A_PERSON = ("review", "outcome", "reversal", "measure", "shadow", "incident", "handoff")
@@ -102,7 +103,9 @@ def cmd_log(a):
     elif a.what == "handoff":
         e = handoff(d, a)
     else:  # reversal, note
-        e = append(d, a.what, **f)
+        if a.on:
+            can_be_reversed(read_record(d), a.on, a.seat, a.category)
+        e = append(d, a.what, on=a.on, **f)
     print(e["id"])
 
 
@@ -224,8 +227,8 @@ def check_figures(d, a):
             )
         if not 0 <= a.agreement <= 1 or a.n < 1:
             fail("agreement is a share between 0 and 1, and n is the number of items compared")
-    if a.on and a.what not in ("review", "shadow"):
-        fail("--on goes with `log review` and `log shadow`")
+    if a.on and a.what not in ("review", "shadow", "reversal"):
+        fail("--on goes with `log review`, `log shadow` and `log reversal`")
 
 
 def handoff(d, a):
@@ -295,7 +298,8 @@ def register(cmd):
     p.add_argument(
         "--on",
         help="for review and shadow: the id of the request, ask or run the seat made that this is about. "
-        "Without it the entry is stated, and does not count toward promotion",
+        "Without it the entry is stated, and does not count toward promotion. For reversal: the allowed action "
+        "that was undone, which then counts once",
     )
     p.add_argument(
         "--result",
