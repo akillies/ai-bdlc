@@ -6,6 +6,7 @@ is unlisted, and an approval for one action releases no call that selects anothe
 Run: python3 -m unittest discover kit/tests
 """
 
+import hashlib
 import json
 import os
 import subprocess
@@ -23,6 +24,10 @@ REFUND, ADDRESS = ACTION, "update-address"
 PAY = {"operation_type": "issue_refund", "invoice": "A1", "amount": 40}
 MOVE = {"operation_type": "update_address", "client": "C7"}
 POLICY = os.path.join(KIT, "adapters", "policy", "bdlc_policy.py")
+
+
+def digest(args):
+    return hashlib.sha256(json.dumps(args, sort_keys=True).encode()).hexdigest()
 
 
 class Selected(Bound):
@@ -295,3 +300,56 @@ class Selected(Bound):
 for _name in [n for n in dir(Bound) if n.startswith("test_")]:
     setattr(Selected, _name, None)  # these run in test_binding
 del Bound
+
+
+class Direct(Selected):
+    """A request put to `gate` directly is held to the selectors as `act` and the hook hold a call to them."""
+
+    def direct(self, args, action, **more):
+        text = args if isinstance(args, str) else json.dumps(args, sort_keys=True)
+        self.tick()
+        return self.gate(action=action, summary="direct", detail=text, action_hash=digest(args), **more)[1]
+
+    def test_every_route_answers_alike_for_an_action_and_arguments_that_do_not_go_together(self):
+        """No route takes the name of one action with the arguments of another: `gate` refuses exactly the
+        pairs that `act` refuses."""
+        self.two(address={"operation_type": ["update_address", "caf\u00e9", 1]})
+        self.policy(max_pending_per_seat=50)
+        same = {"operation_type": "issue_refund", "Operation-Type": "update_address"}
+        others = [PAY, MOVE, {}, same] + [
+            {"operation_type": v} for v in ("caf\u00e9", "cafe\u0301", 1, 1.0, None)
+        ]
+        for args in others:
+            for action in (REFUND, ADDRESS):
+                asked, put = self.ask(args, action), self.direct(args, action)
+                self.assertEqual(
+                    asked["decision"] == "deny", put["decision"] == "deny", (args, action, asked, put)
+                )
+
+    def test_a_crossed_request_is_refused_and_is_released_by_no_approval(self):
+        self.two()
+        got = self.direct(PAY, ADDRESS)
+        self.assertEqual(got["decision"], "deny")
+        self.assertIn(f"select the action '{REFUND}'", got["reasons"][0])
+        self.assertEqual(self.waiting(), [])
+        # Text that cannot be read as arguments is refused too, however it fails to be.
+        for text in (
+            "a refund of 40",
+            '{"operation_type": "update_address", "operation_type": "issue_refund"}',
+        ):
+            self.assertIn("cannot be read as its arguments", self.direct(text, ADDRESS)["reasons"][0])
+        # With no arguments there is nothing to check, and the entry shows that there were none.
+        self.assertEqual(
+            self.gate(action=ADDRESS, stakes=2, reach="internal", summary="no arguments")[1]["decision"],
+            "needs_approval",
+        )
+        self.assertNotIn("detail", self.record()[-1]["request"])
+
+    def policy(self, **figures):
+        with open(os.path.join(self.d, "policy.json"), "w") as f:
+            json.dump(figures, f)
+        self.edit("roles/role-map.json", lambda r: r["people"][0].update(approval_cap=50))
+
+
+for _name in [x for x in dir(Selected) if x.startswith("test_")]:
+    setattr(Direct, _name, None)

@@ -5,7 +5,7 @@ import json
 import os
 import sys
 
-from .base import DEMOTIONS, SCORE, fail, load, person, seat_path
+from .base import DEMOTIONS, SCORE, fail, load, person, seat_path, speaker
 from .evidence import COMPARABLE, PRODUCED
 from .learning import propose
 from .levels import demote
@@ -28,12 +28,7 @@ def cmd_log(a):
         return print(log_effort(d, a)["id"])
     if a.what == "second-opinion":
         return print(log_second_opinion(d, a)["id"])
-    if a.what in BY_A_PERSON:  # evidence about a seat is entered by a person, never by the seat
-        person(d, a.by, f"record a {a.what}")
-    elif a.what == "run" and not own_report(a):
-        # A run is the seat's own report, made under its actor. Anyone else who records one is a listed
-        # person, and the entry says who.
-        person(d, a.by, "record a run for a seat. A seat reports its own runs under BDLC_ACTOR=seat:ID")
+    check_voice(d, a)
     check_subject(d, a)
     check_figures(d, a)
     f = {"seat": a.seat, "category": a.category, "by": a.by, "note": a.note}
@@ -107,6 +102,18 @@ def cmd_log(a):
             can_be_reversed(read_record(d), a.on, a.seat, a.category)
         e = append(d, a.what, on=a.on, **f)
     print(e["id"])
+
+
+def check_voice(d, a):
+    """Who the entry is from: a listed person, or for a run or a note the seat this runs as."""
+    if a.what in BY_A_PERSON:  # evidence about a seat is entered by a person, never by the seat
+        person(d, a.by, f"record a {a.what}")
+    elif a.what == "run" and not own_report(a):
+        # A run is the seat's own report, made under its actor. Anyone else who records one is a listed
+        # person, and the entry says who.
+        person(d, a.by, "record a run for a seat. A seat reports its own runs under BDLC_ACTOR=seat:ID")
+    elif a.by or a.what == "note" and os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+        a.by = speaker(d, a.by, f"record a {a.what}")  # a seat's own run or note is never in a person's name
 
 
 def own_report(a):

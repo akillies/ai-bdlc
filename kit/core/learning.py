@@ -7,7 +7,7 @@ import json
 import os
 import re
 
-from .base import clean, fail, load, now, person, policy, save, seat_path, seat_text, seats, today
+from .base import clean, fail, load, now, person, policy, save, seat_path, seat_text, seats, speaker, today
 from .record import append, file_hash, read_record
 from .verbatim import checked_quotes, say_quotes
 
@@ -259,17 +259,17 @@ def cmd_lessons(a):
     if a.action == "propose":
         if not a.text:
             fail("--text is required")
+        by = speaker(d, a.by, "propose a lesson")
+        speaking = by[5:] if by.startswith("seat:") else None  # the seat this runs as, whatever --by said
+        a.seat = a.seat or speaking
         if (
             a.seat
             and sum(1 for e in lessons(rec) if not e["decided"] and e.get("seat") == a.seat)
             >= policy(d)["max_open_lessons_per_seat"]
         ):
             fail("this seat already has many lessons waiting for a person. Wait until some are decided")
-        by_seat = [
-            x[5:] for x in (os.environ.get("BDLC_ACTOR", ""), str(a.by or "")) if x.startswith("seat:")
-        ]
-        proof = checked_quotes(d, a.quote, a.source, by_seat[0] if by_seat else None, a.said_by, a.at)
-        e, note = propose(d, rec, a.text, a.by, seat=a.seat, category=a.category, quoted=proof)
+        proof = checked_quotes(d, a.quote, a.source, speaking, a.said_by, a.at)
+        e, note = propose(d, rec, a.text, by, seat=a.seat, category=a.category, quoted=proof)
         print(e["id"])
         say_quotes(d, e, "")
         if note:

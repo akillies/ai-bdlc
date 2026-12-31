@@ -4,7 +4,7 @@ decided by a person (spec §5)."""
 
 import os
 
-from .base import KIT, clean, fail, load, now, people, person, save, seats
+from .base import KIT, clean, fail, load, now, people, person, save, seats, speaker
 from .record import append, append_many
 from .schemas import check
 
@@ -31,7 +31,10 @@ def too_long(k):
 
 
 def proposer(d, by):
-    """Who may propose a kind: a listed person, or a seat of this business. Anyone else is refused."""
+    """Who may propose a kind: a listed person, or a seat of this business. Anyone else is refused.
+    A process that runs as a seat proposes as that seat and as nobody else."""
+    if os.environ.get("BDLC_ACTOR", "").startswith("seat:"):
+        return speaker(d, by, "propose a kind")[5:]
     names = sorted(people(d))
     ids = sorted(s["id"] for s in seats(d))
     if not by or by not in names + ids:
@@ -39,6 +42,7 @@ def proposer(d, by):
             "only a listed person or a seat of this business may propose a kind. Give --by with one of: "
             + ", ".join(names + ids)
         )
+    return person(d, by, "propose a kind") if by in names else by
 
 
 def proposed(given, by):
@@ -75,7 +79,7 @@ def kinds_from(path):
 
 def propose_kinds(d, path, onto, given, by):
     """Add each kind as proposed. A kind that exists is left as it is and reported."""
-    proposer(d, by)
+    by = proposer(d, by)
     have = {k["kind"] for k in onto["kinds"]}
     new, skipped = [], []
     for i, g in enumerate(given, 1):

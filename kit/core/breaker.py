@@ -15,9 +15,10 @@ made wholly of reports the seat made of itself, so a seat cannot report its own 
 the hook reports and keep them from adding up. A report that an action was cancelled, was reversed or is
 not known neither adds to a run nor ends one.
 
-Where a listed person corrects a report of the seat or the hook, the person's is read and the other is not. A
-success corrected to a failure adds to the run when the person records it, since that is when it is known. A
-failure corrected to a success is a success at the place of the report it corrects, so it takes away that
+Where a listed person corrects a report of the seat or the hook, the person's is read and the other is not, and
+where the seat reported a call before the hook did, the hook's is read and the seat's is not. A success corrected
+to a failure adds to the run when that is recorded, since that is when it is known. A failure corrected to a
+success is a success at the place of the first report it corrects, so it takes away that
 failure and leaves the ones after it. The hook's standing rests on the hook map: a seat that may run
 the kit's own `done --tool` through a rule could report as the hook does."""
 
@@ -62,9 +63,11 @@ def scan(rec, seat_id, category):
         if e["type"] == "acknowledged":
             acks.setdefault(e.get("ref"), e["id"])
         elif e["type"] == "carried_out" and e.get("seat") == seat_id and e.get("category") == category:
-            if e["id"] in replaced:  # a person's report stands in its place
+            if e["id"] in replaced:  # a report of higher standing is read in its place
                 if e["id"] in acks:
                     return run, acks[e["id"]]
+                if e.get("supersedes"):
+                    continue  # the first report of the action is the place, and this is a later one
                 if (replaced[e["id"]] or {}).get("outcome") == "ok":
                     return run, None
                 continue

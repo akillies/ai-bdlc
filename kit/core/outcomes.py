@@ -120,12 +120,26 @@ def by_a_person(e):
     return voice(e) == "person" and isinstance(e.get("by"), str) and not by_the_seat(e)
 
 
+def by_the_hook(e):
+    """Whether the tool hook made this report, which says what the call itself returned."""
+    return voice(e) == "hook" and e.get("origin") == "hook"
+
+
+def displaced(e, earlier, unsigned):
+    """The earlier reports of the same action that this one takes the place of, or None where it may not. The
+    hook's stands over the seat's, and a listed person's, signed where the record requires it, over both."""
+    if finding_fault(e):  # which asks that a person or the hook made it
+        return None
+    if by_a_person(e):
+        return None if e["id"] in unsigned else [x for x in earlier if not by_a_person(x)]
+    return None if any(by_a_person(x) or by_the_hook(x) for x in earlier) else earlier
+
+
 def corrected_reports(rec):
-    """The reports a person's later report took the place of, as {id: that person's entry}. Only a listed
-    person's report does this, signed where the record requires signed acts, and only to what the seat or its
-    hook said of the same action. An entry that claims to and may not is in the map with None, so no reader
-    takes it for a report. Every reader of what became of
-    an action asks this, and both entries stay in the record."""
+    """The reports a later one took the place of, as {id: the entry that stands}. A listed person's report does
+    this to what the seat or its hook said of the same action, and the hook's to what the seat said. An entry
+    that claims to and may not is in the map with None, so no reader takes it for a report. Every reader of
+    what became of an action asks this, and all the entries stay in the record."""
     said = {e["id"]: e for e in rec if e.get("supersedes") and e["type"] == "carried_out"}
     if not said:
         return {}
@@ -136,24 +150,23 @@ def corrected_reports(rec):
             continue
         earlier = before.setdefault(e.get("ref"), [])
         if e["id"] in said:
-            holds = e["id"] not in unsigned and not finding_fault(e)  # which asks that a person made it
-            if holds:
-                out.update({x["id"]: e for x in earlier if not by_a_person(x)})
-            else:
-                out[e["id"]] = None
+            gone = displaced(e, earlier, unsigned)
+            out.update({e["id"]: None} if gone is None else {x["id"]: e for x in gone})
         earlier.append(e)
     return out
 
 
-def follows(earlier, outcome, given, gate_id, is_person=False):
+def follows(earlier, outcome, given, gate_id, who="seat"):
     """What this report does to the earlier ones, as the field to record, or none for a first report. There is
     one report for each allowed action, and a later entry may add three things: that an action reported as done
     was since reversed, the outside reference an earlier report left out, and what became of one reported as
     not known. A listed person may also correct what the seat or its hook reported, and theirs then stands.
-    Once a person has said what became of an action, the seat and the hook may add only a missing reference."""
+    The hook reports what the call returned, so its first report is never refused because the seat spoke
+    before it: it takes the place of the seat's, unless it does not know. Once a person has said what became
+    of an action, the seat and the hook may add only a missing reference. `who` is one of VOICES."""
     if not earlier:
         return {}
-    last = earlier[-1]
+    last, is_person = earlier[-1], who == "person"
     held = [(e["outside_system"], e["outside_run"]) for e in earlier if e.get("outside_run")]
     has_reference = bool(held)
     settled = any(by_a_person(e) for e in earlier)
@@ -162,6 +175,8 @@ def follows(earlier, outcome, given, gate_id, is_person=False):
             f"a person has already said what became of {gate_id}, and a report by the seat or its tool hook does not "
             "change that. Tell a listed person, who can record it with `done --by NAME`"
         )
+    if who == "hook" and not any(by_the_hook(e) for e in earlier):
+        return {} if outcome == "unknown" else {"supersedes": last["id"]}
     if not (given and has_reference):
         if outcome == "reversed" and last.get("outcome") in ("ok", "unknown"):
             return {"adds_to": last["id"]}
@@ -210,8 +225,11 @@ def finding_fault(e):
             return "it holds half an outside reference"
         if not all(_text(e.get(k)) for k in ("outside_system", "outside_run", "adds_to", "supersedes")):
             return "its outside reference, or the report it names, is not text"
-        if e.get("supersedes") and not by_a_person(e):
-            return "it takes the place of an earlier report, which only a listed person's report may do"
+        if e.get("supersedes") and not by_a_person(e) and not by_the_hook(e):
+            return (
+                "it takes the place of an earlier report, which only a listed person's report may do, or the tool "
+                "hook's where the seat spoke first"
+            )
     elif t == "outside_finding":
         if e.get("status") not in FINDINGS or not isinstance(e.get("ref"), str):
             return "it does not name an allowed action and a finding"
@@ -295,10 +313,15 @@ def outcome_summary(rec, start, seat_id, category):
             continue
         if e["id"] in replaced:
             r = replaced[e["id"]]
-            if r and e["id"] in reports:
+            if r and e["id"] in reports and (by_a_person(r) or r["outcome"] != e["outcome"]):
+                who = (
+                    f"{clean(r['by'], 80)} corrected that"
+                    if by_a_person(r)
+                    else "the tool hook's report stands"
+                )
                 corrected.append(
                     f"{clean(e['ref'], 20)}: {VOICES[voice(e)]} said it {SAID[e['outcome']]} ({e['id']}), and "
-                    f"{clean(r['by'], 80)} corrected that: it {SAID[r['outcome']]} ({r['id']})"
+                    f"{who}: it {SAID[r['outcome']]} ({r['id']})"
                 )
         elif e["id"] in reports:
             said[(e.get("ref"), voice(e))] = last[e.get("ref")] = e["outcome"]
@@ -330,7 +353,9 @@ def outcome_lines(s):
             told = ", ".join(f"{n} {'succeeded' if o == 'ok' else o}" for o, n in got.items())
             out.append(f"Allowed actions, as {VOICES[who]} says: {told}.")
     if s["superseded_count"]:
-        out.append(f"Reports superseded by a person's, and counted nowhere above: {s['superseded_count']}.")
+        out.append(
+            f"Reports superseded by a person's or the tool hook's, and counted nowhere above: {s['superseded_count']}."
+        )
         out += ["  " + x + "." for x in s["superseded"][-10:]]
     if s["outside_log"]:
         told = ", ".join(f"{n} {FINDINGS[k]}" for k, n in s["outside_log"].items())

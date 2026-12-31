@@ -2,7 +2,6 @@
 """The gate: whether a proposed action may proceed, and the commands a seat uses to ask (spec §8)."""
 
 import datetime as dt
-import hashlib
 import json
 import os
 import re
@@ -30,6 +29,7 @@ from .learning import propose
 from .ramp import ramp_judged
 from .record import (
     append,
+    edited_hash,
     pending,
     read_record,
     recorded_levels,
@@ -43,6 +43,7 @@ from .rights import agreement, decider_for, row_for
 from .routes import taken
 from .screen import carries_a_secret, names_someone
 from .seal import TOKEN
+from .selectors import wrong_action
 from .signing import unsigned_grant
 from .switches import restricts, seat_is_stopped
 from .zones import (
@@ -92,6 +93,9 @@ def decide(d, req, as_if_stopped=(), hooked=False, as_if_level=None):
     refusal, admitted = admit(d, req, as_if_stopped, as_if_level)
     if refusal:
         return refusal[0], refusal[1] + notes, refusal[2]
+    wrong = wrong_action(d, req)
+    if wrong:
+        return "deny", [wrong] + notes, None
     admitted, ramped = ramp_judged(d, req, admitted, as_if_level is not None)  # the level the draw gives
     decision, reasons, flag = judge_request(d, req, admitted, hooked, req)
     return decision, reasons + ramped + notes, flag
@@ -439,14 +443,6 @@ def released(d, rec, pol, seat, req, hooked=False):
 # How a gate entry says that a pre-tool hook put the request, as the tool call itself. The field is one
 # the record never erases, so an approval cannot be made to release a second call by erasing text.
 HOOKED = "hook"
-
-
-def edited_hash(action_hash, salt):
-    """The digest a review keeps of the content a person edited an action to. It is salted, so the
-    record cannot be used to check guesses at content that has since been erased."""
-    if not salt:
-        return action_hash  # a review written before the digest was salted
-    return hashlib.sha256(f"{salt}{action_hash}".encode()).hexdigest()
 
 
 def queued(d, rec, pol, seat, req, decision):

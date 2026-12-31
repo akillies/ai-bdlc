@@ -16,7 +16,7 @@ from urllib.parse import unquote
 
 from .base import clean, fail, home, load, once_each, person, policy, seat_path
 from .gate import HOOKED, cmd_gate, released
-from .outcomes import RECORDED_AS, SAID, follows, reference, reporter
+from .outcomes import RECORDED_AS, SAID, follows, reference, reporter, voice
 from .record import append, pending, read_record, same_request
 from .rightsparts import outside
 from .routes import ACT, HOOK
@@ -530,7 +530,8 @@ def cmd_done(a):
     makes it, and the record says who that was."""
     d = a.dir
     rec = read_record(d)
-    reported = {e.get("ref") for e in rec if e["type"] == "carried_out"}
+    # What the seat said of a call before the hook did leaves the hook's own report still to come.
+    reported = {e.get("ref") for e in rec if e["type"] == "carried_out" and voice(e) != "seat"}
     if a.id:
         if a.tool or a.args:
             fail("name the gate entry with --id, or the call with --seat, --tool and --args. One of the two")
@@ -573,7 +574,7 @@ def cmd_done(a):
     outcome = RECORDED_AS[a.outcome]
     given = reference(d, rec, g["id"], a.system, a.run)
     earlier = [e for e in rec if e["type"] == "carried_out" and e.get("ref") == g["id"]]
-    given |= follows(earlier, outcome, given, g["id"], bool(a.by))
+    given |= follows(earlier, outcome, given, g["id"], reporter(a.by, a.tool))
     off = outside(d, g.get("category"), a.by, g.get("seat"))
     e = append(
         d,

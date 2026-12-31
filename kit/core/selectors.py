@@ -6,10 +6,11 @@ values that make a call this action. Every reader that maps a tool call to an ac
 so the gate, the hook and the views over them read a selector one way."""
 
 import json
+import os
 import unicodedata
 
-from .base import clean
-from .zones import nonprinting
+from .base import clean, load, read_json
+from .zones import SAFE_SEAT, listed_action, nonprinting
 
 
 def values_of(wanted):
@@ -100,6 +101,47 @@ def call_action(actions, tool, args):
             False,
         )
     return hit[0], None, False
+
+
+def as_shown(actions):
+    """The catalogue with its selectors spelled as a request's `detail` spells arguments, which `act` writes in
+    the composed Unicode form a person reads."""
+    spelled = lambda v: unicodedata.normalize("NFC", v) if isinstance(v, str) else v  # noqa: E731
+    return [
+        dict(x, select={spelled(p): [spelled(v) for v in values_of(w)] for p, w in x["select"].items()})
+        if x.get("select")
+        else x
+        for x in actions
+    ]
+
+
+def wrong_action(d, req):
+    """Why a request names an action of the catalogue that its own arguments do not select, or None. It holds
+    whichever way the request came, so no route takes an action's name with another's arguments. A request
+    that holds no arguments (`detail`) cannot be checked, and one whose `detail` cannot be read is refused."""
+    if not SAFE_SEAT.fullmatch(req["seat"]) or req.get("detail") is None:
+        return None
+    entry = listed_action(d, req["seat"], req.get("action"))
+    if not entry or not entry.get("select"):
+        return None
+    try:
+        args = read_json(req["detail"])
+    except (TypeError, ValueError):
+        return (
+            f"the action '{clean(entry['name'], 120)}' is told from others by its arguments, and this request's "
+            "`detail` cannot be read as its arguments. Give them as one JSON object"
+        )
+    actions = load(os.path.join(d, "actions", req["seat"] + ".json"))["actions"]
+    for listed in (as_shown(actions), actions):
+        got, why, _ = call_action(listed, entry.get("tool"), args)
+        if got and got["name"] == entry["name"]:
+            return None
+    if got:
+        why = (
+            f"these arguments select the action '{clean(got['name'], 120)}' in this seat's catalogue, and the "
+            f"request names '{clean(entry['name'], 120)}'. Ask for the action they select"
+        )
+    return why
 
 
 def read_for(mine, args):

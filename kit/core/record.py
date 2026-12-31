@@ -458,6 +458,14 @@ def request_hash(req, salt=""):
     return hashlib.sha256((salt + json.dumps(req, sort_keys=True)).encode()).hexdigest()
 
 
+def edited_hash(action_hash, salt):
+    """The digest a review keeps of the content a person edited an action to. It is salted, so the
+    record cannot be used to check guesses at content that has since been erased."""
+    if not salt:
+        return action_hash  # a review written before the digest was salted
+    return hashlib.sha256(f"{salt}{action_hash}".encode()).hexdigest()
+
+
 def same_request(e, req):
     """True when this gate entry is for exactly this request."""
     salt = e.get("request_salt", "")

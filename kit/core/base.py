@@ -431,6 +431,21 @@ def person(d, name, what):
     return name
 
 
+def speaker(d, by, what):
+    """Who an entry is from that a seat may make as well as a person. A process that runs as a seat speaks as
+    that seat and is refused any other name; its entry reads `seat:<id>`. Any other process gives a listed
+    person, checked as for every other act of a person."""
+    actor = os.environ.get("BDLC_ACTOR", "")
+    if not actor.startswith("seat:"):
+        return person(d, by, what)
+    if by and by not in (actor, actor[5:]):
+        fail(
+            f"this runs as {clean(actor, 80)}, and --by names '{clean(by, 80)}'. A seat speaks for itself only. "
+            "Leave --by out, or let the person named do this themselves"
+        )
+    return actor
+
+
 def signed_by(d, name, what):
     """Where the folder requires signed acts, go on only with a signature made now by a key registered
     for this person. Where it does not, nothing is asked and nothing changes."""

@@ -325,7 +325,12 @@ class Quoted(Base):
         self.assertNotIn("matches", p.stderr)
         # Naming a person, or leaving the seat out, does not widen what a seat's process may read.
         args = ("lessons", self.d, "propose", "--text", "x", "--quote", SAID, "--source", "docs/call.txt")
-        self.assertIn("may quote only from", self.run_tool(*args, "--by", OWNER, actor=SEAT, ok=1).stderr)
+        self.assertIn("may quote only from", self.run_tool(*args, actor=SEAT, ok=1).stderr)
+        p = self.run_tool(*args[:-3], "wrong words", *args[-2:], "--by", OWNER, actor=SEAT, ok=1)
+        self.assertIn(
+            "speaks for itself only", p.stderr
+        )  # before the file is read, so nothing is learned of it
+        self.assertNotIn("matches", p.stderr)
         self.write("workspace/other-seat/call.txt", SAID)
         self.propose(actor=SEAT, source="workspace/other-seat/call.txt", ok=1)
         self.edit(f"seats/{SEAT}.json", lambda s: s.update(may_read=["docs/"]))
