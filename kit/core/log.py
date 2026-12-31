@@ -9,7 +9,7 @@ from .base import DEMOTIONS, SCORE, fail, load, person, seat_path
 from .evidence import COMPARABLE, PRODUCED
 from .learning import propose
 from .levels import demote
-from .outcomes import can_be_reversed
+from .outcomes import can_be_reversed, can_have_incident
 from .record import append, by_the_seat, pending, read_record
 
 BY_A_PERSON = ("review", "outcome", "reversal", "measure", "shadow", "incident", "handoff")
@@ -97,7 +97,7 @@ def cmd_log(a):
                 file=sys.stderr,
             )
     elif a.what == "incident":
-        e = append(d, "incident", kind=a.kind, **f)
+        e = append(d, "incident", kind=a.kind, on=a.on, **f)
         if a.kind in DEMOTIONS:
             demote(d, a.seat, a.category, a.kind, ref=e["id"])
     elif a.what == "handoff":
@@ -154,6 +154,8 @@ def check_subject(d, a):
         return
     if not a.seat or not os.path.exists(seat_path(d, a.seat)):
         fail("--seat must name an existing seat")
+    if a.what == "incident" and a.on:
+        can_have_incident(read_record(d), a.on, a.seat, a.category)
     if a.what == "run" and not a.category or a.what == "incident" and a.category is None:
         return
     if a.category not in load(seat_path(d, a.seat))["categories"]:
@@ -227,8 +229,8 @@ def check_figures(d, a):
             )
         if not 0 <= a.agreement <= 1 or a.n < 1:
             fail("agreement is a share between 0 and 1, and n is the number of items compared")
-    if a.on and a.what not in ("review", "shadow", "reversal"):
-        fail("--on goes with `log review`, `log shadow` and `log reversal`")
+    if a.on and a.what not in ("review", "shadow", "reversal", "incident"):
+        fail("--on goes with `log review`, `log shadow`, `log reversal` and `log incident`")
 
 
 def handoff(d, a):
@@ -299,7 +301,7 @@ def register(cmd):
         "--on",
         help="for review and shadow: the id of the request, ask or run the seat made that this is about. "
         "Without it the entry is stated, and does not count toward promotion. For reversal: the allowed action "
-        "that was undone, which then counts once",
+        "that was undone, which then counts once. For incident: the request, or the report of what became of it",
     )
     p.add_argument(
         "--result",

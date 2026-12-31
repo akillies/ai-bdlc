@@ -524,8 +524,8 @@ def as_first_asked(d, req, hooked):
 def cmd_done(a):
     """What became of an action the gate allowed: it succeeded, failed, was cancelled before it ran, ran
     and was reversed, or is not known. One report for each gate entry, and what `follows` lets a later one
-    add. The gate cannot see the tool run, so this is a report by whoever makes it, and the record says
-    who that was."""
+    add or, from a listed person, correct. The gate cannot see the tool run, so this is a report by whoever
+    makes it, and the record says who that was."""
     d = a.dir
     rec = read_record(d)
     reported = {e.get("ref") for e in rec if e["type"] == "carried_out"}
@@ -571,7 +571,7 @@ def cmd_done(a):
     outcome = RECORDED_AS[a.outcome]
     given = reference(d, rec, g["id"], a.system, a.run)
     earlier = [e for e in rec if e["type"] == "carried_out" and e.get("ref") == g["id"]]
-    given |= follows(earlier, outcome, given, g["id"])
+    given |= follows(earlier, outcome, given, g["id"], bool(a.by))
     off = outside(d, g.get("category"), a.by, g.get("seat"))
     e = append(
         d,
@@ -588,6 +588,10 @@ def cmd_done(a):
         **({"outside_carries_out": True} if off else {}),
     )
     print(f"{e['id']}: {g['id']} {'was carried out' if outcome == 'ok' else SAID[outcome]}")
+    if given.get("supersedes"):
+        print(
+            f"This takes the place of {given['supersedes']}. Both stay in the record, and this one is read."
+        )
     if off:
         print(
             f"Notice: the decision rights name others to carry out '{g.get('category')}', and this was "

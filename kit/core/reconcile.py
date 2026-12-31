@@ -30,6 +30,7 @@ from .outcomes import (
     FINDINGS,
     HEX,
     RECORDED_AS,
+    corrected_reports,
     declared_system,
     from_logs,
     passed_no_gate,
@@ -147,10 +148,14 @@ class Actions:
         self.d, self.system = d, system
         self.gates = {e["id"]: e for e in rec if e["type"] == "gate" and e.get("decision") == "allow"}
         self.report, self.reference, self.elsewhere, self.erased = {}, {}, set(), 0
+        replaced = corrected_reports(rec)
         for e in rec:
             if e["type"] != "carried_out" or e.get("ref") not in self.gates:
                 continue
-            self.report[e["ref"]] = e
+            if e["id"] not in replaced:
+                self.report[e["ref"]] = e
+            elif (replaced[e["id"]] or e).get("outside_run"):
+                continue  # a person has since given another reference for this action
             label, run = e.get("outside_system"), e.get("outside_run")
             if ERASED in (label, run):
                 self.erased += 1

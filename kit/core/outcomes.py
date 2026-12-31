@@ -12,7 +12,7 @@ import os
 import re
 
 from .base import clean, fail, load
-from .record import of
+from .record import by_the_seat, of
 from .screen import by_reference, has_contact
 from .seal import ERASED
 from .signing import signing_state
@@ -102,24 +102,66 @@ def reference(d, rec, gate_id, system, run):
             "the run identifier reads as an email address or a telephone number, which this folder keeps out of "
             "what a seat writes. Report the outcome without --system and --run, and say so to a person"
         )
+    replaced = corrected_reports(rec)
     for e in rec:
         same = (e.get("outside_system"), e.get("outside_run")) == (system, run)
         if same and e["type"] == "carried_out" and e.get("ref") != gate_id:
+            by = replaced.get(e["id"])
+            if by and by.get("outside_run"):  # a person has since said that action was another run
+                continue
             fail(
                 f"that run of {system} is already given for {e['ref']}. One run belongs to one allowed action"
             )
     return {"outside_system": system, "outside_run": run}
 
 
-def follows(earlier, outcome, given, gate_id):
-    """The earlier report this one adds to, as the field to record, or none for a first report. There is one
-    report for each allowed action, and a later entry may add three things: that an action reported as done was
-    since reversed, the outside reference an earlier report left out, and what became of one reported as not
-    known."""
+def by_a_person(e):
+    """Whether a listed person made this report themselves, and not the seat or its hook."""
+    return voice(e) == "person" and isinstance(e.get("by"), str) and not by_the_seat(e)
+
+
+def corrected_reports(rec):
+    """The reports a person's later report took the place of, as {id: that person's entry}. Only a listed
+    person's report does this, signed where the record requires signed acts, and only to what the seat or its
+    hook said of the same action. An entry that claims to and may not is in the map with None, so no reader
+    takes it for a report. Every reader of what became of
+    an action asks this, and both entries stay in the record."""
+    said = {e["id"]: e for e in rec if e.get("supersedes") and e["type"] == "carried_out"}
+    if not said:
+        return {}
+    unsigned = {i for i, _ in signing_state(rec, set(said))[3]}
+    out, before = {}, {}
+    for e in rec:
+        if e["type"] != "carried_out":
+            continue
+        earlier = before.setdefault(e.get("ref"), [])
+        if e["id"] in said:
+            holds = e["id"] not in unsigned and not finding_fault(e)  # which asks that a person made it
+            if holds:
+                out.update({x["id"]: e for x in earlier if not by_a_person(x)})
+            else:
+                out[e["id"]] = None
+        earlier.append(e)
+    return out
+
+
+def follows(earlier, outcome, given, gate_id, is_person=False):
+    """What this report does to the earlier ones, as the field to record, or none for a first report. There is
+    one report for each allowed action, and a later entry may add three things: that an action reported as done
+    was since reversed, the outside reference an earlier report left out, and what became of one reported as
+    not known. A listed person may also correct what the seat or its hook reported, and theirs then stands.
+    Once a person has said what became of an action, the seat and the hook may add only a missing reference."""
     if not earlier:
         return {}
     last = earlier[-1]
-    has_reference = any(e.get("outside_run") for e in earlier)
+    held = [(e["outside_system"], e["outside_run"]) for e in earlier if e.get("outside_run")]
+    has_reference = bool(held)
+    settled = any(by_a_person(e) for e in earlier)
+    if settled and not is_person and (outcome != last.get("outcome") or has_reference or not given):
+        fail(
+            f"a person has already said what became of {gate_id}, and a report by the seat or its tool hook does not "
+            "change that. Tell a listed person, who can record it with `done --by NAME`"
+        )
     if not (given and has_reference):
         if outcome == "reversed" and last.get("outcome") in ("ok", "unknown"):
             return {"adds_to": last["id"]}
@@ -127,9 +169,13 @@ def follows(earlier, outcome, given, gate_id):
             return {"adds_to": last["id"]}
         if last.get("outcome") == "unknown" and outcome != "unknown":
             return {}  # the first report that says what happened, so it is read as a first report is
+    other_run = given and has_reference and (given["outside_system"], given["outside_run"]) != held[-1]
+    if is_person and not settled and (outcome != last.get("outcome") or other_run):
+        return {"supersedes": last["id"]}
     fail(
         f"what became of {gate_id} is already recorded. A later report may say that a finished action was reversed, "
-        "or repeat the same outcome with the --system and --run an earlier one left out"
+        "or repeat the same outcome with the --system and --run an earlier one left out. A listed person may correct "
+        "what the seat or its tool hook reported, once, with another outcome and `--by NAME`"
     )
 
 
@@ -162,8 +208,10 @@ def finding_fault(e):
             return "it does not say in a known word who reported it"
         if (e.get("outside_system") is None) != (e.get("outside_run") is None):
             return "it holds half an outside reference"
-        if not all(_text(e.get(k)) for k in ("outside_system", "outside_run", "adds_to")):
-            return "its outside reference is not text"
+        if not all(_text(e.get(k)) for k in ("outside_system", "outside_run", "adds_to", "supersedes")):
+            return "its outside reference, or the report it names, is not text"
+        if e.get("supersedes") and not by_a_person(e):
+            return "it takes the place of an earlier report, which only a listed person's report may do"
     elif t == "outside_finding":
         if e.get("status") not in FINDINGS or not isinstance(e.get("ref"), str):
             return "it does not name an allowed action and a finding"
@@ -208,6 +256,18 @@ def from_logs(rec):
     return [e for e in got if e["id"] not in bad]
 
 
+def as_now(e, replaced):
+    """A finding with its report as it now stands: where a person has since corrected the report it was made
+    against, the log is compared with the correction."""
+    r = replaced.get(e.get("report"))
+    if r is None or e["status"] not in ("confirmed", "differs", "settled"):
+        return e
+    status = (
+        "settled" if r["outcome"] == "unknown" else "confirmed" if r["outcome"] == e["outcome"] else "differs"
+    )
+    return dict(e, report=r["id"], status=status)
+
+
 def described(e, reports):
     """One finding in words: what was reported and by whom, and what the outside log shows."""
     r = reports.get(e.get("report"))
@@ -228,15 +288,22 @@ def _reports(rec):
 def outcome_summary(rec, start, seat_id, category):
     """For `trust`: what became of the seat's allowed actions since its level began, each voice apart. It
     holds the ids of gate entries and no outside identifier, since a promotion keeps a copy of it."""
-    reports, read = _reports(rec), {e["id"] for e in from_logs(rec)}
-    last, said, logs = {}, {}, {}
+    reports, read, replaced = _reports(rec), {e["id"] for e in from_logs(rec)}, corrected_reports(rec)
+    last, said, logs, corrected = {}, {}, {}, []
     for e in rec[start + 1 :]:
         if (e.get("seat"), e.get("category")) != (seat_id, category):
             continue
-        if e["id"] in reports:
+        if e["id"] in replaced:
+            r = replaced[e["id"]]
+            if r and e["id"] in reports:
+                corrected.append(
+                    f"{clean(e['ref'], 20)}: {VOICES[voice(e)]} said it {SAID[e['outcome']]} ({e['id']}), and "
+                    f"{clean(r['by'], 80)} corrected that: it {SAID[r['outcome']]} ({r['id']})"
+                )
+        elif e["id"] in reports:
             said[(e.get("ref"), voice(e))] = last[e.get("ref")] = e["outcome"]
         elif e["type"] == "outside_finding" and e["id"] in read:
-            logs[e["ref"]] = e
+            logs[e["ref"]] = as_now(e, replaced)
             if e.get("outcome") and e["status"] != "other_run":
                 last[e["ref"]] = e["outcome"]
     counted = {e.get("on") for e in of(rec, "reversal", seat_id, category)}
@@ -246,6 +313,8 @@ def outcome_summary(rec, start, seat_id, category):
             who: {o: n for o in SAID if (n := sum(1 for k, v in said.items() if k[1] == who and v == o))}
             for who in VOICES
         },
+        "superseded": corrected[-50:],
+        "superseded_count": len(corrected),
         "outside_log": {s: n for s in FINDINGS if (n := sum(1 for e in logs.values() if e["status"] == s))},
         "to_look_at": [described(e, reports) for e in look[:50]],
         "to_look_at_count": len(look),
@@ -260,6 +329,9 @@ def outcome_lines(s):
         if got:
             told = ", ".join(f"{n} {'succeeded' if o == 'ok' else o}" for o, n in got.items())
             out.append(f"Allowed actions, as {VOICES[who]} says: {told}.")
+    if s["superseded_count"]:
+        out.append(f"Reports superseded by a person's, and counted nowhere above: {s['superseded_count']}.")
+        out += ["  " + x + "." for x in s["superseded"][-10:]]
     if s["outside_log"]:
         told = ", ".join(f"{n} {FINDINGS[k]}" for k, n in s["outside_log"].items())
         out.append(f"Allowed actions, as an outside system's log says: {told}.")
@@ -280,9 +352,12 @@ def outcome_lines(s):
 WEEKLY = ("promotion", "demotion", "incident", "overrun", "reversal")
 
 
-def weekly_event(e):
+def weekly_event(e, replaced=()):
     """How an entry is named among a week's events, or None where it is not one. An action reported or
-    found reversed stands beside the reversals a person recorded."""
+    found reversed stands beside the reversals a person recorded, unless a person has since corrected that
+    report (`replaced`, from `corrected_reports`)."""
+    if e["id"] in replaced:
+        return None
     if e["type"] in WEEKLY:
         return e["type"]
     if finding_fault(e) or e.get("outcome") != "reversed" or e.get("status") == "other_run":
@@ -290,6 +365,16 @@ def weekly_event(e):
     return {"carried_out": "action reversed", "outside_finding": "action reversed, by an outside log"}.get(
         e["type"]
     )
+
+
+def can_have_incident(rec, on, seat_id, category):
+    """An incident a person ties, with `log incident --on`, to a request at the gate or a report of what
+    became of one."""
+    e = next((x for x in rec if x["id"] == on and x["type"] in ("gate", "carried_out")), None)
+    if not e:
+        fail(f"{on} is not a request at the gate or a report of what became of one. Give the id of either")
+    if e.get("seat") != seat_id or (category and e.get("category") != category):
+        fail(f"{on} is not about {seat_id}" + (f" in {category}" if category else ""))
 
 
 def can_be_reversed(rec, on, seat_id, category):
@@ -315,10 +400,10 @@ def logs_to_read(d, rec, seats, for_):
     cleared = {(e.get("ref"), e.get("by")) for e in rec if e["type"] == "acknowledged"}
     owners, decider = outside_systems(d), load(os.path.join(d, "roles", "role-map.json")).get("decider")
     answers = {s["id"]: s.get("accountable_person") for s in seats}
-    out, found = [], []
+    out, found, replaced = [], [], corrected_reports(rec)
     for e in read:
         if e["type"] == "outside_finding":
-            found.append(e)
+            found.append(as_now(e, replaced))
             continue
         theirs, found = found, []
         waiting = {n for n in for_ if (e["id"], n) not in cleared}

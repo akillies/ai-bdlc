@@ -239,7 +239,8 @@ class Bound(Base):
             (out["ref"], out["outcome"], out["seat"], out["origin"]), (allowed, "failed", SEAT, "hook")
         )
         self.assertEqual(self.hook(ARGS, mode=("--done", "ok")).returncode, 1)  # one report for one entry
-        self.run_tool("done", self.d, "--id", allowed, "--outcome", "ok", "--by", OWNER, ok=1)
+        said = self.record("carried_out")[-1]
+        self.run_tool("done", self.d, "--id", allowed, "--outcome", said["outcome"], "--by", OWNER, ok=1)
         self.assertEqual(self.hook(ARGS).returncode, 2)  # a failed attempt does not give the approval back
         self.run_tool("verify", self.d, ok=0)
 

@@ -73,6 +73,12 @@ NOT_SHOWN = (
 )
 
 
+HOOK_MAP = (
+    "A tool call was judged as if the hook map already followed the proposed catalogue. `harness` writes that map, "
+    "so run it again after the catalogue changes: until then the hook follows the old one."
+)
+
+
 class Refused(Exception):
     """`act` would have refused the request before the gate."""
 
@@ -403,7 +409,13 @@ def cmd_replay(a):
     rec = read_record(d)
     if a.seat and not os.path.exists(seat_path(d, a.seat)) and not any(e.get("seat") == a.seat for e in rec):
         fail("no such seat. Check the name against `roster`")
-    rows, unknown = replayed(d, rec, chosen(rec, a), changes)
+    wanted = chosen(rec, a)
+    rows, unknown = replayed(d, rec, wanted, changes)
+    # Only a tool call that came through the hook, for a seat whose catalogue is changed, rests on the map.
+    mapped = any(
+        rec[i].get("origin") == HOOKED and os.path.join("actions", f"{rec[i].get('seat')}.json") in changes
+        for i in wanted
+    )
     loose = sorted((r for r in rows if r["change"] == "loosens"), key=lambda r: not r["now_allowed"])
     tight = [r for r in rows if r["change"] == "tightens"]
     since = [
@@ -428,7 +440,7 @@ def cmd_replay(a):
         "tightened": tight,
         "differ_from_record_now": since,
         "not_replayable": unknown,
-        "limits": list(NOT_SHOWN),
+        "limits": [*NOT_SHOWN, *([HOOK_MAP] if mapped else [])],
     }
     print(json.dumps(out, indent=2) if a.json else "\n".join(told(out)))
 
@@ -497,7 +509,7 @@ def told(out):
             ids = [u["id"] for u in out["not_replayable"] if u["reason"] == why]
             more = f" and {len(ids) - 5} more" if len(ids) > 5 else ""
             lines.append(f"  {len(ids)}: {why} ({', '.join(ids[:5])}{more})")
-    return lines + ["", "Limits:"] + ["  " + x for x in NOT_SHOWN]
+    return lines + ["", "Limits:"] + ["  " + x for x in out["limits"]]
 
 
 def register(cmd):

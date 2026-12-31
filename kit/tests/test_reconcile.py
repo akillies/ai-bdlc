@@ -185,6 +185,159 @@ class Reports(Outside):
         self.assertIn("PAUSED", self.brief())
 
 
+class Corrected(Outside):
+    """A listed person's report takes the place of what the seat or its hook said, and nothing else does."""
+
+    def correct(self, item, outcome, *more, ok=0, who=OWNER):
+        return self.done(item, outcome, "--by", who, *more, ok=ok, actor=None)
+
+    def test_a_person_corrects_the_seats_report_and_every_view_reads_theirs(self):
+        a = self.allowed()
+        self.done(a, "ok")
+        self.assertIn("Both stay in the record", self.correct(a, "failed", "--note", "bounced").stdout)
+        first, second = self.record("carried_out")
+        self.assertEqual((second["supersedes"], second["reported_by"]), (first["id"], "person"))
+        text, t = self.trust()
+        self.assertEqual(t["outcomes"]["said"], {"seat": {}, "hook": {}, "person": {"failed": 1}})
+        self.assertEqual(t["outcomes"]["superseded_count"], 1)
+        self.assertIn(f"the seat said it succeeded ({first['id']}), and {OWNER} corrected that", text)
+        self.inproc("validate", self.d, ok=0)
+        self.inproc("verify", self.d, ok=0)
+
+    def test_nothing_but_a_person_supersedes_and_a_persons_report_stands(self):
+        a, b, c = (self.allowed(body=x) for x in "abc")
+        self.done(a, "ok")
+        self.assertIn("already recorded", self.done(a, "failed", ok=1).stderr)
+        self.assertIn("a seat may not", self.done(a, "failed", "--by", OWNER, ok=1).stderr)
+        self.correct(a, "ok", ok=1)  # the same thing again is no correction
+        self.correct(a, "failed")
+        self.correct(b, "unknown")
+        self.correct(c, "ok")
+        for item, outcome in (
+            (a, "ok"),
+            (a, "reversed"),
+            (b, "ok"),
+            (b, "reversed"),
+            (c, "reversed"),
+            (c, "failed"),
+        ):
+            self.assertIn("a person has already said", self.done(item, outcome, ok=1).stderr)
+        self.correct(a, "ok", ok=1, who=SECOND)
+        self.done(c, "ok", *self.ref("7"))  # a missing reference is still welcome
+        self.correct(b, "failed")  # and a person who did not know may say what they learned
+
+    def test_the_hooks_report_is_corrected_too(self):
+        args = dict(ARGS, body="h")
+        self.approve(self.act(args)["id"])
+        self.assertEqual(self.hook(args).returncode, 0)
+        self.assertEqual(self.hook(args, mode=("--done", "ok")).returncode, 0)
+        e = self.record("carried_out")[-1]
+        self.correct(e["ref"], "failed")
+        self.assertEqual(self.record("carried_out")[-1]["supersedes"], e["id"])
+
+    def test_corrected_successes_pause_the_seat_as_reported_failures_do(self):
+        items = [self.allowed(body=str(i)) for i in range(3)]
+        for x in items:
+            self.done(x, "ok")
+        for x in items[:2]:
+            self.correct(x, "failed")
+        self.assertNotIn("PAUSED", self.brief())
+        self.correct(items[2], "failed")
+        self.assertIn("PAUSED", self.brief())
+        last = self.record("carried_out")[-1]["id"]
+        self.inproc("ack", self.d, "--id", last, "--by", OWNER, ok=0)
+        self.assertNotIn("PAUSED", self.brief())
+
+    def test_a_failure_corrected_to_a_success_leaves_the_failures_after_it(self):
+        items = [self.allowed(body=str(i)) for i in range(4)]
+        for x in items:
+            self.done(x, "failed")
+        self.assertIn("PAUSED", self.brief())
+        self.correct(items[0], "ok")  # three stand after it
+        self.assertIn("PAUSED", self.brief())
+        self.correct(items[1], "cancelled")  # no failure and no success, so two are left
+        self.assertNotIn("PAUSED", self.brief())
+
+    def test_an_acknowledged_failure_corrected_later_brings_no_older_one_back(self):
+        items = [self.allowed(body=str(i)) for i in range(4)]
+        for x in items:
+            self.done(x, "failed")
+        self.inproc("ack", self.d, "--id", self.record("carried_out")[-1]["id"], "--by", OWNER, ok=0)
+        self.correct(items[3], "cancelled")
+        self.assertNotIn("PAUSED", self.brief())
+
+    def test_the_log_is_compared_with_the_correction(self):
+        a, b = self.allowed(), self.allowed(body="b")
+        self.done(a, "ok", *self.ref("1"))
+        self.done(b, "ok", *self.ref("2"))
+        log = [self.run_("1", "failed"), self.run_("2")]
+        self.reconcile(*log)
+        self.assertEqual(self.trust()[1]["outcomes"]["outside_log"], {"confirmed": 1, "differs": 1})
+        self.assertIn("OUTSIDE LOG", self.brief())
+        self.correct(a, "failed")  # it now agrees with the log, before the log is read again
+        got = self.trust()[1]["outcomes"]
+        self.assertEqual((got["outside_log"], got["to_look_at"]), ({"confirmed": 2}, []))
+        self.assertNotIn("OUTSIDE LOG", self.brief())
+        self.reconcile(*log)
+        self.assertEqual(self.record("outside_finding")[-1]["status"], "confirmed")
+        self.assertEqual(self.record("outside_finding")[-1]["report"], self.record("carried_out")[-1]["id"])
+
+    def test_a_person_corrects_the_reference_and_frees_the_wrong_one(self):
+        a, b = self.allowed(), self.allowed(body="b")
+        self.done(a, "ok", *self.ref("2"))
+        self.done(b, "ok", *self.ref("2"), ok=1)
+        self.correct(a, "ok", *self.ref("1"))
+        self.done(b, "ok", *self.ref("2"))
+        self.reconcile(self.run_("1"), self.run_("2"))
+        self.assertEqual(self.trust()[1]["outcomes"]["outside_log"], {"confirmed": 2})
+
+    def test_a_corrected_reversal_is_no_event_of_the_week(self):
+        from core.outcomes import corrected_reports, weekly_event
+
+        a = self.allowed()
+        self.done(a, "reversed")
+        self.correct(a, "ok")
+        rec = self.record()
+        e = self.record("carried_out")[0]
+        self.assertEqual(weekly_event(e), "action reversed")
+        self.assertIsNone(weekly_event(e, corrected_reports(rec)))
+
+    def test_a_correction_typed_in_under_the_seat_is_reported_and_not_read(self):
+        from core.record import append
+
+        a = self.allowed()
+        self.done(a, "failed")
+        old = self.record("carried_out")[-1]
+        append(self.d, "carried_out", ref=a, seat=SEAT, category=CAT, outcome="ok", supersedes=old["id"])
+        self.assertIn("only a listed person's report may do", self.inproc("validate", self.d, ok=1).stdout)
+        self.assertEqual(self.trust()[1]["outcomes"]["said"]["seat"], {"failed": 1})
+
+    def test_an_incident_names_the_request_or_the_report_it_is_about(self):
+        a = self.allowed()
+        self.done(a, "ok")
+        report = self.record("carried_out")[-1]["id"]
+        said = (
+            "log",
+            self.d,
+            "incident",
+            "--seat",
+            SEAT,
+            "--category",
+            CAT,
+            "--kind",
+            "false_report",
+            "--by",
+            OWNER,
+        )
+        for on in (a, report):
+            self.inproc(*said, "--on", on, ok=0)
+            self.assertEqual(self.record("incident")[-1]["on"], on)
+        n = len(self.record())
+        for on in ("r000001", "r999999"):
+            self.inproc(*said, "--on", on, ok=1)
+        self.assertEqual(len(self.record()), n)
+
+
 class Reconciling(Outside):
     def test_each_finding(self):
         same, differs, worse, missing, unsure = (self.allowed(body=str(i)) for i in range(5))

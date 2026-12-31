@@ -13,12 +13,18 @@ pre-tool hook made (origin `hook`), or one a listed person made under their own 
 ends any run. A report the seat made of itself (`report_done`, or `done` under its own actor) ends only a run
 made wholly of reports the seat made of itself, so a seat cannot report its own successes between the failures
 the hook reports and keep them from adding up. A report that an action was cancelled, was reversed or is
-not known neither adds to a run nor ends one. The hook's standing rests on the hook map: a seat that may run
+not known neither adds to a run nor ends one.
+
+Where a listed person corrects a report of the seat or the hook, the person's is read and the other is not. A
+success corrected to a failure adds to the run when the person records it, since that is when it is known. A
+failure corrected to a success is a success at the place of the report it corrects, so it takes away that
+failure and leaves the ones after it. The hook's standing rests on the hook map: a seat that may run
 the kit's own `done --tool` through a rule could report as the hook does."""
 
 import os
 
 from .base import DEFAULT_POLICY, clean, fail, load, person
+from .outcomes import corrected_reports
 from .record import append, by_the_seat, read_record
 
 LEAST, MOST = 2, 20
@@ -51,11 +57,19 @@ def scan(rec, seat_id, category):
     since the last success that may end them or the last failure a person acknowledged, and the id of the
     acknowledgement that cleared the scan, if one did. A success the seat reported of itself is passed over
     while the run holds a failure of higher standing."""
-    acks, run = {}, []
+    acks, run, replaced = {}, [], corrected_reports(rec)
     for e in reversed(rec):
         if e["type"] == "acknowledged":
             acks.setdefault(e.get("ref"), e["id"])
         elif e["type"] == "carried_out" and e.get("seat") == seat_id and e.get("category") == category:
+            if e["id"] in replaced:  # a person's report stands in its place
+                if e["id"] in acks:
+                    return run, acks[e["id"]]
+                if (replaced[e["id"]] or {}).get("outcome") == "ok":
+                    return run, None
+                continue
+            if e.get("supersedes") and e.get("outcome") == "ok":
+                continue  # a success where the report it corrects stands, and none now
             if e.get("outcome") not in ("ok", "failed") or e.get("adds_to"):
                 continue  # neither a success nor a failure of the seat, or a later word on a report already read
             if e["outcome"] == "ok":

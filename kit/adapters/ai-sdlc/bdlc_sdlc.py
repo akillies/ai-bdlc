@@ -406,7 +406,7 @@ def plain_id(v):
     # Control and format characters, and the fillers and selectors that print as nothing.
     text = "".join(c for c in text if unicodedata.category(c) not in ("Cc", "Cf") and not UNSEEN.match(c))
     text = unicodedata.normalize("NFC", text.strip().casefold())
-    return re.sub(r"^(bdlc-)+", "", text).strip()
+    return re.sub(r"^(bdlc-\s*)+", "", text).strip()
 
 
 UNSEEN = re.compile(

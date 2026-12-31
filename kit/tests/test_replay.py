@@ -214,9 +214,17 @@ class Replay(RampBase):
         def swap(c):
             c["actions"][-2]["select"], c["actions"][-1]["select"] = {"op": "b"}, {"op": "a"}
 
-        out = self.answer("--replace", self.proposal(f"actions/{SEAT}.json", swap))
+        change = self.proposal(f"actions/{SEAT}.json", swap)
+        out = self.answer("--replace", change)
         self.assertEqual([r["id"] for r in out["loosened"]], [call["id"]])
         self.assertTrue(out["loosened"][0]["now_allowed"])
+        # The real hook follows the catalogue only once its map is written again, and the replay says so.
+        told = "`harness` writes that map"
+        self.assertIn(told, self.replay("--replace", change).stdout)
+        self.assertNotIn(told, self.replay("--replace", self.proposal("policy.json")).stdout)
+        self.act("keep-draft", dict(self.NOTE, op="b"))
+        day = ("--action", "keep-draft")  # a request the seat made by name rests on no map
+        self.assertNotIn(told, self.replay("--replace", change, *day).stdout)
 
     def test_what_the_record_cannot_answer_is_counted_with_its_reason(self):
         self.junior()

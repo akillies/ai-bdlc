@@ -26,7 +26,7 @@ from .base import (
 )
 from .gate import acting_for
 from .learning import failed_times, lessons, say_mechanisms, waiting
-from .outcomes import weekly_event
+from .outcomes import corrected_reports, weekly_event
 from .record import append, file_hash, pending, read_record
 
 WEEK = re.compile(r"(\d{4})-W(\d{2})")
@@ -107,6 +107,7 @@ def seat_facts(d, rec, seat, start, end):
     mine = [e for e in rec if e.get("seat") == seat and within(e, start, end)]
     reviews = [e for e in mine if e["type"] == "review"]
     by_routine = collections.Counter(e.get("routine") or "no routine named" for e in reviews)
+    replaced = corrected_reports(rec)
     return {
         "reviews": {k: sum(1 for r in reviews if r["outcome"] == k) for k in SCORE},
         "reviews_by_routine": dict(by_routine.most_common()),
@@ -114,7 +115,7 @@ def seat_facts(d, rec, seat, start, end):
         "events": [
             f"{weekly_event(e)}: {e.get('category') or ', '.join(e.get('categories') or [])} ({e['id']})"
             for e in mine
-            if weekly_event(e)
+            if weekly_event(e, replaced)
         ],
         "waiting_on_a_person": [e["id"] for e in pending(rec) if e["seat"] == seat],
     }

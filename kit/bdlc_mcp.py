@@ -324,7 +324,8 @@ class Kit:
                 "Report what became of an action the gate allowed: it was carried out (ok), the attempt failed, "
                 "it was cancelled and never ran, it was reversed after it ran, or you do not know (unknown). Give "
                 "the id the gate returned with the allow, and where an outside system ran it, `system` (its id in "
-                "the register) and `run` (the identifier it gave the run). One report for each allowed action. "
+                "the register) and `run` (the identifier it gave the run). One report for each allowed action, "
+                "which a listed person may correct and you may not. "
                 "The gate cannot see your tool run, so this is your own account of it and the record says so.",
                 obj(
                     {
@@ -617,7 +618,7 @@ class Kit:
                 "Record evidence about a seat's work: a review, a shadow run, a counter-measure reading, "
                 "an outcome in dollars, a reversal or an incident. A review or a shadow comparison counts "
                 "toward promotion when `on` names the record entry of the item the seat produced, and a "
-                "shadow comparison gives `result`.",
+                "shadow comparison gives `result`. For an incident, `on` names the request or the report it is about.",
                 obj(
                     {
                         "what": {"enum": ["review", "shadow", "measure", "outcome", "reversal", "incident"]},
