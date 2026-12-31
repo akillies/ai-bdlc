@@ -75,7 +75,7 @@ def parse_lines(f):
             continue
         try:
             out.append(json.loads(line))
-        except ValueError:
+        except (ValueError, RecursionError):
             fail(
                 f"the decision record has a damaged line ({n}). Nothing is decided on a damaged record. "
                 "A person must look at record/decisions.jsonl before work goes on"

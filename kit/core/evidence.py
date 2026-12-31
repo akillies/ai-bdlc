@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 from .base import clean, fail, load, people, person, policy, seat_path, seats
 from .learning import lessons
-from .record import append, by_the_seat, of, read_record, unchanged_since
+from .record import append, by_the_seat, of, read_record, recorded_levels, unchanged_since
 from .seal import ERASED
 from .stats import wilson_interval
 
@@ -40,6 +40,12 @@ def level_start(rec, seat_id, category):
         if e.get("seat") == seat_id and sets_level(e, category):
             at = i
     return at
+
+
+def level_held(rec, seat_id, category, in_file):
+    """The level a demotion starts from: the seat file's, or the record's where that is higher, as after a
+    promotion the seat file did not take. A demotion then always brings the two together."""
+    return max(in_file, recorded_levels(rec).get((seat_id, category), in_file))
 
 
 def sets_level(e, category):

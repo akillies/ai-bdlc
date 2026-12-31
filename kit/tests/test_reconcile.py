@@ -222,9 +222,54 @@ class Corrected(Outside):
             (c, "failed"),
         ):
             self.assertIn("a person has already said", self.done(item, outcome, ok=1).stderr)
-        self.correct(a, "ok", ok=1, who=SECOND)
+        self.assertIn("give --reason", self.correct(a, "ok", ok=1, who=SECOND).stderr)
         self.done(c, "ok", *self.ref("7"))  # a missing reference is still welcome
         self.correct(b, "failed")  # and a person who did not know may say what they learned
+
+    def test_a_person_corrects_a_persons_report_with_a_reason_and_nobody_else_does(self):
+        """A person's report gives way to a listed person's later one that states why, its author's included, and
+        to nothing else. All stay in the record, and every reader takes the last."""
+        a = self.allowed()
+        why = ("--reason", "I typed the wrong outcome")
+        self.done(a, "ok")
+        self.correct(a, "failed")
+        self.done(a, "ok", *why, ok=1)
+        self.done(a, "ok", *why, "--by", OWNER, ok=1)
+        self.correct(a, "failed", *why, ok=1)  # the same thing again is no correction
+        self.correct(a, "ok", *why)
+        self.correct(a, "cancelled", *why, who=SECOND)
+        seat, first, second, third = self.record("carried_out")
+        self.assertEqual(
+            [e["supersedes"] for e in (first, second, third)], [seat["id"], first["id"], second["id"]]
+        )
+        self.assertEqual((second["reason"], third["by"]), (why[1], SECOND))
+        text, t = self.trust()
+        self.assertEqual(t["outcomes"]["said"], {"seat": {}, "hook": {}, "person": {"cancelled": 1}})
+        self.assertIn(f"a person said it succeeded ({second['id']}), and {SECOND} corrected that", text)
+        self.inproc("validate", self.d, ok=0)
+        self.inproc("verify", self.d, ok=0)
+
+    def test_a_correction_of_a_person_with_no_reason_is_reported_and_not_read(self):
+        from core.record import append
+
+        a = self.allowed()
+        self.correct(a, "failed")
+        old = self.record("carried_out")[-1]
+        more = dict(ref=a, seat=SEAT, category=CAT, by=OWNER, reported_by="person")
+        append(self.d, "carried_out", outcome="ok", supersedes=old["id"], **more)
+        self.assertIn("a report it may not correct", self.inproc("validate", self.d, ok=1).stdout)
+        self.assertEqual(self.trust()[1]["outcomes"]["said"]["person"], {"failed": 1})
+
+    def test_a_success_corrected_twice_hides_no_failure_reported_between(self):
+        """Whatever corrections follow it, a success stands at the place of the first report of its action, so the
+        failures reported after that one still add up."""
+        items = [self.allowed(body=str(i)) for i in range(4)]
+        self.done(items[0], "ok")
+        for x in items[1:]:
+            self.done(x, "failed")
+        self.correct(items[0], "failed")
+        self.correct(items[0], "ok", "--reason", "it had arrived")
+        self.assertIn("PAUSED", self.brief())
 
     def test_the_hooks_report_is_corrected_too(self):
         args = dict(ARGS, body="h")

@@ -9,7 +9,7 @@ import json
 import os
 import sys
 
-from .base import fail, load, seat_path
+from .base import fail, load, read_json, seat_path
 from .binding import catalogue
 from .gate import decide
 from .ramp import ramp_state
@@ -38,7 +38,7 @@ def rehearsal_requests(d, a):
     if a.request:
         try:
             with open(a.request) as f:
-                req = json.load(f)
+                req = read_json(f.read())
         except (OSError, ValueError):
             fail(f"the request file '{a.request}' could not be read as JSON. Check the path and the file")
         if not isinstance(req, dict) or req.get("seat") not in (None, a.seat):

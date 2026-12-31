@@ -283,20 +283,36 @@ def once_each(pairs):
     return out
 
 
+MAX_DEPTH = 100  # objects and lists inside one another. Readers further in walk a value step by step
+TOO_DEEP = "it is nested too deeply to read. Send it in a simpler form"
+
+
 def read_json(text):
     """JSON given as text, with each key once. Raises ValueError for any text that cannot be read, one
     nested too deeply included, so a caller refuses it as it refuses any other."""
     try:
         got = json.loads(text, object_pairs_hook=once_each)
-        json.dumps(got)  # what can be read and not written again would fail later, past the refusal
     except RecursionError:
-        raise ValueError("it is nested too deeply to read. Send it in a simpler form") from None
-    return got
+        raise ValueError(TOO_DEEP) from None
+    level = [got]
+    for _ in range(MAX_DEPTH):
+        level = [
+            x
+            for v in level
+            if isinstance(v, (dict, list))
+            for x in (v.values() if isinstance(v, dict) else v)
+        ]
+        if not level:
+            return got
+    raise ValueError(TOO_DEEP)
 
 
 def load(path):
     with open(path) as f:
-        return json.load(f, object_pairs_hook=once_each)
+        try:
+            return json.load(f, object_pairs_hook=once_each)
+        except RecursionError:
+            raise ValueError(TOO_DEEP) from None
 
 
 def save(path, obj):

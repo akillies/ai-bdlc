@@ -16,6 +16,7 @@ from .base import (
     people,
     person,
     policy,
+    read_json,
     seat_path,
     seat_text,
     seats,
@@ -270,9 +271,7 @@ def cmd_approve(a):
         if a.outcome != "minor_edit":
             fail("--edited-args goes with --outcome minor_edit")
         try:
-            edited = hashlib.sha256(
-                json.dumps(json.loads(a.edited_args), sort_keys=True).encode()
-            ).hexdigest()
+            edited = hashlib.sha256(json.dumps(read_json(a.edited_args), sort_keys=True).encode()).hexdigest()
         except ValueError:
             fail("--edited-args must be JSON: the content as you want it sent")
         salt = secrets.token_hex(16)

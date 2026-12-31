@@ -15,7 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from .base import KIT, load
+from .base import KIT, load, read_json
 from .deskkeys import desk_config_change, desk_key, desk_settings
 
 PLACE_NAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,47}")
@@ -161,7 +161,7 @@ def desk_proposal(reply):
         return reply.strip(), None, None
     text = reply[: found.start()].strip()
     try:
-        obj = json.loads(found.group(1))
+        obj = read_json(found.group(1))
     except ValueError:
         return text, None, "The assistant's suggestion was not valid JSON, so the desk set it aside."
     if not isinstance(obj, dict) or set(obj) != {"action", "fields"} or not isinstance(obj["fields"], dict):

@@ -492,6 +492,62 @@ class PromotionWholeOrNotAtAll(RampBase):
         # Once finished, the command is an ordinary promotion again, and its criteria are not met.
         self.assertIn("criteria are not met", self.inproc(*finish, OWNER, ok=1).stderr)
 
+    def half(self):
+        """A promotion the record holds and the seat file does not show. Returns the command that finishes it."""
+        self.ready()
+        with mock.patch.object(ramp.os, "replace", side_effect=OSError(errno.ENOSPC, "No space left")):
+            self.approve()
+        self.assertEqual((self.record()[-1]["type"], self.level()), ("promotion", 0))
+        return ("promote", self.d, "--seat", SEAT, "--category", CAT, "--approver", OWNER)
+
+    def test_a_promotion_is_not_finished_past_a_cap_a_stop_or_a_pause_set_since(self):
+        """Finishing a half-written promotion never gives a seat more than what was decided about it since: a
+        cap below the level, a stop, a demotion or a pause after the promotion each refuses it."""
+        finish = self.half()
+        self.tick()
+        path = os.path.join(self.d, "record", "decisions.jsonl")
+        with open(path) as f:
+            held = f.read()
+        about = {"seat": SEAT, "category": CAT, "by": OWNER}
+        failures = [("carried_out", dict(about, ref=f"r{i:06d}", outcome="failed")) for i in range(1, 4)]
+        moved = dict(about, trigger="counter_measure", categories=["another"], changes=[])
+        cases = (
+            ("stopped", [("stop", dict(seat=SEAT, by=OWNER)), ("resume", dict(seat=SEAT, by=OWNER))]),
+            ("demoted", [("demotion", moved)]),
+            ("paused", failures),
+        )
+        for said, entries in cases:
+            for type_, fields in entries:
+                record.append(self.d, type_, **fields)
+            p = self.inproc(*finish, ok=1)
+            self.assertIn(said, p.stderr)
+            self.assertIn("demote", p.stderr)
+            self.assertEqual(self.level(), 0)
+            with open(path, "w") as f:
+                f.write(held)
+        cap = ("set", self.d, "max_level", "--seat", SEAT, "--category", CAT, "--by", OWNER, "--value")
+        self.inproc(*cap, "0", ok=0)
+        self.assertIn("max_level for this category is now 0", self.inproc(*finish, ok=1).stderr)
+        self.assertEqual(self.level(), 0)
+        self.inproc(*cap, "1", "--reason", "looked at", ok=0)  # what the cap refused, lifting the cap allows
+        self.inproc(*finish, ok=0)
+        self.assertEqual(self.level(), 1)
+
+    def test_a_demotion_after_a_half_written_promotion_is_recorded_and_mends_the_two(self):
+        """A demotion starts from the higher of the two levels, so an event that demotes is never lost because
+        the seat file had not caught up, and the gate can answer the seat again."""
+        finish = self.half()
+        self.tick()
+        self.inproc(
+            "demote", self.d, "--seat", SEAT, "--category", CAT, "--trigger", "counter_measure", "--by", OWNER,
+            ok=0,
+        )  # fmt: skip
+        e = self.record()[-1]
+        self.assertEqual((e["type"], e["changes"]), ("demotion", [{"category": CAT, "from": 1, "to": 0}]))
+        self.inproc(*finish, ok=1)
+        self.assertEqual(self.level(), 0)
+        self.assertEqual(self.gate(reach="internal", stakes=2, summary="a note")[1]["decision"], "shadow")
+
     def test_a_write_that_fails_part_way_leaves_no_part_of_an_entry(self):
         self.ready()
         path = os.path.join(self.d, "record", "decisions.jsonl")

@@ -7,7 +7,7 @@ import os
 import re
 import sys
 
-from .base import KIT, clean, fail, load, local_date, people, person, save, seats, today
+from .base import KIT, clean, fail, load, local_date, people, person, read_json, save, seats, today
 from .checks import validate
 from .evidence import blanks_in
 from .record import append, business_id, file_hash, from_elsewhere, read_record, superseded
@@ -77,9 +77,9 @@ def cmd_put(a):
     try:
         if a.file:
             with open(a.file) as f:
-                new = json.load(f)
+                new = read_json(f.read())
         else:
-            new = json.load(sys.stdin)
+            new = read_json(sys.stdin.read())
     except ValueError as e:
         fail(f"the new content is not valid JSON ({e})")
     errs = []

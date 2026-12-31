@@ -7,11 +7,13 @@ catalogue name with an invisible character is reported.
 Run: python3 -m unittest discover kit/tests
 """
 
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_sdlc_fit as sdlc  # noqa: E402
@@ -41,6 +43,64 @@ class Malformed(Base):
         p = self.run_tool("validate", self.d)
         self.assertNotIn("could not finish", p.stdout + p.stderr)
         return p
+
+    def test_no_nesting_of_brackets_is_more_than_a_refusal_with_a_message(self):
+        """Whatever the depth of the JSON a command, the gate or the seat's server is given, the answer is an
+        ordinary refusal in the form that command answers in, never a fault, and nothing is recorded."""
+        import bdlc_mcp
+
+        action = self.actions()[0]["name"]
+        path = os.path.join(self.d, "record", "decisions.jsonl")
+        proposed = os.path.join(self.tmp, "deep.json")
+        with open(path) as f:
+            before = f.read()
+        for n in (101, 400, 990, 3000, 50000):
+            for deep in ("[" * n + "]" * n, '{"a":' * n + "1" + "}" * n, "[" * n):
+                asked = f'{{"seat": "{SEAT}", "category": "x", "detail": {deep}}}'
+                act = ("act", self.d, "--seat", SEAT, "--args", deep)
+                with open(proposed, "w") as f:
+                    f.write(deep)
+                for args, stdin in (
+                    ((*act, "--action", action), None),
+                    ((*act, "--tool", "mcp__x__y"), None),
+                    (("gate", self.d, "--request", asked), None),
+                    (("gate", self.d), asked),
+                ):
+                    if deep.endswith("[") and "--action" in args:
+                        continue  # text that is not JSON is taken from a seat as it stands
+                    p = self.told(args, stdin)
+                    self.assertEqual(p.returncode, 3, p.stderr[-500:])
+                    got = json.loads(p.stdout)
+                    self.assertEqual(got["decision"], "deny")
+                    self.assertTrue(got["reasons"][0])
+                for args in (
+                    ("done", self.d, "--seat", SEAT, "--tool", "t", "--outcome", "ok", "--args", deep),
+                    ("rehearse", self.d, "--seat", SEAT, "--request", proposed),
+                    ("put", self.d, "policy", "--by", OWNER, "--file", proposed),
+                    ("replay", self.d, "--replace", "policy.json=" + proposed),
+                ):
+                    if args[0] == "replay" and n < 1000 and not deep.endswith("["):
+                        continue  # a file of the folder may be nested as deeply as it can be read
+                    p = self.told(args)
+                    self.assertEqual(p.returncode, 1)
+                    self.assertTrue(p.stderr.startswith("error: "), p.stderr[-500:])
+                    self.assertNotIn("could not finish", p.stderr)
+                out = io.StringIO()
+                line = f'{{"jsonrpc": "2.0", "id": 1, "method": "ping", "params": {deep}}}\n'
+                bdlc_mcp.serve(bdlc_mcp.Kit(self.d, seat=SEAT), io.StringIO(line), out)
+                self.assertEqual(json.loads(out.getvalue())["error"]["code"], -32700)
+        with open(path) as f:
+            self.assertEqual(f.read(), before)
+
+    def actions(self):
+        with open(self.path(CAT_FILE)) as f:
+            return json.load(f)["actions"]
+
+    def told(self, args, stdin=None):
+        """The command in this process, with its standard input where it reads one. A fault it does not catch
+        fails the test, as it would end a process."""
+        with mock.patch.object(sys, "stdin", io.StringIO(stdin or "")):
+            return self.inproc(*args)
 
     def test_a_link_to_nothing_where_the_ontology_belongs_is_reported_and_read_with_caution(self):
         self.dangle("ONTOLOGY.json")

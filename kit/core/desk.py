@@ -19,7 +19,7 @@ import subprocess
 import sys
 import urllib.parse
 
-from .base import DEMOTIONS, KIT, fail, people
+from .base import DEMOTIONS, KIT, fail, people, read_json
 from .deskfields import DeskRefusal, desk_checked, desk_fields
 from .deskstate import desk_detail, desk_state, is_folder
 from .desktools import (
@@ -560,7 +560,7 @@ class DeskDoor(http.server.BaseHTTPRequestHandler):
         if not json_sent or not size.isdigit() or int(size) > DESK_MAX_BODY:
             return self.refuse(400, "The desk could not read that request.")
         try:
-            body = json.loads(self.rfile.read(int(size)))
+            body = read_json(self.rfile.read(int(size)))
             if not isinstance(body, dict):
                 raise ValueError
             if self.path == "/api/act":

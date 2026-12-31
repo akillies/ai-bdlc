@@ -17,6 +17,9 @@ from .record import file_hash, read_record, recorded_levels
 from .zones import listed_action
 
 ACT, HOOK, GATE = "act", "hook", "gate"
+# How `origin` in a gate entry says that a pre-tool hook put the request, as the tool call itself. The field is
+# one the record never erases, so an approval cannot be made to release a second call by erasing text.
+HOOKED = HOOK
 # The files whose content the gate reads as rules, beside the seat's own and its catalogue. `replay` takes a
 # proposed change to any of these. RIGHTS.json is read as well, for who must agree, and counts only once signed.
 RULES = (

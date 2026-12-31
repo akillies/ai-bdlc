@@ -127,11 +127,13 @@ def by_the_hook(e):
 
 def displaced(e, earlier, unsigned):
     """The earlier reports of the same action that this one takes the place of, or None where it may not. The
-    hook's stands over the seat's, and a listed person's, signed where the record requires it, over both."""
+    hook's stands over the seat's, and a listed person's, signed where the record requires it, over both. A
+    person's takes the place of another person's only with a stated reason."""
     if finding_fault(e):  # which asks that a person or the hook made it
         return None
     if by_a_person(e):
-        return None if e["id"] in unsigned else [x for x in earlier if not by_a_person(x)]
+        silent = any(by_a_person(x) for x in earlier) and not e.get("reason")
+        return None if e["id"] in unsigned or silent else earlier
     return None if any(by_a_person(x) or by_the_hook(x) for x in earlier) else earlier
 
 
@@ -156,14 +158,15 @@ def corrected_reports(rec):
     return out
 
 
-def follows(earlier, outcome, given, gate_id, who="seat"):
+def follows(earlier, outcome, given, gate_id, who="seat", reason=None):
     """What this report does to the earlier ones, as the field to record, or none for a first report. There is
     one report for each allowed action, and a later entry may add three things: that an action reported as done
     was since reversed, the outside reference an earlier report left out, and what became of one reported as
     not known. A listed person may also correct what the seat or its hook reported, and theirs then stands.
     The hook reports what the call returned, so its first report is never refused because the seat spoke
     before it: it takes the place of the seat's, unless it does not know. Once a person has said what became
-    of an action, the seat and the hook may add only a missing reference. `who` is one of VOICES."""
+    of an action, the seat and the hook may add only a missing reference, and a listed person may correct that
+    report with a stated reason. `who` is one of VOICES."""
     if not earlier:
         return {}
     last, is_person = earlier[-1], who == "person"
@@ -185,12 +188,18 @@ def follows(earlier, outcome, given, gate_id, who="seat"):
         if last.get("outcome") == "unknown" and outcome != "unknown":
             return {}  # the first report that says what happened, so it is read as a first report is
     other_run = given and has_reference and (given["outside_system"], given["outside_run"]) != held[-1]
-    if is_person and not settled and (outcome != last.get("outcome") or other_run):
+    if is_person and (outcome != last.get("outcome") or other_run):
+        if settled and not reason:
+            said = next(e for e in reversed(earlier) if by_a_person(e))
+            fail(
+                f"{clean(said['by'], 80)} has already said what became of {gate_id} ({said['id']}). To correct that "
+                "report, give --reason with why. Both stay in the record, and yours is then read"
+            )
         return {"supersedes": last["id"]}
     fail(
         f"what became of {gate_id} is already recorded. A later report may say that a finished action was reversed, "
         "or repeat the same outcome with the --system and --run an earlier one left out. A listed person may correct "
-        "what the seat or its tool hook reported, once, with another outcome and `--by NAME`"
+        "a report with another outcome and `--by NAME`, and with `--reason` where a person made it"
     )
 
 
@@ -256,8 +265,14 @@ def finding_fault(e):
 
 
 def outcome_faults(rec):
-    """For `validate`: each entry about an outcome that is not in its own form, which is left out."""
+    """For `validate`: each entry about an outcome that is not in its own form, or that takes the place of a
+    report it may not, which is left out."""
+    refused = {i for i, by in corrected_reports(rec).items() if by is None}
     return [
+        f"record: {e['id']} (carried_out) is not read, since it takes the place of a report it may not correct"
+        for e in rec
+        if e["id"] in refused and not finding_fault(e)
+    ] + [
         f"record: {e['id']} ({e['type']}) is not read, since {why}"
         for e in rec
         for why in [finding_fault(e)]

@@ -19,6 +19,7 @@ from .base import (
     people,
     person,
     policy,
+    read_json,
     save,
     seat_path,
     ts,
@@ -40,7 +41,7 @@ from .record import (
     verify_chain,
 )
 from .rights import agreement, decider_for, row_for
-from .routes import taken
+from .routes import HOOKED, taken
 from .screen import carries_a_secret, names_someone
 from .seal import TOKEN
 from .selectors import wrong_action
@@ -440,11 +441,6 @@ def released(d, rec, pol, seat, req, hooked=False):
     return None
 
 
-# How a gate entry says that a pre-tool hook put the request, as the tool call itself. The field is one
-# the record never erases, so an approval cannot be made to release a second call by erasing text.
-HOOKED = "hook"
-
-
 def queued(d, rec, pol, seat, req, decision):
     """Where the request stands in a person's queue: already waiting, or paused because the
     queue is full (spec §8). Returns (decision, reason, flag), or None when it may join the queue."""
@@ -469,9 +465,11 @@ def queued(d, rec, pol, seat, req, decision):
 
 def cmd_gate(a):
     try:
-        req = json.loads(a.request) if a.request else json.load(sys.stdin)
-    except ValueError:
-        req = None
+        req = read_json(a.request or sys.stdin.read())
+    except ValueError as e:
+        why = f"the request could not be read as JSON ({clean(e, 200)}), so it names no seat and no category"
+        print(json.dumps({"decision": "deny", "reasons": [why]}, indent=2))
+        sys.exit(3)
     d = a.dir
     hooked = bool(getattr(a, "tool", None))  # only `act --tool` sets it; a request cannot claim it
     decision, reasons, flag = decide(d, req, hooked=hooked)

@@ -31,6 +31,7 @@ from .evidence import (
     gathered,
     imported_line,
     imported_summary,
+    level_held,
     level_start,
     made_by_hand,
     named_errors,
@@ -486,11 +487,10 @@ def demote(d, seat_id, category, trigger, ref=None, model_version=None):
     if scope == "category" and category not in seat["categories"]:
         fail("--category must be one of the seat's task categories")
     cats = list(seat["categories"]) if scope == "all" or category is None else [category]
-    rec = read_record(d)
-    changed = []
+    rec, changed = read_record(d), []
     for c in cats:
         cat = seat["categories"][c]
-        old = cat["level"]
+        old = level_held(rec, seat_id, c, cat["level"])
         new = 0 if target == 0 else max(0, old - 1) if target == "down" else min(old, 1)
         if new == old:
             continue

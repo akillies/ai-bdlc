@@ -127,7 +127,7 @@ def main():
             fail("a seat speaks for itself only, and this names another seat")
         with locked(a.dir):
             a.fn(a)
-    except (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError) as e:
+    except (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError, RecursionError) as e:
         if os.environ.get("BDLC_DEBUG") == "1":
             raise
         # A fault the kit did not foresee: almost always a file, a date or a figure in a shape it cannot read.

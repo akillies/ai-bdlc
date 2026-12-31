@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Writing events to the decision record: reviews, runs, outcomes, incidents, effort, handovers."""
 
-import json
 import os
 import sys
 
-from .base import DEMOTIONS, SCORE, fail, load, person, seat_path, speaker
+from .base import DEMOTIONS, SCORE, clean, fail, load, person, read_json, seat_path, speaker
 from .evidence import COMPARABLE, PRODUCED
 from .learning import propose
 from .levels import demote
@@ -243,7 +242,10 @@ def check_figures(d, a):
 def handoff(d, a):
     """spec §6: a handoff missing a required field is returned, not guessed at."""
     pack_path = os.path.join(d, "roles", a.to_role + ".json")
-    fields = json.loads(a.fields or "{}")
+    try:
+        fields = read_json(a.fields or "{}")
+    except ValueError as e:
+        fail(f"--fields could not be read as JSON ({clean(e, 200)})")
     need = []
     if os.path.exists(pack_path):
         for r in load(pack_path).get("handoffs", {}).get("receives", []):

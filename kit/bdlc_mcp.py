@@ -1047,7 +1047,7 @@ def handle(kit, msg):
 def serve(kit, stdin=sys.stdin, stdout=sys.stdout):
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
-    from core.base import once_each
+    from core.base import read_json
 
     for line in stdin:
         line = line.strip()
@@ -1056,7 +1056,7 @@ def serve(kit, stdin=sys.stdin, stdout=sys.stdout):
         rid = None
         try:
             try:
-                msg = json.loads(line, object_pairs_hook=once_each)  # a key stated twice is not guessed at
+                msg = read_json(line)  # a key stated twice, or one too deep to read, is not guessed at
             except ValueError:
                 raise Reply(-32700, "Parse error") from None
             rid = (

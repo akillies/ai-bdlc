@@ -14,7 +14,7 @@ import sys
 import unicodedata
 from urllib.parse import unquote
 
-from .base import clean, fail, home, load, once_each, person, policy, seat_path
+from .base import clean, fail, home, load, person, policy, read_json, seat_path
 from .gate import HOOKED, cmd_gate, released
 from .outcomes import RECORDED_AS, SAID, follows, reference, reporter, voice
 from .record import append, pending, read_record, same_request
@@ -134,7 +134,7 @@ def arguments_of(a, refuse):
     seat and refused from a hook. A key stated twice is refused, since the tool may read the other one."""
     hooked = getattr(a, "tool", None) is not None
     try:
-        args = json.loads(a.args, object_pairs_hook=once_each) if a.args else {}
+        args = read_json(a.args) if a.args else {}
     except json.JSONDecodeError:
         args = {"raw": a.args} if not hooked else None
     except ValueError as e:
@@ -544,9 +544,9 @@ def cmd_done(a):
         if not (a.seat and a.tool):
             fail("name the gate entry with --id, or the call with --seat, --tool and --args")
         try:
-            args = json.loads(a.args) if a.args else {}
-        except ValueError:
-            fail("--args is not JSON")
+            args = read_json(a.args) if a.args else {}
+        except ValueError as e:
+            fail(f"--args could not be read as JSON ({clean(e, 200)})")
         digest = hashlib.sha256(json.dumps(args, sort_keys=True).encode()).hexdigest()
         actions, _ = catalogue(d, a.seat)
         names = {a.tool} | {x["name"] for x in actions or [] if x.get("tool") == a.tool}
@@ -574,7 +574,7 @@ def cmd_done(a):
     outcome = RECORDED_AS[a.outcome]
     given = reference(d, rec, g["id"], a.system, a.run)
     earlier = [e for e in rec if e["type"] == "carried_out" and e.get("ref") == g["id"]]
-    given |= follows(earlier, outcome, given, g["id"], reporter(a.by, a.tool))
+    given |= follows(earlier, outcome, given, g["id"], reporter(a.by, a.tool), a.reason)
     off = outside(d, g.get("category"), a.by, g.get("seat"))
     e = append(
         d,
@@ -587,6 +587,7 @@ def cmd_done(a):
         origin=HOOKED if a.tool else None,
         reported_by=reporter(a.by, a.tool),
         note=clean(a.note, 300) if a.note else None,
+        reason=clean(a.reason, 300) if a.reason else None,
         **given,
         **({"outside_carries_out": True} if off else {}),
     )
@@ -626,6 +627,7 @@ def register(cmd):
     p.add_argument("--system", help="the outside system that ran it: the id of a system in the register")
     p.add_argument("--run", help="with --system: the identifier that system gave the run, exactly as given")
     p.add_argument("--note")
+    p.add_argument("--reason", help="with --by: why an earlier report by a person is corrected")
     p.add_argument("--by", help="the listed person reporting it, where a person does")
     p.add_argument("--seat", help="with --tool and --args, in place of --id: the seat that made the call")
     p.add_argument("--tool", help="the tool that was called")
