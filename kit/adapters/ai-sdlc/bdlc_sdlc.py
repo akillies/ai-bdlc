@@ -311,6 +311,8 @@ def instant(t):
         return None
     try:
         t = re.sub(r"(:\d{2}(?:\.\d+)?[+-]\d{2})(\d{2})$", r"\1:\2", re.sub("[Zz]$", "+00:00", t))
+        # Older Pythons read a fraction of a second only when it has three or six digits.
+        t = re.sub(r"\.(\d+)", lambda m: "." + (m.group(1) + "000000")[:6], t)
         when = dt.datetime.fromisoformat(t)
         return when.astimezone(dt.timezone.utc).replace(tzinfo=None) if when.tzinfo else when
     except (ValueError, OverflowError):  # OverflowError: in UTC it falls outside the years a date can hold
