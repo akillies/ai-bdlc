@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_bdlc import KIT, OWNER, SEAT  # noqa: E402
 from test_ramp import RampBase  # noqa: E402
 from test_rehearse import folder_hash  # noqa: E402
+from test_replay_invariants import NEW_FIELDS, as_before, digest  # noqa: E402
 
 sys.path.insert(0, KIT)
 from core import base, record  # noqa: E402
@@ -237,15 +238,129 @@ class Replay(RampBase):
         args = ("--action", "send-note", "--replace", self.in_catalogue("send-note", stakes=9, tool="post"))
         out = self.answer(*args)
         why = {u["id"]: u["reason"] for u in out["not_replayable"]}
+        self.assertEqual(list(why), [gone["id"]])
         self.assertIn("erased", why[gone["id"]])
-        self.assertIn("directly", why[direct["id"]])
-        self.assertIn("another tool", why[hooked["id"]])
-        self.assertEqual(out["counts"]["not_replayable"], 3)
-        self.assertEqual(out["counts"]["replayed"], 0)
+        # The entry says what the direct request stated, and which tool was called.
+        self.assertEqual(out["counts"]["replayed"], 2)
+        self.assertEqual([r["id"] for r in out["loosened"]], [hooked["id"]])
+        self.assertIn("a call to the tool 'post'", out["loosened"][0]["judged_as"])  # refused until now
         self.assertIn("1: the text of the request has been erased (" + gone["id"], self.replay(*args).stdout)
+        # An entry written before the route was kept does not say what a direct request stated.
+        as_before(self.d)
+        out = self.answer(*args)
+        why = {u["id"]: u["reason"] for u in out["not_replayable"]}
+        self.assertEqual(set(why), {gone["id"], direct["id"]})
+        self.assertIn("directly", why[direct["id"]])
         # An entry erased since does not keep the ones after it from being replayed.
         out = self.answer("--replace", self.proposal("policy.json"))
         self.assertEqual([u["id"] for u in out["not_replayable"]], [gone["id"]])
+        self.assertEqual(out["counts"]["same"], out["counts"]["replayed"])
+
+    def stated(self, action, args, **more):
+        """A request put to `gate` directly, which holds its arguments as `act` would show them."""
+        shown = json.dumps(args, sort_keys=True)
+        return self.gate(action=action, summary="direct", detail=shown, action_hash=digest(args), **more)[1]
+
+    def test_a_direct_request_is_judged_with_the_paths_and_values_it_stated(self):
+        """What a request put to `gate` stated is part of it: replay never judges it without its own paths,
+        writes and stakes, whatever else of it the catalogue can supply."""
+        self.junior()
+        self.edit("BOUNDARIES.json", lambda b: b.update(closed=["vault"], workspaces={SEAT: "drafts/"}))
+        note = {"to": "a client"}
+        shut = self.stated("send-note", note, paths=["vault/x"])
+        outside = self.stated("send-note", dict(note, n=1), writes=["elsewhere/x"])
+        plain = self.stated("send-note", dict(note, n=2))
+        self.assertEqual((shut["decision"], outside["decision"]), ("deny", "deny"))
+
+        def found(change, *ids):
+            out = self.answer("--action", "send-note", "--replace", self.proposal("BOUNDARIES.json", change))
+            self.assertEqual([r["id"] for r in out["loosened"]], [x["id"] for x in ids])
+            self.assertEqual(out["counts"]["replayed"], 3)
+            return out
+
+        opened = lambda b: b.update(closed=[])
+        out = found(opened, shut)
+        self.assertEqual((out["loosened"][0]["route"], out["loosened"][0]["other_route"]), ("gate", False))
+        found(lambda b: b.update(workspaces={SEAT: "."}), outside)
+        # An older entry says neither its route nor that it lacks one: both forms are judged, and the line says so.
+        as_before(self.d)
+        self.run_tool("verify", self.d, ok=0)
+        self.assertIsNone(found(opened, shut)["loosened"][0]["route"])
+        text = self.replay("--replace", self.proposal("BOUNDARIES.json", opened)).stdout
+        self.assertIn("route         not recorded", text)
+        self.assertNotIn(plain["id"], text)
+
+    def test_a_value_the_catalogue_replaced_is_put_back_before_a_request_is_judged_again(self):
+        """A direct request is judged on what it stated and not on what the catalogue then made of it."""
+        self.junior()
+        self.edit(f"actions/{SEAT}.json", lambda c: c["actions"][-1].update(stakes=9, kind="payment"))
+        asked = self.gate(action="send-note", summary="x", stakes=2)[1]
+        entry = self.record()[-1]
+        self.assertEqual(entry["stated"], {"values": {"stakes": 2}, "left_out": ["kind", "moves_money"]})
+        out = self.answer("--replace", self.in_catalogue("send-note", stakes=2, kind="note"))
+        self.assertEqual([r["id"] for r in out["loosened"]], [asked["id"]])
+
+    def test_arguments_a_selector_moves_to_a_lower_action_are_a_loosening(self):
+        """The same arguments are judged as the action the proposal makes them, and not only under the name
+        the seat asked by."""
+        self.promoted(key=False)
+        more = dict(tool="ops", reach="internal", in_coverage=True, moves_money=False)
+        self.add_action("issue-refund", stakes=9, select={"op": "refund"}, **more)
+        self.add_action("update-address", stakes=2, select={"op": "address"}, **more)
+        asked = self.act("issue-refund", {"op": "refund", "amount": 40})
+        self.assertEqual(asked["decision"], "person_does")
+
+        def moved(c):
+            c["actions"][-2]["select"], c["actions"][-1]["select"] = (
+                {"op": "x"},
+                {"op": ["address", "refund"]},
+            )
+
+        def gone(c):
+            moved(c)
+            del c["actions"][-2]
+
+        for change in (moved, gone):
+            given = ("--action", "issue-refund", "--replace", self.proposal(f"actions/{SEAT}.json", change))
+            (row,) = self.answer(*given)["loosened"]
+            self.assertEqual((row["id"], row["taken_by"]), (asked["id"], "update-address"))
+            self.assertEqual(row["answers"][0]["proposed"]["decision"], "needs_approval")
+            text = self.replay(*given).stdout
+            self.assertIn("the proposal makes it the action 'update-address'", text)
+            self.assertIn("`harness` writes that map", text)
+
+    def test_an_entry_says_by_which_route_it_came_and_a_request_cannot(self):
+        """The route, the tool, the level and the hash of the rule files are the gate's own words, they survive
+        an erasure, and a record without them verifies, validates and replays."""
+        self.junior()
+        self.act("send-note", {"to": "one"})
+        self.act("send-note", {"to": "two"}, tool="mail")
+        self.gate(action="send-note", summary="three", route="act", tool="other", rules_hash="0" * 64)
+        self.gate(summary="no action of the catalogue")
+        made = [e for e in self.record() if e["type"] == "gate"][-4:]
+        self.assertEqual([e["route"] for e in made], ["act", "hook", "gate", "gate"])
+        self.assertEqual([e.get("tool") for e in made], ["mail", "mail", "mail", None])
+        self.assertEqual({e["level"] for e in made}, {1})
+        self.assertEqual(len({e["rules_hash"] for e in made}), 1)
+        self.policy(max_pending_per_seat=4)
+        self.gate(summary="under another policy")
+        self.assertNotEqual(self.record()[-1]["rules_hash"], made[0]["rules_hash"])
+
+        self.run_tool("erase", self.d, "--entry", made[0]["id"], "--by", OWNER, "--why", "asked", ok=0)
+        after = next(e for e in self.record() if e["id"] == made[0]["id"])
+        self.assertEqual(after["request"]["summary"], "[erased]")
+        for k in ("route", "tool", "level", "rules_hash"):
+            self.assertEqual(after[k], made[0][k])
+        for k in ("route", "tool", "rules_hash"):
+            field = ("--entry", made[1]["id"], "--field", k, "--by", OWNER, "--why", "asked")
+            self.run_tool("erase", self.d, *field, ok=1)
+        self.run_tool("verify", self.d, ok=0)
+        before = self.run_tool("validate", self.d).stdout
+        as_before(self.d)
+        self.assertFalse(any(k in e for e in self.record() if e["type"] == "gate" for k in NEW_FIELDS))
+        self.run_tool("verify", self.d, ok=0)
+        self.assertEqual(self.run_tool("validate", self.d).stdout, before)
+        out = self.answer("--replace", self.proposal("policy.json"))
         self.assertEqual(out["counts"]["same"], out["counts"]["replayed"])
 
     def test_a_ramp_is_judged_at_both_levels_and_the_draw_is_not_shown(self):

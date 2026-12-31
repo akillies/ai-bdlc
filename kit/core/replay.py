@@ -16,9 +16,17 @@ set to the record's value at that moment. Where it does not, it is left, and the
 A request made during a ramp after a promotion is judged at both of the ramp's levels. Neither the draw nor the
 recorded answer, which would show it, is given.
 
-A request made with `act` is built again from the catalogue and the arguments the record holds, by the function
-`act` uses, so a change to a catalogue or a closed location reaches it. Where the record does not hold enough to
-decide a request again, it is counted with the reason and never guessed at."""
+The routes. One request could have reached the gate in more than one way: by its action's name with `act`, as a
+call to the action's tool, or put to `gate` as it stands, with the values and paths it stated. A change can leave
+the answer on one of them alone and loosen it on another, as when a selector moves the same arguments to an
+action with lower stakes. So each request is judged by every one of these the record holds enough for, under both
+sets of rules. Where any of them loosens, the entry is reported as loosened and says by which. Otherwise the
+answer shown is that of the route the entry records. The first two are built again from the catalogue and the
+arguments by the function `act` uses. The last is the request as it was stated.
+
+An entry written before the route was recorded does not say which of the last or the first it was. Both are
+judged and the line says so. Where the record does not hold enough to decide a request again, it is counted with
+the reason and never guessed at."""
 
 import datetime as dt
 import hashlib
@@ -27,11 +35,11 @@ import os
 import shutil
 import tempfile
 import types
+import typing
 
-from .base import AS_OF, clean, fail, load, local_date, seat_path, ts
-from .binding import act_request
+from .base import AS_OF, clean, fail, load, local_date, read_json, seat_path, ts
+from .binding import act_request, catalogue
 from .extend import each, lacking
-from .gate import HOOKED
 from .ramp import RAMP_PREFIX, ramp_state
 from .record import (
     read_record,
@@ -43,18 +51,12 @@ from .record import (
     verify_chain,
 )
 from .rehearse import rehearse_one
+from .routes import ACT, GATE, HOOK, RULE_FOLDERS, RULES, as_stated, route_of, rules_hash
+from .selectors import naming
 from .zones import SAFE_SEAT, listed_action, overlay
 
 # From what lets a seat do most to what lets it do least. At Level 0 the only answers are the last three.
 OPENNESS = ("allow", "needs_approval", "paused", "person_leads", "shadow", "person_does", "deny")
-RULES = (
-    "policy.json",
-    "BOUNDARIES.json",
-    "ONTOLOGY.json",
-    "bdlc.json",
-    os.path.join("roles", "role-map.json"),
-)
-RULE_FOLDERS = ("seats", "actions")
 FAULTS = (KeyError, TypeError, AttributeError, ValueError, IndexError, OSError, SystemExit)
 CLOCK = (
     "Each request was judged at the moment it was made: the level, budgets, stops, queue, approvals and counts "
@@ -69,7 +71,8 @@ NOT_SHOWN = (
     "limit) or that `act` or the hook refused before the gate, so a change that would now admit one is not seen.",
     "A change to levels, budgets, stops, a ramp's terms or RIGHTS.json takes effect by a recorded or signed act, "
     "so it is not judged here.",
-    "A request put by a hook rule or by `gate` directly is judged on the values and paths it stated then.",
+    "A request put to `gate` directly, by a hook rule written by hand or by a seat, is judged on the values and "
+    "paths it stated then. Where the record holds its arguments it is judged through the catalogue as well.",
 )
 
 
@@ -77,6 +80,23 @@ HOOK_MAP = (
     "A tool call was judged as if the hook map already followed the proposed catalogue. `harness` writes that map, "
     "so run it again after the catalogue changes: until then the hook follows the old one."
 )
+
+
+class Way(typing.NamedTuple):
+    """One way a request could have reached the gate: the route, and the tool where it is a tool call."""
+
+    route: str
+    tool: str = None
+    filled: bool = (
+        True  # for an entry with no route: whether values the catalogue may have filled in are kept
+    )
+
+    def told(self):
+        return {
+            ACT: "asked by the action's name",
+            HOOK: f"asked as a call to the tool '{clean(self.tool, 120)}'",
+            GATE: "put to `gate` directly, with the values and paths recorded",
+        }[self.route]
 
 
 class Refused(Exception):
@@ -177,7 +197,13 @@ class Rules:
     def __init__(self, d, changes, out, rec):
         self.home, self.rec, self.dir = d, rec, view(d, changes, out)
         self.levels, self.stopped = recorded_levels(rec), stopped_seats(rec)
-        self.files = {}
+        self.files, self.hashes = {}, {}
+
+    def hash_for(self, seat_id):
+        """The hash of the rule files for a seat in the folder itself, as a gate entry records it."""
+        if seat_id not in self.hashes:
+            self.hashes[seat_id] = rules_hash(self.home, seat_id)
+        return self.hashes[seat_id]
 
     def seat_then(self, seat_id, levels, past):
         """Put the seat's file in the view with the copies it keeps of the record set to that moment."""
@@ -202,24 +228,24 @@ class Rules:
         with open(path, "x") as f:
             json.dump(seat, f)
 
-    def judged(self, e, past):
-        """The gate's answers to one past request under these rules, as [{level, decision, reasons}]: one, or
-        during a ramp one at each of its levels, lower first."""
+    def judged(self, e, past, way):
+        """The gate's answers to one past request, asked this way under these rules, as [{level, decision,
+        reasons, action}]: one, or during a ramp one at each of its levels, lower first."""
         levels = recorded_levels(past)
         held = types.SimpleNamespace(dir=self.dir, home=self.home, record=past, at=ts(e["ts"]))
         token = AS_OF.set(held)
         try:
             self.seat_then(e["seat"], levels, past)
             try:
-                req = overlay(self.dir, asked(self.dir, e))[0]
+                req = overlay(self.dir, asked(self.dir, e, way))[0]
             except Refused as why:
-                return [{"level": None, "decision": "deny", "reasons": [str(why)]}]
+                return [{"level": None, "decision": "deny", "reasons": [str(why)], "action": None}]
             held.record = in_this_form(past, e["request"], req)
             level = levels.get((e["seat"], req.get("category")))
             ramp = ramp_state(self.dir, past, e["seat"], req["category"]) if level is not None else None
             both = ramp and ramp["to_level"] == level
             return [
-                rehearse_one(self.dir, req, n, hooked=e.get("origin") == HOOKED)
+                dict(rehearse_one(self.dir, req, n, hooked=way.route == HOOK), action=req.get("action"))
                 for n in ([ramp["from_level"], level] if both else [level])
             ]
         finally:
@@ -240,34 +266,31 @@ def in_this_form(past, was, req):
 
 
 def arguments(req):
-    """The arguments of a request made with `act`, as (held, arguments). They are held when what the record
-    shows of them has the digest the request carries."""
+    """The arguments a request holds, as (in full, arguments). They are held in full when what the record shows
+    of them has the digest the request carries."""
     try:
-        args = json.loads(req["detail"])
+        args = read_json(req["detail"])
     except (KeyError, TypeError, ValueError):
         return False, None
     digest = hashlib.sha256(json.dumps(args, sort_keys=True).encode()).hexdigest()
     return digest == req.get("action_hash"), args
 
 
-def asked(d, e):
-    """The request as the seat's `act` would put it under the rules in `d`, or as it stands in the record where
-    it names no action of the catalogue or carries no arguments."""
-    req = e["request"]
-    held, args = arguments(req)
-    if not held or not (e.get("via_catalogue") or e.get("origin") == HOOKED):
-        return req
+def asked(d, e, way):
+    """The request as it would be put this way under the rules in `d`."""
+    if way.route == GATE:
+        return as_stated(e, way.filled)
 
     def refuse(reason, unlisted=None):  # `act` would note an unlisted request here, and a replay does not
         raise Refused(reason)
 
     # A tool call is the action its arguments select, which a changed selector can alter. A request the seat
     # made by name stays that action.
-    tool = e.get("tool_called")
+    req = e["request"]
     return act_request(
         types.SimpleNamespace(
-            dir=d, seat=e["seat"], action=None if tool else req["action"], args=json.dumps(args),
-            summary=req.get("summary"), tool=tool,
+            dir=d, seat=e["seat"], action=None if way.tool else req["action"], args=json.dumps(arguments(req)[1]),
+            summary=req.get("summary"), tool=way.tool,
         ),
         refuse,
     )  # fmt: skip
@@ -281,34 +304,44 @@ def before(rec, i):
     return rec[:i]
 
 
-def readable(d, now_, then, e):
-    """The entry, marked with whether it goes back through the catalogue. Raises Unknown with the reason where
-    the record does not hold enough to decide it again."""
+def ways(d, now_, then, e):
+    """The ways the request of an entry could have been put, the one it took first. Raises Unknown with the
+    reason where the record does not hold enough to decide it again."""
     req = e.get("request")
-    if "request" in (e.get("erased") or {}):
+    if {"request", "stated"} & set(e.get("erased") or {}):
         raise Unknown("the text of the request has been erased")
     if not isinstance(req, dict) or not isinstance(req.get("category"), str) or req.get("seat") != e["seat"]:
         raise Unknown("the entry does not hold a request in a form the gate can read")
     if not os.path.exists(seat_path(d, e["seat"])):
         raise Unknown("the seat's file is no longer in the folder")
-    old, new = (listed_action(r.dir, e["seat"], req.get("action")) for r in (now_, then))
-    hooked = e.get("origin") == HOOKED
-    if not old and not new and not hooked:
-        return e
-    if hooked and old and new and old.get("tool") != new.get("tool"):
-        raise Unknown(
-            "the proposal gives the action another tool, and the record does not say which tool was called"
-        )
-    held, _ = arguments(req)
-    if not held and (hooked or "action_hash" in req):
+    route, action = route_of(e), req.get("action")
+    old, new = (listed_action(r.dir, e["seat"], action) for r in (now_, then))
+    tools = [e.get("tool"), *((x or {}).get("tool") for x in (old, new))]
+    if any(naming(catalogue(r.dir, e["seat"])[0] or [], action) for r in (now_, then)):
+        tools.append(action)  # a hook rule written by hand gives the tool's name as the action
+    tools = [t for t in dict.fromkeys(tools) if isinstance(t, str) and t]
+    direct = Way(GATE)
+    if not old and not new and not tools and route != HOOK:
+        return [direct]  # the catalogue holds nothing of it before or after, so no other way was open
+    held, args = arguments(req)
+    if not held and route is None and "action_hash" not in req:
+        if old != new:
+            raise Unknown(
+                "it was put to `gate` directly for an action whose catalogue entry the proposal changes, and the "
+                "record holds its values only after the catalogue was laid over them"
+            )
+        return [direct]
+    if route == GATE and args is None and "action_hash" not in req:
+        return [direct]  # it was put with no arguments, so there is no call or named request to judge
+    if not held and (route != GATE or args is None):
         raise Unknown("the arguments of the action are not held in full")
-    if not held and old != new:
-        raise Unknown(
-            "it was put to `gate` directly for an action whose catalogue entry the proposal changes, and the "
-            "record holds its values only after the catalogue was laid over them"
-        )
-    tool = (old or new or {}).get("tool") if hooked else None
-    return dict(e, via_catalogue=held, tool_called=tool)
+    calls = [Way(HOOK, t) for t in tools]
+    named = [Way(ACT)] if isinstance(action, str) else []
+    if route == HOOK:
+        return [*calls, *named, direct]
+    if route is None and old != new:
+        return [*named, direct, Way(GATE, filled=False), *calls]
+    return [direct, *named, *calls] if route == GATE else [*named, direct, *calls]
 
 
 def direction(now_, then):
@@ -317,11 +350,8 @@ def direction(now_, then):
     return "loosens" if b < a else "tightens" if b > a else "same"
 
 
-def compared(e, now_, then):
-    """One past request with its answers, side by side."""
-    ramp = max(len(now_), len(then)) > 1 or any(
-        str(r).startswith(RAMP_PREFIX) for r in e.get("reasons") or []
-    )
+def beside(now_, then):
+    """The answers to one request asked one way, side by side, and the direction of the whole."""
     answers = []
     for i in range(max(len(now_), len(then))):
         a, b = now_[min(i, len(now_) - 1)], then[min(i, len(then) - 1)]
@@ -336,18 +366,53 @@ def compared(e, now_, then):
         )
     said = {x["change"] for x in answers}
     return {
-        "id": e["id"],
-        "ts": e["ts"],
-        "seat": e["seat"],
-        "action": e["request"].get("action"),
-        "category": e["request"]["category"],
-        "in_ramp": ramp,
-        "recorded": None if ramp else {"decision": e.get("decision"), "reasons": e.get("reasons") or []},
         "answers": answers,
         "change": next((c for c in ("loosens", "tightens") if c in said), "same"),
         "now_allowed": any(
             x["proposed"]["decision"] == "allow" and x["now"]["decision"] != "allow" for x in answers
         ),
+        "taken_by": next((b["action"] for b in then if b["action"]), None),
+    }
+
+
+def way_to_show(judged, route):
+    """Which of the ways a request was judged is the one to show, from [(way, answers side by side)] with the
+    way it took first. One that loosens comes before all, a plain allow and then the most open answer first.
+    Otherwise it is the way it took, or where the route was not recorded, one that tightens if any does."""
+    loose = [x for x in judged if x[1]["change"] == "loosens"]
+    if loose:
+        most = lambda x: min(OPENNESS.index(y["proposed"]["decision"]) for y in x[1]["answers"])  # noqa: E731
+        return min(loose, key=lambda x: (not x[1]["now_allowed"], most(x)))
+    if route is None:
+        return next((x for x in judged if x[1]["change"] == "tightens"), judged[0])
+    return judged[0]
+
+
+def compared(e, judged, same_rules):
+    """One past request with its answers, side by side, from [(way, answers now, answers as proposed)]."""
+    sides = [(way, beside(a, b)) for way, a, b in judged]
+    ramp = any(max(len(a), len(b)) > 1 for _, a, b in judged) or any(
+        str(r).startswith(RAMP_PREFIX) for r in e.get("reasons") or []
+    )
+    route, asks = route_of(e), e["request"].get("action")
+    way, found = way_to_show(sides, route)
+    # Where the route was not recorded, the answer now that agrees with the recorded one is the likelier.
+    now_ = [x["answers"][0]["now"]["decision"] for w, x in sides if w == sides[0][0] or not route]
+    return {
+        "id": e["id"],
+        "ts": e["ts"],
+        "seat": e["seat"],
+        "action": asks,
+        "category": e["request"]["category"],
+        "route": route,
+        "judged_as": way.told(),
+        "other_route": way != sides[0][0],
+        "in_ramp": ramp,
+        "recorded": None if ramp else {"decision": e.get("decision"), "reasons": e.get("reasons") or []},
+        "rules_now": e["decision"] if e.get("decision") in now_ else now_[0],
+        "same_rules_as_then": same_rules,
+        **found,
+        "taken_by": found["taken_by"] if found["taken_by"] != asks else None,
     }
 
 
@@ -361,12 +426,16 @@ def replayed(d, rec, wanted, changes):
         if lacking(then.dir):
             fail("the proposal declares what this kit does not have: " + ", ".join(lacking(then.dir)))
         for i in wanted:
-            e, side = rec[i], "now"
+            e, side, judged = rec[i], "now", []
             try:
-                e, past = readable(d, now_, then, e), before(rec, i)
-                a = now_.judged(e, past)
-                side = "as proposed"
-                rows.append(compared(e, a, then.judged(e, past)))
+                past = before(rec, i)
+                for way in ways(d, now_, then, e):
+                    side = "now"
+                    a = now_.judged(e, past, way)
+                    side = "as proposed"
+                    judged.append((way, a, then.judged(e, past, way)))
+                known = e.get("rules_hash") and e["rules_hash"] == now_.hash_for(e["seat"])
+                rows.append(compared(e, judged, known))
             except Unknown as why:
                 unknown.append({"id": e["id"], "seat": e.get("seat"), "reason": str(why)})
             except FAULTS as fault:
@@ -411,16 +480,13 @@ def cmd_replay(a):
         fail("no such seat. Check the name against `roster`")
     wanted = chosen(rec, a)
     rows, unknown = replayed(d, rec, wanted, changes)
-    # Only a tool call that came through the hook, for a seat whose catalogue is changed, rests on the map.
-    mapped = any(
-        rec[i].get("origin") == HOOKED and os.path.join("actions", f"{rec[i].get('seat')}.json") in changes
-        for i in wanted
-    )
+    # Only an answer to a tool call, for a seat whose catalogue is changed, rests on the map.
+    called = {rec[i].get("seat") for i in wanted if route_of(rec[i]) == HOOK}
+    called |= {r["seat"] for r in rows if r["other_route"] and "a call to the tool" in r["judged_as"]}
+    mapped = any(os.path.join("actions", f"{s}.json") in changes for s in called)
     loose = sorted((r for r in rows if r["change"] == "loosens"), key=lambda r: not r["now_allowed"])
     tight = [r for r in rows if r["change"] == "tightens"]
-    since = [
-        r for r in rows if r["recorded"] and r["recorded"]["decision"] != r["answers"][0]["now"]["decision"]
-    ]
+    since = [r for r in rows if r["recorded"] and r["recorded"]["decision"] != r["rules_now"]]
     out = {
         "replay": True,
         "recorded": False,
@@ -460,6 +526,13 @@ def told_row(r):
         )
     else:
         lines.append("    recorded      " + because(r["recorded"]))
+    if r["route"] is None:
+        lines.append("    route         not recorded, so it was judged by name and as put to `gate` directly")
+    if r["other_route"] or r["taken_by"]:
+        took = (
+            f", and the proposal makes it the action '{clean(r['taken_by'], 120)}'" if r["taken_by"] else ""
+        )
+        lines.append(f"    judged as     {r['judged_as']}{took}")
     for x in r["answers"]:
         if r["in_ramp"]:
             lines.append(f"    at level {x['level_now']} now, {x['level_proposed']} proposed ({x['change']})")
@@ -499,8 +572,9 @@ def told(out):
             f"{n['differ_from_record_now']} differ from the record under the rules now, before any change:",
         ]
         for r in out["differ_from_record_now"][:10]:
-            now_ = r["answers"][0]["now"]["decision"]
-            lines.append(f"  {r['id']}  {r['seat']}  recorded {r['recorded']['decision']}, now {now_}")
+            lines.append(
+                f"  {r['id']}  {r['seat']}  recorded {r['recorded']['decision']}, now {r['rules_now']}"
+            )
         if n["differ_from_record_now"] > 10:
             lines.append("  and more: --json lists them all")
     if out["not_replayable"]:

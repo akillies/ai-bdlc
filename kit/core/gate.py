@@ -40,6 +40,7 @@ from .record import (
     verify_chain,
 )
 from .rights import agreement, decider_for, row_for
+from .routes import taken
 from .screen import carries_a_secret, names_someone
 from .seal import TOKEN
 from .signing import unsigned_grant
@@ -478,7 +479,7 @@ def cmd_gate(a):
     d = a.dir
     hooked = bool(getattr(a, "tool", None))  # only `act --tool` sets it; a request cannot claim it
     decision, reasons, flag = decide(d, req, hooked=hooked)
-    req = overlay(d, req)[0]  # recorded as the gate judged it
+    said, req = req, overlay(d, req)[0]  # recorded as the gate judged it
     if (
         not isinstance(req, dict)
         or not os.path.exists(seat_path(d, str(req.get("seat"))))
@@ -528,6 +529,7 @@ def cmd_gate(a):
         approver=decider_for(d, seat, req.get("category")),
         approval=flag[9:] if flag.startswith("approval:") else None,
         origin=HOOKED if hooked else None,
+        **taken(d, a, said, req, reasons),
     )
     if flag == "overrun":
         append(d, "overrun", seat=req["seat"], category=req.get("category"), ref=e["id"])

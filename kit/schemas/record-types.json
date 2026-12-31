@@ -51,7 +51,7 @@
     "erased": "The decider removed the text of an earlier entry; carries the entry, the fields and the reason. An entry with text removed and no such entry after it does not verify",
     "attestation": "A named person attested to a duty or practice",
     "register_changed": "An entry in the ownership register was added, changed or removed",
-    "gate": "A seat asked to act; carries the request, its content hash and the decision",
+    "gate": "A seat asked to act; carries the request, its content hash and the decision. `route` says how the request came: `act` (a named catalogue action), `hook` (the tool call itself) or `gate` (put directly). `tool` is the tool the catalogue action names, `level` the level the seat stood at for the request, and `rules_hash` a SHA-256 over the names and contents of the rule files the gate reads for the seat. `stated` holds, for a direct request, the values the catalogue replaced (`values`) and the names of those it filled in (`left_out`). An entry written before these were kept has none of them and stays valid. An erasure removes `stated` and none of the others",
     "review": "A person reviewed a seat's work or decided a waiting item. It counts toward promotion when it names an item the seat produced: `ref` for a decided request, `on` for work reviewed afterwards. One that names nothing is stated evidence. Where the decision rights name people to be told of this kind of decision, `told` lists them, and each sees it in their brief until they acknowledge it",
     "release": "A held item was released after a demotion",
     "unlisted_request": "A seat asked for an action that is not in its catalogue",

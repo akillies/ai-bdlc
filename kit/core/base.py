@@ -283,6 +283,17 @@ def once_each(pairs):
     return out
 
 
+def read_json(text):
+    """JSON given as text, with each key once. Raises ValueError for any text that cannot be read, one
+    nested too deeply included, so a caller refuses it as it refuses any other."""
+    try:
+        got = json.loads(text, object_pairs_hook=once_each)
+        json.dumps(got)  # what can be read and not written again would fail later, past the refusal
+    except RecursionError:
+        raise ValueError("it is nested too deeply to read. Send it in a simpler form") from None
+    return got
+
+
 def load(path):
     with open(path) as f:
         return json.load(f, object_pairs_hook=once_each)

@@ -446,8 +446,10 @@ def cmd_anchor(a):
 # A signature, the statement it signs and a registered public key are never erased: without them the
 # entry, and every entry signed with that key, could no longer be checked. Nor are the first and head
 # hashes of an imported chain and the digests of its reviews: without them the same chain, or the same
-# reviews in another chain, could be imported again.
+# reviews in another chain, could be imported again. Nor is how a request reached the gate: the route, the
+# tool as a person's catalogue names it, and the hash of the rule files hold nothing the seat wrote.
 UNERASED = frozenset({"signed", "signature", "public_key", "first_hash", "head_hash", "review_digests"})
+UNERASED |= {"route", "tool", "rules_hash"}
 
 
 def request_hash(req, salt=""):

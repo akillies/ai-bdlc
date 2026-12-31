@@ -19,6 +19,7 @@ from .gate import HOOKED, cmd_gate, released
 from .outcomes import RECORDED_AS, SAID, follows, reference, reporter
 from .record import append, pending, read_record, same_request
 from .rightsparts import outside
+from .routes import ACT, HOOK
 from .schemas import validate_file
 from .screen import carries_a_secret, names_someone
 from .selectors import call_action, call_label, selector_faults
@@ -37,6 +38,7 @@ def cmd_act(a):
         print(json.dumps({"decision": "deny", "reasons": [reason]}, indent=2))
         sys.exit(3)
 
+    a.route = HOOK if getattr(a, "tool", None) is not None else ACT
     a.request = json.dumps(
         as_first_asked(a.dir, act_request(a, refuse), getattr(a, "tool", None) is not None)
     )

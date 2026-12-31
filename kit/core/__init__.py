@@ -42,6 +42,7 @@ from . import (
     replay,
     rights,
     roster,
+    routes,
     schemas,
     screen,
     seal,
@@ -61,7 +62,7 @@ MODULES = (
     binding, reconcile, breaker, approvals, ramp, rehearse, replay, documents, ontology, roster,
     engineering, checks, entry, metering, levels, log, stop, learning, adoption, levers, inventory, statement,
     signing, deskkeys, switches, terminal, deskfields, desktools, deskstate, desk, wiring,
-    verbatim,
+    verbatim, routes,
 )  # fmt: skip
 
 for _module in MODULES:
